@@ -1,0 +1,621 @@
+---
+title: 'Stochastic Processes & Diffusion Models'
+tier: next
+area: 'Deep Learning'
+order: 42
+summary: 'From random walks to Brownian motion, SDEs, Ornstein–Uhlenbeck and Langevin sampling, and how they combine into diffusion models: closed-form noising, noise prediction, scores, Tweedie and the ELBO.'
+minutes: 75
+prerequisites: [multivariate-gaussian, markov-chains-and-sampling, variational-inference, gradient-descent-and-variants]
+origins:
+  - term: 'Brownian motion'
+    era: '1827–1909'
+    name: 'Named after the Scottish botanist Robert Brown (1773–1858), who described the motion carefully in a pamphlet printed in 1828. He was not the first to see it (Jan Ingenhousz had noticed coal dust jiggling on alcohol in 1785), but his systematic study made the name stick.'
+    story: 'In the summer of 1827 Brown watched, under a simple microscope, tiny particles, much smaller than the grains themselves, that had come out of pollen grains of the plant *Clarkia pulchella* suspended in water. They moved ceaselessly, and he showed the motion was not a sign of life by finding the same jiggling in fine powders of glass and rock. Albert Einstein (1905) and Marian Smoluchowski (1906) explained it as the result of countless molecular collisions and predicted that the mean squared displacement grows linearly in time; Jean Perrin''s measurements of 1908–1909 confirmed this and gave strong evidence for the reality of atoms.'
+  - term: 'Random walk and the Wiener process $W_t$'
+    era: '1900–1923'
+    name: 'Karl Pearson coined "random walk" in a 1905 letter to *Nature*. The Wiener process is named after the American mathematician Norbert Wiener (1894–1964), who first constructed it rigorously.'
+    story: 'In his 1900 thesis *Théorie de la spéculation*, supervised by Henri Poincaré, Louis Bachelier modelled prices on the Paris exchange as a continuous random walk, five years before Einstein; the work was largely forgotten until economists rediscovered it in the 1950s. Pearson asked in 1905 how far a walker taking random steps ends up, and Lord Rayleigh replied that he had solved the same problem in 1880 for sound waves with random phases. In 1923 Wiener built Brownian motion as an honest probability measure on continuous paths, and in 1933 he, Raymond Paley and Antoni Zygmund proved its paths are nowhere differentiable with probability one.'
+  - term: 'Langevin equation'
+    era: '1908'
+    name: 'Named after the French physicist Paul Langevin (1872–1946). "Langevin dynamics" in ML refers to the overdamped (friction-dominated) form of his equation.'
+    story: 'Langevin wrote Newton''s law for a Brownian particle as friction plus a rapidly fluctuating random force, and recovered Einstein''s diffusion result in a few lines. It was the first stochastic differential equation, decades before mathematicians could say precisely what the random force term meant. Physicists later used discretized Langevin equations to simulate molecules, and statisticians and ML researchers adopted the same update as a sampler for probability distributions.'
+  - term: 'Ornstein–Uhlenbeck process'
+    era: '1930'
+    name: 'Named after the Dutch physicists Leonard Ornstein (1880–1941) and George Uhlenbeck (1900–1988), authors of the 1930 paper "On the Theory of the Brownian Motion".'
+    story: 'Ornstein and Uhlenbeck applied Langevin''s equation to the *velocity* of a Brownian particle: friction pulls it back toward zero while collisions kick it about, so it fluctuates around a stable equilibrium instead of wandering off. This mean-reverting process is the Gaussian, Markov workhorse of stochastic modelling: Oldřich Vašíček used it for interest rates in 1977, and the forward process of a diffusion model is a time-varying version of it.'
+  - term: 'Itô calculus and $dx = f\,dt + g\,dW$'
+    era: '1942–1955'
+    name: '*Stochastic* comes from the Greek *stokhos*, a target to aim at, and *stokhastikos*, skilful at guessing. The integral and the chain rule for SDEs are named after the Japanese mathematician Kiyosi Itô (1915–2008).'
+    story: 'Working at the Cabinet Statistics Bureau in Tokyo during the war, Itô defined integrals against Brownian motion (papers of 1942 and 1944) and later the general theory of stochastic differential equations, including the modified chain rule now called Itô''s lemma. In 1955 Gisiro Maruyama proved that the obvious Euler discretization of an SDE converges, which is why it is called the Euler–Maruyama method. In 2006 Itô received the first Gauss Prize, an award for mathematics with major impact outside mathematics; by then his calculus had become the language of mathematical finance.'
+  - term: 'Diffusion models'
+    era: '2015–2021'
+    name: '*Diffusion* comes from the Latin *diffundere*, "to pour out, spread": the physical process by which ink spreads through water, described quantitatively by Adolf Fick in 1855. The models borrow the name because their forward process diffuses data into noise.'
+    story: 'Jascha Sohl-Dickstein, Eric Weiss, Niru Maheswaranathan and Surya Ganguli (2015), inspired by non-equilibrium thermodynamics, proposed destroying structure with a slow noising process and learning to reverse it. Yang Song and Stefano Ermon (2019) generated images with Langevin dynamics driven by learned scores at many noise levels, and Jonathan Ho, Ajay Jain and Pieter Abbeel (2020) showed that a simple noise-prediction loss gives excellent samples (DDPM). Song and colleagues (2021) unified both views with SDEs, using a reverse-time result proved by Brian Anderson in 1982.'
+realLife:
+  - icon: '📈'
+    title: 'Stock volatility and the square-root rule'
+    text: 'The Black–Scholes option-pricing model treats log-prices as Brownian motion with drift, so uncertainty grows like $\sqrt t$, not $t$. A stock with 20% annual volatility therefore has a daily volatility of about $20\%/\sqrt{252} \approx 1.26\%$ (252 trading days) and a monthly one of about $20\%/\sqrt{12} \approx 5.8\%$.'
+  - icon: '🔬'
+    title: 'Jiggling particles and Avogadro''s number'
+    text: 'Einstein''s formula $D = k_B T / (6\pi\eta a)$ gives a 1 μm sphere in water at 20 °C a diffusion coefficient of about $4.3 \times 10^{-13}\,\text{m}^2/\text{s}$, so it wanders about $\sqrt{2D \cdot 1\,\text{s}} \approx 0.93$ μm along any axis in one second. Perrin turned measurements like this into a value of Avogadro''s number.'
+  - icon: '🫖'
+    title: 'Why you stir your tea'
+    text: 'Diffusion time grows with the *square* of the distance, $t \approx x^2/(2D)$. For a small molecule in water ($D \approx 10^{-9}\,\text{m}^2/\text{s}$), crossing 1 μm takes half a millisecond, but crossing 1 cm takes around 14 hours. That is why cells can rely on diffusion and your cup of tea cannot.'
+  - icon: '🧫'
+    title: 'Tracking molecules in living cells'
+    text: 'Biophysicists film single fluorescent proteins and plot their mean squared displacement against time. Free 2D diffusion gives a straight line, $\text{MSD} = 4Dt$; a curve that bends over reveals that the molecule is corralled, and one that bends upward reveals active transport by molecular motors.'
+flashcards:
+  - front: 'Brownian motion (Wiener process) $W_t$: the definition'
+    back: '$W_0 = 0$; increments over disjoint intervals are independent; $W_t - W_s \sim \mathcal N(0, t - s)$ for $s < t$; paths are continuous. So $\operatorname{Var}(W_t) = t$ and $\operatorname{Cov}(W_s, W_t) = \min(s, t)$.'
+  - front: 'Why is Brownian motion nowhere differentiable, heuristically?'
+    back: 'The difference quotient $(W_{t+h} - W_t)/h \sim \mathcal N(0, 1/h)$ has standard deviation $1/\sqrt h \to \infty$ as $h \to 0$. Increments scale like $\sqrt{dt}$, not $dt$.'
+  - front: 'Euler–Maruyama for $dx = f(x,t)\,dt + g(x,t)\,dW$'
+    back: '$x_{k+1} = x_k + f(x_k, t_k)\,\Delta t + g(x_k, t_k)\sqrt{\Delta t}\, z_k$ with $z_k \sim \mathcal N(0, 1)$ independent.'
+  - front: 'Ornstein–Uhlenbeck process and its stationary distribution'
+    back: '$dx = -\theta(x - \mu)\,dt + \sigma\,dW$ with $\theta > 0$. Mean reverts like $e^{-\theta t}$; stationary distribution $\mathcal N\big(\mu, \sigma^2/(2\theta)\big)$.'
+  - front: 'Langevin dynamics for sampling $p(x) \propto e^{-U(x)}$'
+    back: '$dx = \nabla \log p(x)\,dt + \sqrt 2\,dW = -\nabla U(x)\,dt + \sqrt2\,dW$. Discretized: $x \leftarrow x + \eta \nabla\log p(x) + \sqrt{2\eta}\,z$. Only the score is needed, never the normalizing constant.'
+  - front: 'Closed-form forward process of a diffusion model'
+    back: '$q(x_t \mid x_0) = \mathcal N\big(\sqrt{\bar\alpha_t}\,x_0, (1 - \bar\alpha_t) I\big)$ with $\alpha_t = 1 - \beta_t$ and $\bar\alpha_t = \prod_{s=1}^t \alpha_s$. Sample it as $x_t = \sqrt{\bar\alpha_t}\,x_0 + \sqrt{1 - \bar\alpha_t}\,\varepsilon$.'
+  - front: 'DDPM simplified loss'
+    back: '$L_{\text{simple}} = \mathbb{E}_{t, x_0, \varepsilon}\big\Vert \varepsilon - \varepsilon_\theta(\sqrt{\bar\alpha_t}\,x_0 + \sqrt{1 - \bar\alpha_t}\,\varepsilon,\ t)\big\Vert^2$: predict the noise that was added.'
+  - front: 'Tweedie''s formula'
+    back: 'If $y = x + \sigma n$ with $n \sim \mathcal N(0, I)$ independent of $x$, then $\mathbb{E}[x \mid y] = y + \sigma^2 \nabla_y \log p(y)$. The optimal denoiser is the score in disguise.'
+  - front: 'Noise prediction versus score'
+    back: '$\nabla_{x_t}\log q_t(x_t) = -\mathbb{E}[\varepsilon \mid x_t]/\sqrt{1 - \bar\alpha_t}$, so a noise predictor gives a score estimate $s_\theta = -\varepsilon_\theta/\sqrt{1 - \bar\alpha_t}$.'
+  - front: 'Anderson''s reverse-time SDE'
+    back: 'If $dx = f\,dt + g\,dW$ has marginals $p_t$, then $dx = \big[f - g^2 \nabla_x \log p_t(x)\big]dt + g\,d\bar W$, run backwards in time, has the same marginals.'
+quiz:
+  - q: 'A random walk takes $N$ independent steps of $\pm 1$. Its typical distance from the start (the standard deviation of its position) grows like…'
+    choices: ['$N$', '$\sqrt N$', '$\log N$', 'It stays bounded']
+    answer: 1
+    explain: 'Variances of independent steps add: $\operatorname{Var}(S_N) = N$, so the standard deviation is $\sqrt N$. Going twice as far takes four times as many steps.'
+  - q: 'For a standard Brownian motion, what is $\operatorname{Var}(W_3 - W_1)$?'
+    numeric: 2
+    explain: 'The increment over an interval of length $3 - 1 = 2$ is $\mathcal N(0, 2)$. The value of $W_1$ is irrelevant because increments are independent of the past.'
+  - q: 'In the Euler–Maruyama step for $dx = f\,dt + g\,dW$, the random term is…'
+    choices: ['$g\,\Delta t\, z$', '$g\,z$', '$g^2 \Delta t\, z$', '$g\sqrt{\Delta t}\, z$']
+    answer: 3
+    explain: 'A Brownian increment over $\Delta t$ is $\mathcal N(0, \Delta t)$, i.e. $\sqrt{\Delta t}\,z$. Using $\Delta t$ instead would make the noise vanish as the step shrinks, leaving a deterministic ODE.'
+  - q: 'What is the stationary variance of the OU process $dx = -2x\,dt + dW$?'
+    numeric: 0.25
+    explain: 'Stationary variance is $\sigma^2/(2\theta) = 1/(2 \cdot 2) = 0.25$: the pull back toward $0$ balances the noise.'
+  - q: 'With a constant $\alpha_t = 0.9$, what is the standard deviation of the noise in $x_3$ given $x_0$, i.e. $\sqrt{1 - \bar\alpha_3}$? (3 decimals)'
+    numeric: 0.521
+    tol: 0.001
+    explain: '$\bar\alpha_3 = 0.9^3 = 0.729$, so $\sqrt{1 - 0.729} = \sqrt{0.271} \approx 0.521$. The three noise injections compose into a single Gaussian.'
+  - q: 'Unadjusted Langevin sampling of $p(x) = \tilde p(x)/Z$ needs which of the following?'
+    choices: ['$\nabla \log \tilde p(x)$ only', 'The normalizing constant $Z$', 'Exact samples from $p$ to start', 'The Hessian of $\log p$']
+    answer: 0
+    explain: '$\nabla\log p = \nabla \log\tilde p - \nabla \log Z = \nabla\log\tilde p$, because $Z$ does not depend on $x$. That is why scores are so convenient for unnormalized models.'
+  - q: 'A DDPM network $\varepsilon_\theta(x_t, t)$ is trained to output…'
+    choices: ['the clean image $x_0$', 'the noise $\varepsilon$ that was mixed into $x_t$', 'the variance $\beta_t$', 'the log-likelihood $\log p(x_0)$']
+    answer: 1
+    explain: 'The simplified DDPM loss is the squared error between the true $\varepsilon$ and $\varepsilon_\theta$. Predicting $x_0$ or the score is equivalent up to a known rescaling, but the standard DDPM parameterization predicts the noise.'
+  - q: 'Observations are $y = x + \sigma n$ with $\sigma^2 = 0.25$ and Gaussian $n$. At $y = 1$ the score of the noisy data is $\nabla\log p(y) = -2$. What is $\mathbb{E}[x \mid y = 1]$?'
+    numeric: 0.5
+    explain: 'Tweedie: $\mathbb{E}[x \mid y] = y + \sigma^2 \nabla\log p(y) = 1 + 0.25 \cdot (-2) = 0.5$. The denoiser moves the point uphill along the score.'
+exercises:
+  - id: forward-noising
+    title: 'Closed-form forward noising'
+    prompt: 'Implement `alpha_bar(betas)` returning the array $\bar\alpha_t = \prod_{s=1}^{t}(1 - \beta_s)$ for $t = 1, \dots, T$, and `q_sample(x0, t, betas, eps)` returning $\sqrt{\bar\alpha_t}\,x_0 + \sqrt{1 - \bar\alpha_t}\,\varepsilon$, where `t` is 1-based (so $\bar\alpha_t$ is `alpha_bar(betas)[t - 1]`) and `eps` is the noise. The tests check the empirical mean and variance, and compare with running the one-step chain $t$ times.'
+    starter: |
+      import numpy as np
+
+      def alpha_bar(betas):
+          # TODO: the running product of (1 - beta_s)
+          pass
+
+      def q_sample(x0, t, betas, eps):
+          # TODO: sqrt(alpha_bar_t) * x0 + sqrt(1 - alpha_bar_t) * eps  (t is 1-based)
+          pass
+    solution: |
+      import numpy as np
+
+      def alpha_bar(betas):
+          return np.cumprod(1.0 - betas)
+
+      def q_sample(x0, t, betas, eps):
+          ab = alpha_bar(betas)[t - 1]
+          return np.sqrt(ab) * x0 + np.sqrt(1.0 - ab) * eps
+    test: |
+      import numpy as np
+      betas = np.linspace(1e-4, 0.02, 1000)
+      ab = alpha_bar(betas)
+      assert ab is not None and len(ab) == 1000, "alpha_bar should return one value per step"
+      assert abs(ab[0] - 0.9999) < 1e-12, "alpha_bar_1 = 1 - beta_1"
+      assert abs(ab[499] - 0.0785872) < 1e-6, f"alpha_bar_500 should be about 0.0786, got {ab[499]}"
+      xt = q_sample(np.array([2.0]), 1, np.array([0.36]), np.array([0.5]))
+      assert xt is not None and np.allclose(xt, 0.8 * 2.0 + 0.6 * 0.5), "with one step of beta = 0.36: x_1 = 0.8 x_0 + 0.6 eps"
+      rng = np.random.default_rng(0)
+      x0 = np.full(50000, 3.0)
+      t = 250
+      xt = q_sample(x0, t, betas, rng.standard_normal(x0.shape))
+      assert abs(xt.mean() - np.sqrt(ab[t - 1]) * 3.0) < 0.02, f"mean of x_t should be sqrt(alpha_bar) x_0 = {np.sqrt(ab[t-1]) * 3:.3f}, got {xt.mean():.3f}"
+      assert abs(xt.var() - (1 - ab[t - 1])) < 0.02, f"variance of x_t should be 1 - alpha_bar = {1 - ab[t-1]:.3f}, got {xt.var():.3f}"
+      x = x0.copy()
+      for s in range(t):
+          x = np.sqrt(1 - betas[s]) * x + np.sqrt(betas[s]) * rng.standard_normal(x.shape)
+      assert abs(x.mean() - xt.mean()) < 0.03 and abs(x.var() - xt.var()) < 0.03, "the closed form should match running the chain step by step"
+  - id: euler-maruyama
+    title: 'Euler–Maruyama: OU and Langevin'
+    prompt: 'Implement `euler_maruyama(f, g, x0, t_end, n_steps, rng)` for $dx = f(x,t)\,dt + g(x,t)\,dW$. Use $\Delta t$ = `t_end / n_steps`, the left endpoint $t_k = k\,\Delta t$, and for each step draw `z = rng.standard_normal(x.shape)` and set $x \leftarrow x + f(x, t_k)\Delta t + g(x, t_k)\sqrt{\Delta t}\,z$. `x0` is an array of independent chains; return the array of final states. The tests run an OU process and a Langevin sampler and check them statistically.'
+    starter: |
+      import numpy as np
+
+      def euler_maruyama(f, g, x0, t_end, n_steps, rng):
+          dt = t_end / n_steps
+          x = np.array(x0, dtype=float)
+          # TODO: for k in range(n_steps): t = k * dt, draw z = rng.standard_normal(x.shape),
+          #       x <- x + f(x, t) dt + g(x, t) sqrt(dt) z
+          pass
+    solution: |
+      import numpy as np
+
+      def euler_maruyama(f, g, x0, t_end, n_steps, rng):
+          dt = t_end / n_steps
+          x = np.array(x0, dtype=float)
+          for k in range(n_steps):
+              t = k * dt
+              z = rng.standard_normal(x.shape)
+              x = x + f(x, t) * dt + g(x, t) * np.sqrt(dt) * z
+          return x
+    test: |
+      import numpy as np
+      zero = lambda x, t: np.zeros_like(x)
+      one = lambda x, t: np.ones_like(x)
+      x = euler_maruyama(lambda x, t: -x, zero, np.array([1.0]), 1.0, 100, np.random.default_rng(0))
+      assert x is not None, "return the final states"
+      assert np.allclose(x, 0.99 ** 100), f"with no noise, dx = -x dt from 1 should give (1 - dt)^n = {0.99**100:.5f}, got {x}"
+      x = euler_maruyama(lambda x, t: t * np.ones_like(x), zero, np.zeros(1), 1.0, 100, np.random.default_rng(0))
+      assert np.allclose(x, 0.495), f"use the left endpoint t_k = k dt: dx = t dt should give 0.495, got {x}"
+      w = euler_maruyama(zero, one, np.zeros(20000), 4.0, 100, np.random.default_rng(1))
+      assert abs(w.var() - 4.0) < 0.15, f"pure noise dx = dW should give Var(W_4) = 4, got {w.var():.3f} (scale the noise by sqrt(dt), not dt)"
+      rng = np.random.default_rng(2)
+      ou = euler_maruyama(lambda x, t: -x, one, np.full(20000, 2.0), 1.0, 200, rng)
+      m, v = 2 * np.exp(-1), 0.5 * (1 - np.exp(-2))
+      assert abs(ou.mean() - m) < 0.03, f"OU mean at t=1 should be about {m:.3f}, got {ou.mean():.3f}"
+      assert abs(ou.var() - v) < 0.03, f"OU variance at t=1 should be about {v:.3f}, got {ou.var():.3f}"
+      score = lambda x, t: -(x - 2.0) / 0.25
+      lv = euler_maruyama(score, lambda x, t: np.sqrt(2.0) * np.ones_like(x), np.zeros(20000), 5.0, 500, np.random.default_rng(3))
+      assert abs(lv.mean() - 2.0) < 0.03 and abs(lv.std() - 0.5) < 0.03, f"Langevin should sample N(2, 0.5^2), got mean {lv.mean():.3f}, std {lv.std():.3f}"
+---
+
+## The big picture
+
+Add up many small independent random kicks and you get a **random walk**. Shrink the kicks and speed them up in the right proportion and you get **Brownian motion**, the continuous-time limit that describes pollen particles, stock prices and the spread of ink. Add a deterministic drift on top and you have a **stochastic differential equation (SDE)**: "move along $f$, and get jostled by noise of size $g$". A handful of SDEs carry most of the weight in ML: the **Ornstein–Uhlenbeck** process, which pulls toward a mean while being shaken, and **Langevin dynamics**, which climbs the gradient of $\log p$ while being shaken just enough that its long-run distribution is exactly $p$.
+
+**Diffusion models** put all of this to work. A fixed forward process gradually turns data into Gaussian noise; it is a Markov chain (and, in the limit, an OU-type SDE) whose marginals are Gaussian in closed form. A neural network learns to predict the noise that was added, which turns out to be the same as learning the **score** $\nabla \log p_t$ of the noisy data. With the score in hand you can run the process in reverse and turn fresh noise into new data. The training loss is a reweighted version of the **ELBO**, so diffusion models are, mathematically, very deep VAEs with a fixed encoder.
+
+## Recap
+
+### Random walks and the square-root law
+
+Let $S_n = \xi_1 + \dots + \xi_n$ with independent steps $\xi_i = \pm 1$, each with probability $\tfrac12$. Then
+
+$$
+\mathbb{E}[S_n] = 0, \qquad \operatorname{Var}(S_n) = n, \qquad \operatorname{sd}(S_n) = \sqrt n .
+$$
+
+Typical displacement grows like $\sqrt n$, not $n$: the steps mostly cancel. Now take steps of size $\sqrt{\Delta t}$ every $\Delta t$ time units. At time $t$ you have taken $t/\Delta t$ steps, so the variance is $(t/\Delta t)\cdot\Delta t = t$, whatever $\Delta t$ is. By the central limit theorem the position is approximately $\mathcal N(0, t)$. As $\Delta t \to 0$ this scaled walk converges to Brownian motion (Donsker's theorem). The scaling $\text{step} \propto \sqrt{\Delta t}$ is the only one that gives a nontrivial limit: steps of size $\Delta t$ would make the variance vanish, and steps of fixed size would make it blow up.
+
+### Brownian motion
+
+<KeyIdea title="Brownian motion (the Wiener process)">
+A process $W_t$, $t \ge 0$, is a standard Brownian motion if
+
+1. $W_0 = 0$;
+2. increments over non-overlapping time intervals are **independent**;
+3. $W_t - W_s \sim \mathcal N(0,\ t - s)$ for $s < t$;
+4. the paths $t \mapsto W_t$ are continuous.
+
+Consequences: $\operatorname{Var}(W_t) = t$, $\operatorname{Cov}(W_s, W_t) = \min(s, t)$, and $W_{ct}$ has the same distribution as $\sqrt c\, W_t$.
+</KeyIdea>
+
+**Nowhere differentiable.** The difference quotient $(W_{t+h} - W_t)/h$ is $\mathcal N(0, 1/h)$, whose standard deviation $1/\sqrt h$ explodes as $h \to 0$. This heuristic is backed by a theorem: with probability one, a Brownian path has no derivative at any time. So "$dW/dt$" (white noise) does not exist as an ordinary function, and SDEs are written with increments $dW$ instead.
+
+**$dW$ is of size $\sqrt{dt}$.** Over a short interval, $dW \sim \mathcal N(0, dt)$. Its square is *not* negligible: summing $(\Delta W)^2$ over a fine partition of $[0, t]$ gives a total with mean $t$ and variance $2t\,\Delta t \to 0$, so the sum converges to $t$ (the **quadratic variation**). The bookkeeping rule $(dW)^2 = dt$, while $dt\,dW$ and $(dt)^2$ are negligible, is the heart of Itô calculus.
+
+### Stochastic differential equations
+
+An SDE
+
+$$
+dx = f(x, t)\,dt + g(x, t)\,dW
+$$
+
+is shorthand for the integral equation $x_t = x_0 + \int_0^t f(x_s, s)\,ds + \int_0^t g(x_s, s)\,dW_s$, where the last term is an Itô integral (a limit of sums that evaluate $g$ at the **left** end of each small interval). The **drift** $f$ is the deterministic push; the **diffusion coefficient** $g$ sets the noise level.
+
+<KeyIdea title="Euler–Maruyama">
+Simulate an SDE on a grid $t_k = k\,\Delta t$ by
+
+$$
+x_{k+1} = x_k + f(x_k, t_k)\,\Delta t + g(x_k, t_k)\,\sqrt{\Delta t}\; z_k, \qquad z_k \sim \mathcal N(0, 1) \text{ independent.}
+$$
+
+It is Euler's method for ODEs plus a Gaussian kick of standard deviation $g\sqrt{\Delta t}$. Its error in individual paths shrinks like $\sqrt{\Delta t}$ in general (strong order $\tfrac12$), and its error in expectations like $\Delta t$ (weak order $1$).
+</KeyIdea>
+
+Because $(dW)^2 = dt$, the chain rule changes. For a smooth function $\phi$, **Itô's lemma** says
+
+$$
+d\phi(x) = \phi'(x)\,dx + \tfrac12 \phi''(x)\, g^2\,dt .
+$$
+
+For example $d(W^2) = 2W\,dW + dt$, and taking expectations (the $dW$ term has mean zero) gives $\mathbb{E}[W_t^2] = t$, as it should.
+
+### The Ornstein–Uhlenbeck process
+
+$$
+dx = -\theta(x - \mu)\,dt + \sigma\,dW, \qquad \theta > 0 .
+$$
+
+The drift pulls $x$ back toward $\mu$ at rate $\theta$; the noise keeps it moving. It is linear, so it stays Gaussian:
+
+$$
+x_t \mid x_0 \sim \mathcal N\!\left(\mu + (x_0 - \mu)e^{-\theta t},\ \ \frac{\sigma^2}{2\theta}\big(1 - e^{-2\theta t}\big)\right).
+$$
+
+As $t \to \infty$ the start is forgotten and $x_t \to \mathcal N\big(\mu, \sigma^2/(2\theta)\big)$, the **stationary distribution**. Mean reversion and a bounded variance are exactly what Brownian motion lacks.
+
+### Langevin dynamics
+
+<KeyIdea title="Langevin dynamics samples from p using only its score">
+For a density $p(x) \propto e^{-U(x)}$, the SDE
+
+$$
+dx = \nabla_x \log p(x)\,dt + \sqrt 2\, dW = -\nabla U(x)\,dt + \sqrt 2\,dW
+$$
+
+has $p$ as its stationary distribution (under mild conditions on $U$, it also converges to $p$ from any start). The vector field $s(x) = \nabla_x \log p(x)$ is called the **score**. Since $\nabla\log(\tilde p/Z) = \nabla\log\tilde p$, the normalizing constant $Z$ is never needed.
+</KeyIdea>
+
+Discretizing with Euler–Maruyama gives the **unadjusted Langevin algorithm (ULA)**:
+
+$$
+x \leftarrow x + \eta\, \nabla\log p(x) + \sqrt{2\eta}\; z, \qquad z \sim \mathcal N(0, I).
+$$
+
+It is gradient ascent on $\log p$ plus noise of exactly the right size. With finite $\eta$ the chain's stationary distribution is slightly off (bias of order $\eta$); adding a Metropolis–Hastings accept/reject step (**MALA**) removes the bias. For a Gaussian target $\mathcal N(\mu, s^2)$ the score is $-(x - \mu)/s^2$, and Langevin dynamics is exactly an OU process with $\theta = 1/s^2$ and $\sigma = \sqrt 2$, whose stationary variance is $\sigma^2/(2\theta) = s^2$ ✓.
+
+### Diffusion models: the forward process
+
+Pick a noise schedule $\beta_1, \dots, \beta_T \in (0, 1)$ and define the Markov chain
+
+$$
+q(x_t \mid x_{t-1}) = \mathcal N\big(\sqrt{1 - \beta_t}\; x_{t-1},\ \beta_t I\big), \qquad \alpha_t = 1 - \beta_t, \qquad \bar\alpha_t = \prod_{s=1}^t \alpha_s .
+$$
+
+Each step shrinks the signal a little and adds a little noise. The shrinking keeps the total variance in check: if $\operatorname{Var}(x_{t-1}) = 1$ then $\operatorname{Var}(x_t) = (1 - \beta_t) + \beta_t = 1$ (a **variance-preserving** process).
+
+<KeyIdea title="Jump to any noise level in one step">
+Because a composition of Gaussian linear steps is Gaussian,
+
+$$
+q(x_t \mid x_0) = \mathcal N\big(\sqrt{\bar\alpha_t}\; x_0,\ (1 - \bar\alpha_t) I\big), \qquad\text{i.e.}\qquad x_t = \sqrt{\bar\alpha_t}\; x_0 + \sqrt{1 - \bar\alpha_t}\;\varepsilon, \quad \varepsilon \sim \mathcal N(0, I).
+$$
+
+As $\bar\alpha_t \to 0$, $x_t$ forgets $x_0$ and becomes pure $\mathcal N(0, I)$ noise. Training never has to simulate the chain step by step.
+</KeyIdea>
+
+The ratio $\operatorname{SNR}(t) = \bar\alpha_t/(1 - \bar\alpha_t)$ is the **signal-to-noise ratio** at step $t$, and a schedule is really a choice of how fast the SNR decays. The DDPM paper uses $T = 1000$ and $\beta_t$ rising linearly from $10^{-4}$ to $0.02$, which gives:
+
+| $t$ | $\bar\alpha_t$ | signal scale $\sqrt{\bar\alpha_t}$ | noise scale $\sqrt{1 - \bar\alpha_t}$ |
+|---|---|---|---|
+| 1 | 0.9999 | 1.000 | 0.010 |
+| 250 | 0.524 | 0.724 | 0.690 |
+| 500 | 0.0786 | 0.280 | 0.960 |
+| 1000 | $4.0 \times 10^{-5}$ | 0.006 | 1.000 |
+
+In continuous time this chain is, to first order in $\beta_t$, the Euler–Maruyama discretization of the **variance-preserving SDE** $dx = -\tfrac12\beta(t)\,x\,dt + \sqrt{\beta(t)}\,dW$: an OU process with time-varying rate $\theta = \beta/2$ and $\sigma = \sqrt\beta$, so its stationary variance is $\sigma^2/(2\theta) = 1$.
+
+### The denoising objective
+
+The generative model is a reverse chain $p_\theta(x_{t-1} \mid x_t) = \mathcal N\big(\mu_\theta(x_t, t), \sigma_t^2 I\big)$ starting from $x_T \sim \mathcal N(0, I)$. DDPM parameterizes the mean through a **noise predictor** $\varepsilon_\theta$:
+
+$$
+\mu_\theta(x_t, t) = \frac{1}{\sqrt{\alpha_t}}\left(x_t - \frac{\beta_t}{\sqrt{1 - \bar\alpha_t}}\;\varepsilon_\theta(x_t, t)\right),
+$$
+
+and trains it with the **simplified loss**
+
+$$
+L_{\text{simple}}(\theta) = \mathbb{E}_{t \sim U\lbrace 1..T\rbrace,\ x_0 \sim \text{data},\ \varepsilon \sim \mathcal N(0, I)} \Big\Vert \varepsilon - \varepsilon_\theta\big(\sqrt{\bar\alpha_t}\, x_0 + \sqrt{1 - \bar\alpha_t}\,\varepsilon,\ t\big)\Big\Vert^2 .
+$$
+
+One training step: take a data point, pick a random $t$, mix in noise with the closed form, and regress the noise. The minimizer is the conditional mean $\varepsilon^*(x_t, t) = \mathbb{E}[\varepsilon \mid x_t]$ (squared error is minimized by the conditional mean).
+
+### Scores, Tweedie and the link between denoising and sampling
+
+<KeyIdea title="Tweedie's formula">
+If $y = x + \sigma n$ with $n \sim \mathcal N(0, I)$ independent of $x$ (whatever the distribution of $x$), then
+
+$$
+\mathbb{E}[x \mid y] = y + \sigma^2\, \nabla_y \log p(y),
+$$
+
+where $p(y)$ is the density of the noisy observations. The best denoiser in the squared-error sense is "step uphill along the score of the noisy data".
+</KeyIdea>
+
+Apply it to $x_t = \sqrt{\bar\alpha_t}\,x_0 + \sqrt{1 - \bar\alpha_t}\,\varepsilon$ (here the "clean signal" is $\sqrt{\bar\alpha_t}\,x_0$ and $\sigma^2 = 1 - \bar\alpha_t$). Combining with $x_t = \sqrt{\bar\alpha_t}\,\mathbb{E}[x_0 \mid x_t] + \sqrt{1 - \bar\alpha_t}\;\mathbb{E}[\varepsilon \mid x_t]$ gives
+
+$$
+\nabla_{x_t}\log q_t(x_t) = -\frac{\mathbb{E}[\varepsilon \mid x_t]}{\sqrt{1 - \bar\alpha_t}} \qquad\Longrightarrow\qquad s_\theta(x_t, t) = -\frac{\varepsilon_\theta(x_t, t)}{\sqrt{1 - \bar\alpha_t}} .
+$$
+
+So **noise prediction, denoising and score estimation are the same task** up to known scalings. This is **denoising score matching**: regressing $\nabla_{x_t}\log q(x_t \mid x_0) = -\varepsilon/\sqrt{1 - \bar\alpha_t}$, which you know for every training pair, has the same minimizer as regressing the unknown true score $\nabla\log q_t$.
+
+### Running time backwards
+
+<KeyIdea title="Reverse-time SDE (Anderson, 1982; stated without proof)">
+If the forward SDE $dx = f(x, t)\,dt + g(t)\,dW$ has marginal densities $p_t$, then the SDE
+
+$$
+dx = \big[f(x, t) - g(t)^2\, \nabla_x \log p_t(x)\big]\,dt + g(t)\,d\bar W,
+$$
+
+integrated **backwards** from $t = T$ to $t = 0$ ($dt$ negative, $\bar W$ a Brownian motion in reverse time), has the same marginals $p_t$. The deterministic **probability-flow ODE** $dx = \big[f - \tfrac12 g^2 \nabla_x\log p_t\big]dt$ shares those marginals too.
+</KeyIdea>
+
+The only unknown is the score, so a learned $s_\theta \approx \nabla\log p_t$ turns noise into data: sample $x_T \sim \mathcal N(0, I)$ and integrate the reverse SDE (stochastic sampler) or the ODE (deterministic sampler, the idea behind DDIM-style fast sampling). The DDPM sampler
+
+$$
+x_{t-1} = \frac{1}{\sqrt{\alpha_t}}\left(x_t - \frac{\beta_t}{\sqrt{1 - \bar\alpha_t}}\;\varepsilon_\theta(x_t, t)\right) + \sigma_t z, \qquad z \sim \mathcal N(0, I),
+$$
+
+is, after substituting $\varepsilon_\theta = -\sqrt{1 - \bar\alpha_t}\, s_\theta$, the step $x_{t-1} = (x_t + \beta_t s_\theta)/\sqrt{\alpha_t} + \sigma_t z$: undo the forward shrink, take a score step of size $\beta_t$, and add noise. That looks like a Langevin step, and to first order in $\beta_t$ it is a discretization of the reverse SDE. Why a Gaussian reverse step is a good model at all is a small-step heuristic: when each $\beta_t$ is small, the true reverse conditional $q(x_{t-1} \mid x_t)$ is close to Gaussian.
+
+**Facts worth memorizing**
+
+| Fact | Formula |
+|---|---|
+| Random walk spread | $\operatorname{sd}(S_n) = \sqrt n$ |
+| Brownian increments | $W_t - W_s \sim \mathcal N(0, t - s)$, independent |
+| Brownian covariance | $\operatorname{Cov}(W_s, W_t) = \min(s, t)$ |
+| Itô rule | $(dW)^2 = dt$ |
+| Euler–Maruyama | $x + f\Delta t + g\sqrt{\Delta t}\,z$ |
+| OU stationary law | $\mathcal N(\mu, \sigma^2/(2\theta))$ |
+| Langevin / ULA | $x + \eta\nabla\log p + \sqrt{2\eta}\,z$ |
+| Forward marginal | $x_t = \sqrt{\bar\alpha_t}\,x_0 + \sqrt{1 - \bar\alpha_t}\,\varepsilon$ |
+| Noise and score | $s = -\varepsilon/\sqrt{1 - \bar\alpha_t}$ |
+| Tweedie | $\mathbb{E}[x \mid y] = y + \sigma^2\nabla\log p(y)$ |
+| Reverse SDE drift | $f - g^2\nabla\log p_t$ |
+
+<Pitfall title="Scaling the noise by Δt instead of √Δt">
+Writing $x + f\Delta t + g\,\Delta t\, z$ is the most common SDE bug. The noise then has variance $g^2\Delta t^2$ per step and total variance of order $\Delta t$, which vanishes as you refine the grid, so your "SDE" quietly becomes an ODE. The same mistake in Langevin sampling ($\eta z$ instead of $\sqrt{2\eta}\,z$) gives a sampler that collapses toward the mode. Check by simulating $dx = dW$ and confirming $\operatorname{Var}(x_t) \approx t$.
+</Pitfall>
+
+<Pitfall title="Ordinary calculus does not apply to Brownian paths">
+Because $(dW)^2 = dt$, second-order terms survive: $d(W^2) = 2W\,dW + dt$, not $2W\,dW$. Also, which point of each interval you evaluate $g$ at matters: the left endpoint gives Itô's integral, the midpoint gives Stratonovich's, and the two define different processes when $g$ depends on $x$. Diffusion-model papers use the Itô convention throughout.
+</Pitfall>
+
+## Worked examples
+
+<Example title="How far does a random walk get?">
+A walker takes $100$ steps of $\pm 1$. The position has mean $0$ and standard deviation $\sqrt{100} = 10$. The normal approximation says it ends within $\pm 10$ of the start with probability about $68\%$; the exact binomial probability, counting the endpoints $\pm 10$, is $0.729$ (the discreteness adds a little). To typically end $20$ away you need $400$ steps: **twice the distance costs four times the time**. The same law gives $\mathbb{E}\lvert W_t \rvert = \sqrt{2t/\pi} \approx 0.80\sqrt t$ for Brownian motion.
+</Example>
+
+<Example title="An OU process by formula and by Euler–Maruyama">
+Take $dx = -2x\,dt + dW$ ($\theta = 2$, $\mu = 0$, $\sigma = 1$) started at $x_0 = 3$. At $t = 1$:
+
+$$
+\mathbb{E}[x_1] = 3e^{-2} \approx 0.406, \qquad \operatorname{Var}(x_1) = \frac{1}{4}\big(1 - e^{-4}\big) \approx 0.2454 .
+$$
+
+The start has been almost forgotten: the stationary distribution is $\mathcal N(0, 0.25)$.
+
+One Euler–Maruyama step of the related process $dx = -x\,dt + 0.5\,dW$ from $x = 1$ with $\Delta t = 0.1$ and a drawn $z = -0.4$:
+
+$$
+x_{\text{new}} = 1 + (-1)(0.1) + 0.5\sqrt{0.1}\,(-0.4) = 0.9 - 0.0632 \approx 0.8368 .
+$$
+
+The drift moved it $0.1$ toward $0$; the noise, of size $0.5\sqrt{0.1} \approx 0.158$ times $z$, moved it a bit more.
+</Example>
+
+<Example title="Noising and denoising one number">
+Let $x_0 = 1$ and suppose $\bar\alpha_t = 0.36$, so $x_t = 0.6\,x_0 + 0.8\,\varepsilon$. With the draw $\varepsilon = 0.5$, the noisy value is $x_t = 0.6 + 0.4 = 1.0$.
+
+If a network predicts the noise perfectly, $\hat\varepsilon = 0.5$, inverting the closed form recovers the data exactly:
+
+$$
+\hat x_0 = \frac{x_t - \sqrt{1 - \bar\alpha_t}\;\hat\varepsilon}{\sqrt{\bar\alpha_t}} = \frac{1.0 - 0.8 \cdot 0.5}{0.6} = 1 .
+$$
+
+A real network can only predict $\mathbb{E}[\varepsilon \mid x_t]$, since many $(x_0, \varepsilon)$ pairs produce the same $x_t$, so $\hat x_0$ is the **posterior mean** of the clean data: a blurry average at high noise and a sharp estimate at low noise. That is why sampling takes many small steps rather than one big jump.
+</Example>
+
+<Example title="Tweedie checked on Gaussian data">
+Let the data be $x_0 \sim \mathcal N(0, 4)$ and $\bar\alpha_t = 0.5$. Then $x_t \sim \mathcal N(0,\ 0.5 \cdot 4 + 0.5) = \mathcal N(0, 2.5)$ with score $\nabla\log q_t(x) = -x/2.5$. At $x_t = 1$ the score is $-0.4$, and Tweedie gives
+
+$$
+\mathbb{E}[x_0 \mid x_t = 1] = \frac{x_t + (1 - \bar\alpha_t)\nabla\log q_t(x_t)}{\sqrt{\bar\alpha_t}} = \frac{1 - 0.5 \cdot 0.4}{\sqrt{0.5}} \approx 1.131 .
+$$
+
+Gaussian conditioning gives the same answer: $\operatorname{Cov}(x_0, x_t)/\operatorname{Var}(x_t) \cdot x_t = \sqrt{0.5}\cdot 4/2.5 \approx 1.131$ ✓.
+</Example>
+
+## Where it shows up in ML
+
+<MLConnection>
+- **DDPM** (Ho et al., 2020): closed-form forward noising, a U-Net $\varepsilon_\theta(x_t, t)$ trained with $L_{\text{simple}}$, and ancestral sampling with the reverse chain over $T = 1000$ steps. The same recipe, often in a learned latent space (latent diffusion), drives most modern image, audio and video generators.
+- **Score-based models and the SDE view** (Song and Ermon, 2019; Song et al., 2021): learn $s_\theta(x, t) \approx \nabla\log p_t(x)$ by denoising score matching at all noise levels, then sample with annealed Langevin dynamics, the reverse SDE, or the probability-flow ODE. The ODE also gives exact likelihoods and deterministic encodings.
+- **Noise schedules**: linear $\beta_t$ (DDPM), the cosine schedule $\bar\alpha_t \propto \cos^2\!\big(\tfrac{t/T + s}{1 + s}\cdot\tfrac{\pi}{2}\big)$ (Nichol and Dhariwal, 2021) that destroys information more evenly, and SNR-based parameterizations. The schedule decides how much training effort each noise level gets.
+- **Guidance**: classifier guidance adds $\nabla_x\log p_\phi(c \mid x)$ from a separate classifier to the score. **Classifier-free guidance** trains one network with and without the condition $c$ (dropping it at random) and samples with $\tilde\varepsilon = (1 + w)\,\varepsilon_\theta(x_t, t, c) - w\,\varepsilon_\theta(x_t, t)$. Heuristically this sharpens toward $p(x \mid c)^{1+w}p(x)^{-w}$, trading diversity for fidelity; it does not exactly sample that distribution.
+- **SGLD** (Welling and Teh, 2011): Bayesian learning by Langevin dynamics with minibatch gradients, $\theta \leftarrow \theta + \tfrac{\eta}{2}\big(\nabla\log p(\theta) + \tfrac{N}{n}\sum_{i \in \text{batch}}\nabla\log p(x_i \mid \theta)\big) + \mathcal N(0, \eta I)$ with a decaying $\eta$. Plain SGD plus correctly scaled noise turns an optimizer into an approximate posterior sampler, and SGD's own gradient noise is often analysed as an SDE in the same way.
+- **Energy-based models** are trained and sampled with short-run Langevin chains on $-\nabla_x E_\theta(x)$, the same update as ULA.
+</MLConnection>
+
+## Going deeper
+
+<DeepDive title="The closed form for q(x_t | x_0), by induction">
+**Claim:** $x_t = \sqrt{\bar\alpha_t}\,x_0 + \sqrt{1 - \bar\alpha_t}\;\bar\varepsilon_t$ with $\bar\varepsilon_t \sim \mathcal N(0, I)$ independent of $x_0$.
+
+For $t = 1$ it is the definition, since $\bar\alpha_1 = \alpha_1 = 1 - \beta_1$. Suppose it holds for $t - 1$. One forward step with fresh noise $\varepsilon_t$ gives
+
+$$
+x_t = \sqrt{\alpha_t}\, x_{t-1} + \sqrt{1 - \alpha_t}\;\varepsilon_t = \sqrt{\alpha_t \bar\alpha_{t-1}}\; x_0 + \underbrace{\sqrt{\alpha_t(1 - \bar\alpha_{t-1})}\;\bar\varepsilon_{t-1} + \sqrt{1 - \alpha_t}\;\varepsilon_t}_{\text{sum of two independent Gaussians}} .
+$$
+
+The two noise terms are independent zero-mean Gaussians, so their sum is Gaussian with variance
+
+$$
+\alpha_t(1 - \bar\alpha_{t-1}) + (1 - \alpha_t) = 1 - \alpha_t\bar\alpha_{t-1} = 1 - \bar\alpha_t .
+$$
+
+Since $\alpha_t\bar\alpha_{t-1} = \bar\alpha_t$, this is $\sqrt{\bar\alpha_t}\,x_0 + \sqrt{1 - \bar\alpha_t}\;\bar\varepsilon_t$, which completes the induction. The only facts used are "independent Gaussians add, and their variances add" from the multivariate Gaussian topic. In continuous time the same computation gives $\sqrt{\bar\alpha(t)} = \exp\!\big(-\tfrac12\int_0^t \beta(s)\,ds\big)$, consistent with $\prod_s\sqrt{1 - \beta_s} \approx \prod_s e^{-\beta_s/2}$ for small $\beta_s$.
+</DeepDive>
+
+<DeepDive title="The OU stationary variance, two ways">
+**From the discretization.** Euler–Maruyama for $dx = -\theta x\,dt + \sigma\,dW$ is $x_{k+1} = (1 - \theta\Delta t)\,x_k + \sigma\sqrt{\Delta t}\,z_k$, an AR(1) chain. Variances of independent terms add, so $v_{k+1} = (1 - \theta\Delta t)^2 v_k + \sigma^2\Delta t$. For $0 < \theta\Delta t < 2$ this converges to the fixed point
+
+$$
+v^* = \frac{\sigma^2\Delta t}{1 - (1 - \theta\Delta t)^2} = \frac{\sigma^2}{2\theta - \theta^2\Delta t} \ \xrightarrow{\ \Delta t \to 0\ }\ \frac{\sigma^2}{2\theta}.
+$$
+
+Note the $O(\Delta t)$ bias at finite step size; it is the same bias ULA has, and the condition $\theta\Delta t < 2$ is the same stability condition as gradient descent on a quadratic with curvature $\theta$.
+
+**From the exact solution.** Multiply by the integrating factor: $d(e^{\theta t}x_t) = e^{\theta t}(dx_t + \theta x_t\,dt) = \sigma e^{\theta t}\,dW_t$ (no Itô correction, since $e^{\theta t}x$ is linear in $x$). Integrating,
+
+$$
+x_t = x_0 e^{-\theta t} + \sigma\int_0^t e^{-\theta(t-s)}\,dW_s .
+$$
+
+The integral is a sum of independent Gaussian increments, so it is Gaussian with mean $0$ and variance $\sigma^2\int_0^t e^{-2\theta(t-s)}\,ds = \frac{\sigma^2}{2\theta}\big(1 - e^{-2\theta t}\big)$ (variances of independent increments add; this is the Itô isometry). Letting $t \to \infty$ gives $\sigma^2/(2\theta)$ again.
+</DeepDive>
+
+<DeepDive title="Why Langevin dynamics targets p">
+The density $\rho_t$ of an SDE $dx = f\,dt + \sqrt{2}\,dW$ evolves by the **Fokker–Planck equation** (stated here without derivation)
+
+$$
+\partial_t \rho = -\nabla\cdot(f\rho) + \Delta\rho .
+$$
+
+Plug in $f = \nabla\log p$ and $\rho = p$. Since $p\,\nabla\log p = \nabla p$,
+
+$$
+-\nabla\cdot(p\,\nabla\log p) + \Delta p = -\nabla\cdot\nabla p + \Delta p = -\Delta p + \Delta p = 0,
+$$
+
+so $p$ does not change: it is stationary. The drift pushes probability uphill toward the modes while diffusion spreads it out, and $p$ is precisely the density at which the two flows cancel. Convergence from an arbitrary start needs more (for example, $U$ growing fast enough at infinity), and the rate depends on the geometry of $U$, much as the spectral gap governs a Markov chain.
+</DeepDive>
+
+<DeepDive title="Tweedie's formula in three lines">
+Let $y = x + \sigma n$. Then $p(y) = \int p(x)\,\mathcal N(y; x, \sigma^2 I)\,dx$, and since $\nabla_y \mathcal N(y; x, \sigma^2 I) = \mathcal N(y; x, \sigma^2 I)\,(x - y)/\sigma^2$,
+
+$$
+\nabla_y p(y) = \int p(x)\,\mathcal N(y; x, \sigma^2 I)\,\frac{x - y}{\sigma^2}\,dx = p(y)\,\frac{\mathbb{E}[x \mid y] - y}{\sigma^2},
+$$
+
+using Bayes' rule $p(x \mid y) = p(x)\,\mathcal N(y; x, \sigma^2 I)/p(y)$. Dividing by $p(y)$ gives $\nabla_y\log p(y) = (\mathbb{E}[x \mid y] - y)/\sigma^2$, which is Tweedie's formula. Nothing was assumed about $p(x)$: Gaussian *noise* is all it takes.
+</DeepDive>
+
+<DeepDive title="From the ELBO to the noise-prediction loss">
+Treat $x_{1:T}$ as latent variables with a **fixed** encoder $q(x_{1:T} \mid x_0) = \prod_t q(x_t \mid x_{t-1})$ and the decoder $p_\theta(x_{0:T}) = p(x_T)\prod_t p_\theta(x_{t-1} \mid x_t)$. The ELBO from variational inference, rearranged using the Markov property, becomes
+
+$$
+-\log p_\theta(x_0) \le \mathbb{E}_q\Big[\underbrace{\operatorname{KL}\big(q(x_T \mid x_0) \Vert p(x_T)\big)}_{L_T} + \sum_{t=2}^{T}\underbrace{\operatorname{KL}\big(q(x_{t-1} \mid x_t, x_0) \Vert p_\theta(x_{t-1} \mid x_t)\big)}_{L_{t-1}} \underbrace{- \log p_\theta(x_0 \mid x_1)}_{L_0}\Big].
+$$
+
+$L_T$ has no parameters and is nearly $0$ when $\bar\alpha_T \approx 0$. The key is that the reverse conditional **given $x_0$** is a Gaussian you can compute by conditioning (the forward process is jointly Gaussian):
+
+$$
+q(x_{t-1} \mid x_t, x_0) = \mathcal N(\tilde\mu_t, \tilde\beta_t I), \quad \tilde\mu_t = \frac{\sqrt{\bar\alpha_{t-1}}\,\beta_t}{1 - \bar\alpha_t}x_0 + \frac{\sqrt{\alpha_t}(1 - \bar\alpha_{t-1})}{1 - \bar\alpha_t}x_t, \quad \tilde\beta_t = \frac{1 - \bar\alpha_{t-1}}{1 - \bar\alpha_t}\beta_t .
+$$
+
+Substituting $x_0 = (x_t - \sqrt{1 - \bar\alpha_t}\,\varepsilon)/\sqrt{\bar\alpha_t}$ gives $\tilde\mu_t = \frac{1}{\sqrt{\alpha_t}}\big(x_t - \frac{\beta_t}{\sqrt{1 - \bar\alpha_t}}\varepsilon\big)$, which is exactly why $\mu_\theta$ is parameterized with $\varepsilon_\theta$ in that form. Both Gaussians in $L_{t-1}$ have fixed variances ($\sigma_t^2$ for $p_\theta$), so by the closed-form Gaussian KL only the mean difference matters:
+
+$$
+L_{t-1} = \frac{\lVert\tilde\mu_t - \mu_\theta\rVert^2}{2\sigma_t^2} + \text{const} = \frac{\beta_t^2}{2\sigma_t^2\,\alpha_t\,(1 - \bar\alpha_t)}\,\big\lVert\varepsilon - \varepsilon_\theta(x_t, t)\big\rVert^2 + \text{const}.
+$$
+
+$L_{\text{simple}}$ just **drops the weight** in front of each term. That makes it a reweighted ELBO, no longer a bound on $\log p_\theta(x_0)$, but Ho et al. found it gives better samples, because it spends less effort on the nearly noise-free steps whose weights dominate the true bound. So diffusion models sit squarely in the VI family: a hierarchical VAE whose encoder is fixed noise, whose latents have the same shape as the data, and whose KL terms are all closed-form Gaussian KLs.
+</DeepDive>
+
+## Practice problems
+
+<Problem level="warm-up">
+A walker takes $400$ independent steps of $\pm 1$. What is the standard deviation of the final position? How many steps would make it $40$?
+
+<Solution>
+$\operatorname{sd} = \sqrt{400} = 20$. To double it to $40$ you need $40^2 = 1600$ steps, four times as many: spread grows like the square root of time.
+</Solution>
+</Problem>
+
+<Problem level="warm-up">
+For standard Brownian motion, find the distribution of $W_2 - W_{0.5}$, the covariance $\operatorname{Cov}(W_1, W_3)$, and $P(W_1 > 2)$.
+
+<Hint>Write $W_3 = W_1 + (W_3 - W_1)$ and use independence of increments.</Hint>
+<Solution>
+$W_2 - W_{0.5} \sim \mathcal N(0, 1.5)$. $\operatorname{Cov}(W_1, W_3) = \operatorname{Cov}(W_1, W_1) + \operatorname{Cov}(W_1, W_3 - W_1) = 1 + 0 = 1 = \min(1, 3)$. And $W_1 \sim \mathcal N(0, 1)$, so $P(W_1 > 2) \approx 0.0228$.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+A forward process uses a constant $\beta_t = 0.01$. Compute $\bar\alpha_{100}$ and the signal and noise scales $\sqrt{\bar\alpha_{100}}$ and $\sqrt{1 - \bar\alpha_{100}}$. After how many steps is $\bar\alpha_t$ first below $0.01$?
+
+<Hint>$\bar\alpha_t = 0.99^t$. Take logs for the second part.</Hint>
+<Solution>
+$\bar\alpha_{100} = 0.99^{100} \approx 0.366$, so the signal scale is $\approx 0.605$ and the noise scale $\approx 0.796$: noise already dominates. For $0.99^t < 0.01$ we need $t > \ln 0.01/\ln 0.99 \approx 458.2$, so $t = 459$. At that point the signal scale is below $0.1$.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Unadjusted Langevin for a target $\mathcal N(\mu, s^2)$ is $x' = x - \eta\,(x - \mu)/s^2 + \sqrt{2\eta}\,z$. Find the stationary variance of this chain exactly, and evaluate it for $s = 1$, $\eta = 0.1$. What does this say about step sizes?
+
+<Hint>The chain is AR(1): $x' - \mu = r\,(x - \mu) + \sqrt{2\eta}\,z$ with $r = 1 - \eta/s^2$. A stationary variance $v$ satisfies $v = r^2 v + 2\eta$.</Hint>
+<Solution>
+$v = \dfrac{2\eta}{1 - (1 - \eta/s^2)^2} = \dfrac{2\eta}{2\eta/s^2 - \eta^2/s^4} = \dfrac{s^2}{1 - \eta/(2s^2)}$.
+
+For $s = 1$, $\eta = 0.1$: $v = 1/0.95 \approx 1.053$, so the sampler is about $5\%$ too wide in variance. The bias is $O(\eta)$ and vanishes as $\eta \to 0$; a Metropolis correction (MALA) removes it at any step size. The mean, by contrast, is exactly $\mu$. (The chain is also only stable for $\eta < 2s^2$, the familiar gradient-descent condition.)
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Show that the DDPM forward step $x_t = \sqrt{1 - \beta_t}\,x_{t-1} + \sqrt{\beta_t}\,z$ is, for small $\beta_t$, one Euler–Maruyama step of the OU-type SDE $dx = -\tfrac12\beta(t)\,x\,dt + \sqrt{\beta(t)}\,dW$ with $\Delta t = 1$ and $\beta(t_k) = \beta_t$. What is the stationary variance of this SDE when $\beta$ is constant?
+
+<Solution>
+For small $\beta$, $\sqrt{1 - \beta} = 1 - \tfrac12\beta + O(\beta^2)$, so $x_t \approx x_{t-1} - \tfrac12\beta_t x_{t-1} + \sqrt{\beta_t}\,z$. That is $x + f\Delta t + g\sqrt{\Delta t}\,z$ with $f = -\tfrac12\beta x$, $g = \sqrt\beta$, $\Delta t = 1$. With constant $\beta$ it is an OU process with $\theta = \beta/2$ and $\sigma = \sqrt\beta$, so the stationary variance is $\sigma^2/(2\theta) = \beta/\beta = 1$: the process converges to $\mathcal N(0, I)$, which is why it is called variance preserving.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+A trained noise predictor sees $x_t = 0.9$ at a step where $\bar\alpha_t = 0.64$ and outputs $\varepsilon_\theta = 0.5$. Give the implied estimate of $x_0$ and the implied score $s_\theta(x_t, t)$.
+
+<Hint>Invert $x_t = \sqrt{\bar\alpha_t}\,x_0 + \sqrt{1 - \bar\alpha_t}\,\varepsilon$, and use $s = -\varepsilon/\sqrt{1 - \bar\alpha_t}$.</Hint>
+<Solution>
+$\sqrt{\bar\alpha_t} = 0.8$ and $\sqrt{1 - \bar\alpha_t} = 0.6$. Then $\hat x_0 = (0.9 - 0.6 \cdot 0.5)/0.8 = 0.6/0.8 = 0.75$, and $s_\theta = -0.5/0.6 \approx -0.833$. The negative score says the density of noisy data increases toward smaller $x$, which is the direction the denoised estimate moved relative to $x_t/\sqrt{\bar\alpha_t} = 1.125$.
+</Solution>
+</Problem>
+
+<Problem level="challenge">
+The data are $x_0 = \pm 1$ with probability $\tfrac12$ each, and $x_t = \sqrt{\bar\alpha}\,x_0 + \sqrt{1 - \bar\alpha}\;\varepsilon$.
+
+1. Show that the noisy density has score $\nabla\log q_t(x) = \dfrac{\sqrt{\bar\alpha}}{1 - \bar\alpha}\tanh\!\Big(\dfrac{\sqrt{\bar\alpha}\,x}{1 - \bar\alpha}\Big) - \dfrac{x}{1 - \bar\alpha}$.
+2. Use Tweedie to show $\mathbb{E}[x_0 \mid x_t = x] = \tanh\!\big(\sqrt{\bar\alpha}\,x/(1 - \bar\alpha)\big)$.
+3. Evaluate the optimal denoiser $\mathbb{E}[x_0 \mid x_t]$ and the optimal noise prediction $\mathbb{E}[\varepsilon \mid x_t]$ for $\bar\alpha = 0.5$, $x_t = 0.5$.
+
+<Hint>$q_t(x) = \tfrac12\mathcal N(x; \sqrt{\bar\alpha}, 1 - \bar\alpha) + \tfrac12\mathcal N(x; -\sqrt{\bar\alpha}, 1 - \bar\alpha)$. Expand the squares and factor out $e^{-x^2/(2(1-\bar\alpha))}$; what is left is a $\cosh$.</Hint>
+<Solution>
+1. Writing $v = 1 - \bar\alpha$ and $a = \sqrt{\bar\alpha}$, the exponents are $-(x \mp a)^2/(2v) = -x^2/(2v) \pm ax/v - a^2/(2v)$. So $q_t(x) \propto e^{-x^2/(2v)}\cosh(ax/v)$, and $\nabla\log q_t(x) = -x/v + (a/v)\tanh(ax/v)$, which is the claim.
+2. Tweedie with signal $a\,x_0$ and noise variance $v$: $a\,\mathbb{E}[x_0 \mid x] = x + v\,\nabla\log q_t(x) = a\tanh(ax/v)$. Divide by $a$.
+3. $a = \sqrt{0.5} \approx 0.7071$, $v = 0.5$, so $\mathbb{E}[x_0 \mid x_t] = \tanh(0.7071) \approx 0.609$. Then $\mathbb{E}[\varepsilon \mid x_t] = (x_t - a\,\mathbb{E}[x_0 \mid x_t])/\sqrt v = (0.5 - 0.7071 \cdot 0.609)/0.7071 \approx 0.098$.
+
+The optimal denoiser is a soft vote between the two data points: it never outputs $\pm 1$ exactly and only comes close to them when the noise is small, which is why one-shot denoising from high noise gives averages, and why sampling refines the estimate over many steps.
+</Solution>
+</Problem>
+
+<Problem level="challenge">
+Using Anderson's theorem, write the reverse-time SDE for the forward process $dx = -x\,dt + \sqrt2\,dW$ when the data distribution is $\mathcal N(0, s^2)$. Show that the marginals are $p_t = \mathcal N(0, v_t)$ with $v_t = s^2 e^{-2t} + 1 - e^{-2t}$, and check what the reverse drift reduces to when $s^2 = 1$.
+
+<Hint>This is an OU process with $\theta = 1$, $\sigma = \sqrt 2$. The reverse drift is $f - g^2\nabla\log p_t$ with $\nabla\log p_t(x) = -x/v_t$.</Hint>
+<Solution>
+The forward process is OU with $\theta = 1$, $\sigma^2 = 2$, so from $x_0$ it gives mean $x_0e^{-t}$ and variance $1 - e^{-2t}$. Averaging over $x_0 \sim \mathcal N(0, s^2)$ (independent Gaussians add) gives $v_t = s^2e^{-2t} + 1 - e^{-2t}$. The score is $-x/v_t$, so the reverse SDE is
+
+$$
+dx = \Big[-x + \frac{2x}{v_t}\Big]dt + \sqrt2\,d\bar W, \quad\text{integrated from } t = T \text{ down to } 0 .
+$$
+
+If $s^2 = 1$ then $v_t = 1$ for all $t$ (the data is already the stationary law) and the drift is $-x + 2x = +x$. Running backwards, with $d\tau = -dt$, that is $dx = -x\,d\tau + \sqrt2\,d\bar W$: the reverse process is the same OU process, as it must be for a stationary, time-reversible process. For $s^2 \neq 1$ the extra term $2x/v_t$ steers samples outward or inward so that they end with variance $s^2$ at $t = 0$.
+</Solution>
+</Problem>

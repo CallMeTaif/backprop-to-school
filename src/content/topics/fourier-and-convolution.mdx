@@ -1,0 +1,491 @@
+---
+title: 'Fourier & Convolution'
+tier: next
+area: 'Signal Processing'
+order: 33
+summary: 'Signals as vectors, the DFT as a change to a basis of waves, the FFT, convolution and its theorem, aliasing, and why every CNN layer is a (cross-)correlation.'
+minutes: 60
+prerequisites: [complex-numbers, trigonometry, orthogonality-and-projections]
+origins:
+  - term: 'Fourier series $f(t) = \sum_k c_k e^{2\pi i k t / T}$'
+    era: '1807–1822'
+    name: 'Named after Joseph Fourier (1768–1830), French mathematician and physicist, who also served as a prefect under Napoleon. *Series* is from the Latin *series*, "a row" or "chain".'
+    story: 'Fourier was studying how heat spreads through a solid body and found he could solve the heat equation by writing the starting temperature as a sum of sines and cosines, each of which decays at its own rate. He submitted the work to the Paris Institute in 1807; reviewers including Lagrange objected that an arbitrary function could not be such a sum, and the claim was indeed only made rigorous later (Dirichlet, 1829, and others). Daniel Bernoulli and Euler had used trigonometric series for vibrating strings in the 1750s, but Fourier made them a general tool, published in full in *Théorie analytique de la chaleur* (1822).'
+  - term: 'Fast Fourier transform (FFT)'
+    era: '1805; 1965'
+    name: '*Fast* because it computes exactly the same discrete Fourier transform as the direct sum, but in $O(N \log N)$ instead of $O(N^2)$ operations. It is often called the Cooley–Tukey algorithm after James Cooley (1926–2016) and John Tukey (1915–2000).'
+    story: 'Carl Friedrich Gauss used the same divide-and-conquer idea around 1805 to interpolate the orbits of the asteroids Pallas and Juno, but it only appeared in his collected works after his death and went unnoticed. Cooley (at IBM) and Tukey published it in 1965 in *Mathematics of Computation*; the push came partly from Richard Garwin, who saw that fast spectral analysis of seismometer data would help detect nuclear tests. Herman Goldstine noted Gauss''s priority in 1977, and Heideman, Johnson and Burrus traced the history in detail in 1984–85.'
+  - term: 'Convolution $(x * h)[n] = \sum_m x[m]\, h[n - m]$'
+    era: '1754 onward'
+    name: 'From the Latin *convolvere*, "to roll together": one function is flipped and slid ("rolled") across the other. German texts called it *Faltung*, "folding", and the English word only became standard in the mid-20th century.'
+    story: 'Integrals of this form appear in d''Alembert''s work of 1754 and then in Laplace, Fourier and Poisson, long before the operation had a single name; it was also known as the superposition integral or composition product. Its importance became clear in the 20th century with linear time-invariant systems: any such system, from an electric circuit to a camera lens, acts on its input by convolving it with its impulse response.'
+  - term: 'Sampling theorem and aliasing, $f_s > 2 f_{\max}$'
+    era: '1915–1949'
+    name: 'Usually called the Nyquist–Shannon sampling theorem, after Harry Nyquist (1889–1976) and Claude Shannon (1916–2001); Shannon called the matching sample spacing $1/(2W)$ the *Nyquist interval*, and half the sampling rate later became known as the Nyquist frequency. *Alias* is Latin for "otherwise" or "at another time": a too-high frequency shows up under a false name, as a lower one.'
+    story: 'Edmund Whittaker gave the interpolation formula behind it in 1915, Nyquist showed in 1928 that a telegraph line of bandwidth $B$ can carry at most $2B$ independent pulses per second, and Vladimir Kotelnikov proved the theorem in the Soviet Union in 1933. Shannon''s 1949 paper *Communication in the Presence of Noise* stated it in the form engineers use today, and it fixed the design of digital audio, telephony and imaging.'
+  - term: 'Convolutional neural network'
+    era: '1980; 1989'
+    name: 'Named for its convolution layers, even though what those layers compute is a cross-correlation (the kernel is not flipped). The neuroscience word *receptive field*, the patch of input one unit sees, was borrowed along with the idea.'
+    story: 'David Hubel and Torsten Wiesel found in the late 1950s and 1960s that neurons in the cat visual cortex respond to small oriented edges in a local patch of the visual field. Kunihiko Fukushima''s *neocognitron* (1980) stacked such local feature detectors with shared weights, and Yann LeCun and colleagues trained a network of this kind with backpropagation to read handwritten ZIP codes in 1989. AlexNet''s win on ImageNet in 2012 made CNNs the default for vision.'
+realLife:
+  - icon: '💿'
+    title: 'Why CDs sample at 44.1 kHz'
+    text: 'Human hearing tops out around 20 kHz, so the sampling theorem demands more than 40,000 samples per second. CD audio uses 44,100, giving a Nyquist frequency of 22,050 Hz and some room for the filter that removes higher frequencies before sampling.'
+  - icon: '🚗'
+    title: 'Wheels that spin backwards on video'
+    text: 'A camera at 24 frames per second samples a spinning wheel. If the spokes advance by slightly less than one spoke spacing per frame, each frame shows them slightly *behind* where they were, so the wheel seems to turn slowly backwards. That is aliasing: a fast rotation masquerading as a slow one.'
+  - icon: '🧲'
+    title: 'An MRI scanner measures a Fourier transform'
+    text: 'Magnetic field gradients make each position in the body precess at a slightly different frequency, so the coil records the image''s 2D Fourier coefficients (called *k-space*) rather than the image itself. An inverse FFT turns them into the picture the radiologist sees.'
+  - icon: '🖼️'
+    title: 'JPEG throws away high frequencies'
+    text: 'JPEG cuts a photo into $8 \times 8$ blocks and applies a discrete cosine transform, a close cousin of the DFT. Most of the energy sits in a few low-frequency coefficients, so the fine high-frequency ones are stored coarsely or dropped, often shrinking the file roughly tenfold with little visible change.'
+flashcards:
+  - front: 'The DFT of $x \in \mathbb{C}^N$'
+    back: '$X_k = \sum_{n=0}^{N-1} x_n e^{-2\pi i k n / N}$, and the inverse is $x_n = \frac{1}{N} \sum_{k=0}^{N-1} X_k e^{2\pi i k n / N}$ (NumPy''s convention).'
+  - front: 'The DFT matrix $F$ with $F_{kn} = \omega^{kn}$, $\omega = e^{-2\pi i/N}$: what is $F^* F$?'
+    back: '$F^* F = N I$. The columns are orthogonal with squared norm $N$, so $F/\sqrt N$ is unitary and $F^{-1} = \tfrac1N F^*$.'
+  - front: 'Convolution theorem (discrete)'
+    back: 'The DFT turns **circular** convolution into elementwise multiplication: $\mathcal F(x \circledast h) = \mathcal F(x) \odot \mathcal F(h)$.'
+  - front: 'Length of the linear convolution of signals of lengths $N$ and $M$'
+    back: '$N + M - 1$. Zero-pad both to at least that length before multiplying DFTs, or the result wraps around.'
+  - front: 'Nyquist condition'
+    back: 'Sample faster than twice the highest frequency, $f_s > 2 f_{\max}$. Anything above $f_s/2$ aliases onto a lower frequency.'
+  - front: 'Cost of the FFT, and why'
+    back: '$O(N \log N)$: split into even and odd samples, do two half-size DFTs, combine with $N$ twiddle-factor multiplications; $T(N) = 2T(N/2) + O(N)$.'
+  - front: 'What does a deep learning conv layer compute?'
+    back: 'Cross-correlation $y[i] = \sum_a x[i + a]\, w[a]$: the kernel is **not** flipped. Since $w$ is learned, the difference from true convolution does not matter.'
+  - front: 'Symmetry of the DFT of a real signal'
+    back: '$X_{N-k} = \overline{X_k}$: magnitudes are mirror images, phases are negated. Only bins $0$ to $N/2$ carry information.'
+  - front: 'Receptive field of $L$ stacked $3 \times 3$ stride-1 conv layers'
+    back: '$(2L + 1) \times (2L + 1)$. Each layer adds one pixel on each side.'
+quiz:
+  - q: 'What is $X_0$, the zero-frequency DFT coefficient of $x = (1, 2, 3, 4)$?'
+    numeric: 10
+    explain: '$X_0 = \sum_n x_n e^{0} = 1 + 2 + 3 + 4 = 10$. The DC coefficient is the sum (that is, $N$ times the mean) of the signal.'
+  - q: 'For a **real** signal of length $N$, how is $X_{N-k}$ related to $X_k$?'
+    choices: ['$X_{N-k} = X_k$', '$X_{N-k} = -X_k$', '$X_{N-k} = \overline{X_k}$', 'They are unrelated']
+    answer: 2
+    explain: '$X_{N-k} = \sum_n x_n e^{-2\pi i (N-k) n/N} = \sum_n x_n e^{2\pi i k n/N} = \overline{X_k}$ when every $x_n$ is real. Equality $X_{N-k} = X_k$ only holds if, in addition, the signal is symmetric.'
+  - q: 'You convolve a length-50 signal with a length-11 filter (full linear convolution). How many output samples are there?'
+    numeric: 60
+    explain: '$N + M - 1 = 50 + 11 - 1 = 60$. Each of the $50 + 10$ shifts at which the two overlap in at least one sample gives one output.'
+  - q: 'A 7 Hz cosine is sampled at 10 Hz. At what frequency (in Hz) does it appear in the samples?'
+    numeric: 3
+    explain: 'The Nyquist frequency is 5 Hz, so 7 Hz aliases. $\cos(2\pi \cdot 7 n/10) = \cos(2\pi n - 2\pi \cdot 3n/10) = \cos(2\pi \cdot 3 n /10)$: the samples are identical to those of a 3 Hz cosine.'
+  - q: 'What does `torch.nn.Conv2d` (and the conv layers of every major framework) actually compute?'
+    choices: ['Cross-correlation: the kernel is slid over the input without flipping', 'True convolution with a flipped kernel', 'A product of 2D DFTs', 'A fully connected layer with weight sharing across channels only']
+    answer: 0
+    explain: 'They compute $y[i,j] = \sum_{a,b} x[i+a, j+b]\, w[a,b]$, a cross-correlation. True convolution would flip $w$ first; since the weights are learned, the network simply learns the flipped kernel, so nothing is lost.'
+  - q: 'The convolution theorem for the DFT says that elementwise multiplication of DFTs corresponds to which operation on the signals?'
+    choices: ['Linear convolution, always', 'Cross-correlation', 'Elementwise multiplication', 'Circular convolution']
+    answer: 3
+    explain: 'The DFT treats signals as periodic, so the product of DFTs is the DFT of the **circular** convolution. It equals linear convolution only after zero-padding to length at least $N + M - 1$.'
+  - q: 'What is the receptive field width of four stacked $3 \times 3$ convolutions with stride 1 (no pooling)?'
+    numeric: 9
+    explain: 'Each layer widens the receptive field by $2$: $1 + 2 \cdot 4 = 9$, so the output sees a $9 \times 9$ patch.'
+  - q: 'Audio is sampled at 16 kHz. What is the highest frequency, in Hz, that can be represented without aliasing?'
+    numeric: 8000
+    explain: 'The Nyquist frequency is $f_s / 2 = 8000$ Hz. Speech models trained on 16 kHz audio never see content above 8 kHz.'
+exercises:
+  - id: dft-matrix
+    title: 'The DFT as a matrix'
+    prompt: 'Implement `dft_matrix(N)` that returns the complex $N \times N$ matrix with entries $F_{kn} = e^{-2\pi i k n / N}$, and `dft(x)` that returns `dft_matrix(len(x)) @ x`. The result must match `np.fft.fft`, and $F$ must satisfy $F^* F = N I$.'
+    starter: |
+      import numpy as np
+
+      def dft_matrix(N):
+          # TODO: build k and n index grids and return exp(-2j*pi*k*n/N)
+          pass
+
+      def dft(x):
+          # TODO
+          pass
+
+      print(dft(np.array([1.0, 2.0, 3.0, 4.0])))
+    solution: |
+      import numpy as np
+
+      def dft_matrix(N):
+          k = np.arange(N).reshape(-1, 1)
+          n = np.arange(N).reshape(1, -1)
+          return np.exp(-2j * np.pi * k * n / N)
+
+      def dft(x):
+          x = np.asarray(x)
+          return dft_matrix(len(x)) @ x
+
+      print(dft(np.array([1.0, 2.0, 3.0, 4.0])))
+    test: |
+      import numpy as np
+      X = dft(np.array([1.0, 2.0, 3.0, 4.0]))
+      assert X is not None, "dft returned None"
+      assert np.allclose(X, [10, -2 + 2j, -2, -2 - 2j]), f"DFT of (1,2,3,4) should be [10, -2+2j, -2, -2-2j], got {X}"
+      rng = np.random.default_rng(0)
+      x = rng.normal(size=16) + 1j * rng.normal(size=16)
+      assert np.allclose(dft(x), np.fft.fft(x)), "dft(x) does not match np.fft.fft(x)"
+      F = dft_matrix(8)
+      assert F.shape == (8, 8), "dft_matrix(8) should be 8x8"
+      assert np.allclose(F.conj().T @ F, 8 * np.eye(8)), "columns of F should be orthogonal with squared norm N"
+  - id: fft-convolve
+    title: 'Linear convolution with the FFT'
+    prompt: 'Implement `fft_convolve(x, h)` that returns the full **linear** convolution of the real 1-D arrays `x` and `h` (the same result as `np.convolve(x, h)`) using the convolution theorem: zero-pad both to length `len(x) + len(h) - 1`, multiply their FFTs, inverse-FFT, and return the real part.'
+    starter: |
+      import numpy as np
+
+      def fft_convolve(x, h):
+          L = len(x) + len(h) - 1
+          # TODO: np.fft.fft(x, L), np.fft.fft(h, L), multiply, np.fft.ifft, take .real
+          pass
+
+      print(fft_convolve(np.array([1.0, 2.0, 3.0]), np.array([1.0, 1.0])))
+    solution: |
+      import numpy as np
+
+      def fft_convolve(x, h):
+          L = len(x) + len(h) - 1
+          X = np.fft.fft(x, L)
+          H = np.fft.fft(h, L)
+          return np.fft.ifft(X * H).real
+
+      print(fft_convolve(np.array([1.0, 2.0, 3.0]), np.array([1.0, 1.0])))
+    test: |
+      import numpy as np
+      y = fft_convolve(np.array([1.0, 2.0, 3.0]), np.array([1.0, 1.0]))
+      assert y is not None, "fft_convolve returned None"
+      assert len(y) == 4, f"output length should be 3 + 2 - 1 = 4, got {len(y)}"
+      assert np.allclose(y, [1, 3, 5, 3]), f"expected [1, 3, 5, 3] (no wrap-around), got {y}"
+      rng = np.random.default_rng(0)
+      x = rng.normal(size=200)
+      h = rng.normal(size=31)
+      assert np.allclose(fft_convolve(x, h), np.convolve(x, h)), "does not match np.convolve on random inputs"
+      assert np.isrealobj(fft_convolve(x, h)), "return a real array (take the real part)"
+---
+
+## The big picture
+
+A recording, a row of pixels or a time series of $N$ samples is just a vector in $\mathbb{R}^N$. The usual coordinates say "how loud at time $n$". The **discrete Fourier transform** (DFT) rewrites the same vector in a different orthogonal basis, one made of waves, so the coordinates say "how much of frequency $k$". Nothing is lost; it is a change of basis, exactly like the projections you already know, only with complex exponentials as the basis vectors.
+
+The payoff is that many operations that are messy in time are simple in frequency. The big one is **convolution**: sliding a small filter along a signal (blurring, sharpening, detecting edges, smoothing a time series, and every layer of a CNN). The convolution theorem says convolution in time is plain multiplication in frequency, and the **FFT** computes the change of basis in $O(N \log N)$ instead of $O(N^2)$. Sampling is the other half of the story: turning a continuous signal into samples silently folds high frequencies onto low ones unless you sample fast enough.
+
+## Recap
+
+### Signals as vectors and the DFT
+
+Let $\omega = e^{-2\pi i/N}$ and define the **Fourier basis vectors** $f_k \in \mathbb{C}^N$ by $(f_k)_n = e^{2\pi i k n/N}$, a wave that completes $k$ full cycles over the $N$ samples. With the complex inner product $\langle x, y \rangle = \sum_n x_n \overline{y_n}$, these vectors are orthogonal and each has squared norm $N$.
+
+<KeyIdea title="The DFT is a change to an orthogonal basis of waves">
+The DFT coefficients are the inner products with the basis waves, and the inverse rebuilds the signal from them:
+
+$$
+X_k = \langle x, f_k \rangle = \sum_{n=0}^{N-1} x_n\, e^{-2\pi i k n/N}, \qquad x_n = \frac{1}{N} \sum_{k=0}^{N-1} X_k\, e^{2\pi i k n/N}.
+$$
+
+In matrix form $X = F x$ with $F_{kn} = \omega^{kn}$, and $F^* F = N I$. So $F/\sqrt N$ is **unitary** (a complex rotation), and $F^{-1} = \tfrac1N F^*$.
+</KeyIdea>
+
+Because $F/\sqrt N$ preserves lengths, energy is preserved up to the factor $N$ (**Parseval**):
+
+$$
+\sum_n \lvert x_n \rvert^2 = \frac{1}{N} \sum_k \lvert X_k \rvert^2 .
+$$
+
+The $1/N$ placement is a convention. NumPy puts it on the inverse (as above); some texts use $1/\sqrt N$ on both sides to make the transform exactly unitary. Always check which one a formula assumes.
+
+### Frequency, magnitude and phase
+
+- **Bin $k$** means $k$ cycles per $N$ samples. With sampling rate $f_s$, bin $k$ is the physical frequency $k f_s / N$ for $0 \le k \le N/2$. Bins above $N/2$ are the **negative frequencies** $-(N-k) f_s/N$.
+- Write $X_k = \lvert X_k \rvert e^{i\varphi_k}$. The **magnitude** $\lvert X_k \rvert$ says how strong that frequency is, the **phase** $\varphi_k$ says where the wave is shifted.
+- For a **real** signal, $X_{N-k} = \overline{X_k}$, so the spectrum is mirror-symmetric and bins $0, \dots, N/2$ carry everything. A cosine $A\cos(2\pi k_0 n/N)$ shows up as two spikes, $X_{k_0} = X_{N-k_0} = AN/2$.
+- $X_0 = \sum_n x_n$ is the **DC** component: $N$ times the mean.
+
+### The Fourier series idea
+
+The DFT is the finite version of an older idea: a periodic function with period $T$ can be written as a sum of harmonics,
+
+$$
+f(t) = \sum_{k=-\infty}^{\infty} c_k\, e^{2\pi i k t/T}, \qquad c_k = \frac{1}{T} \int_0^T f(t)\, e^{-2\pi i k t/T}\, dt .
+$$
+
+Smooth functions have rapidly decaying $c_k$; jumps make them decay slowly. The square wave that alternates between $+1$ and $-1$ is $\tfrac{4}{\pi}\big(\sin t + \tfrac13 \sin 3t + \tfrac15 \sin 5t + \dots\big)$, and any truncation overshoots near the jump by about 9% of the jump size, no matter how many terms you keep (the **Gibbs phenomenon**).
+
+### The FFT
+
+Computing $Fx$ directly costs $O(N^2)$. The **fast Fourier transform** splits $x$ into even- and odd-indexed samples, takes two DFTs of length $N/2$ and combines them:
+
+$$
+X_k = E_k + \omega^k O_k, \qquad X_{k + N/2} = E_k - \omega^k O_k, \qquad 0 \le k \lt N/2 .
+$$
+
+Recursing gives $T(N) = 2T(N/2) + O(N) = O(N \log N)$. For $N = 2^{20} \approx 10^6$ that is about $2 \times 10^7$ operations instead of $10^{12}$, a speedup of roughly $50{,}000$.
+
+### Convolution and cross-correlation
+
+The **(linear) convolution** of $x$ (length $N$) and $h$ (length $M$) is
+
+$$
+(x * h)[n] = \sum_m x[m]\, h[n - m], \qquad n = 0, \dots, N + M - 2,
+$$
+
+so the output has length $N + M - 1$. Read it as "flip $h$, slide it along $x$, and take a dot product at each shift". Convolution is commutative, associative and linear, and it is **shift-equivariant**: shifting the input shifts the output by the same amount. In 2D, $(X * K)[i, j] = \sum_{a, b} X[a, b]\, K[i - a, j - b]$.
+
+**Cross-correlation** skips the flip: $(x \star h)[n] = \sum_m x[n + m]\, h[m]$. It is the same as convolving with the reversed kernel.
+
+**Circular convolution** of two length-$N$ signals treats them as periodic: $(x \circledast h)[n] = \sum_{m} x[m]\, h[(n - m) \bmod N]$. Whatever slides off the end wraps around to the start.
+
+<KeyIdea title="The convolution theorem">
+The DFT turns circular convolution into elementwise multiplication:
+
+$$
+\mathcal F(x \circledast h)_k = X_k\, H_k .
+$$
+
+To get **linear** convolution this way, zero-pad both signals to a length $L \ge N + M - 1$ first, then $x * h = \mathcal F^{-1}\big(\mathcal F(x_{\text{pad}}) \odot \mathcal F(h_{\text{pad}})\big)$. With FFTs this costs $O(L \log L)$ instead of $O(NM)$.
+</KeyIdea>
+
+In words: the Fourier vectors are eigenvectors of every convolution, and the DFT of the filter lists the eigenvalues. A filter just rescales each frequency by $H_k$ (and rotates its phase).
+
+### Filters
+
+- **Low-pass (blur).** A moving average $h = \tfrac13(1, 1, 1)$ keeps slow variations and damps fast ones: zero-padded to length 8, its magnitude response is $1$ at $k = 0$, about $0.80$ at $k = 1$ and $1/3$ at $k = 2$. A Gaussian kernel is the smoother choice because its transform is again a Gaussian, with no ripples.
+- **High-pass and edge detection.** A difference $h = (1, -1)$ responds to change and kills constants ($H_0 = 0$). In 2D, Prewitt and Sobel kernels such as $\begin{bmatrix} -1 & 0 & 1 \\ -2 & 0 & 2 \\ -1 & 0 & 1 \end{bmatrix}$ find vertical edges.
+- **Band-pass** filters keep a range of frequencies, as in an audio equalizer.
+
+### Sampling and aliasing
+
+Sampling a continuous signal at rate $f_s$ cannot tell apart frequencies that differ by a multiple of $f_s$, or $f$ from $-f$: $\cos(2\pi f n / f_s) = \cos(2\pi (f_s - f) n/f_s)$.
+
+<KeyIdea title="Nyquist–Shannon sampling theorem">
+A signal with no content above $f_{\max}$ is determined by its samples if $f_s > 2 f_{\max}$. Half the sampling rate, $f_s / 2$, is the **Nyquist frequency**. Content above it **aliases**: a tone at $f$ shows up at $\lvert f - m f_s \rvert$ for the integer $m$ that brings it into $[0, f_s/2]$.
+</KeyIdea>
+
+That is why real systems apply an analogue low-pass (anti-aliasing) filter **before** sampling, and why you should blur before downsampling an image.
+
+**Facts worth memorizing**
+
+| Fact | Formula |
+|---|---|
+| DFT / inverse | $X_k = \sum_n x_n \omega^{kn}$, $\;x_n = \frac1N \sum_k X_k \omega^{-kn}$, $\;\omega = e^{-2\pi i/N}$ |
+| Unitarity | $F^* F = N I$, so $F/\sqrt N$ is unitary |
+| Parseval | $\sum_n \lvert x_n \rvert^2 = \frac1N \sum_k \lvert X_k \rvert^2$ |
+| Real signal | $X_{N-k} = \overline{X_k}$ |
+| Shift theorem | $x_{(n - m) \bmod N} \;\mapsto\; \omega^{km} X_k$ (same magnitudes) |
+| Convolution theorem | circular convolution $\mapsto$ product $X_k H_k$ |
+| Linear conv. length | $N + M - 1$ |
+| FFT cost | $O(N \log N)$ vs $O(N^2)$ |
+| Nyquist | $f_s > 2 f_{\max}$ |
+
+<Pitfall title="Circular versus linear convolution">
+Multiplying two length-$N$ FFTs and inverting gives **circular** convolution. If you forget to zero-pad, the tail of the result wraps around and is added to the start. A classic symptom is the right edge of an image bleeding into the left edge after an FFT blur. Pad to at least $N + M - 1$ (in 2D, in both directions); padding further to a power of two or another fast FFT length is fine.
+</Pitfall>
+
+<Pitfall title="Spectral leakage">
+The DFT assumes the $N$ samples repeat forever. If a sine does not complete a whole number of cycles in the window, the periodic extension has a jump, and its energy leaks into many neighbouring bins instead of one sharp spike. Multiplying by a smooth window (Hann, Hamming) before the FFT trades a slightly wider peak for much less leakage.
+</Pitfall>
+
+## Worked examples
+
+<Example title="A 4-point DFT by hand">
+Take $x = (1, 2, 3, 4)$. With $N = 4$, $\omega = e^{-2\pi i/4} = -i$, so $\omega^{kn}$ cycles through $1, -i, -1, i$.
+
+$$
+\begin{aligned}
+X_0 &= 1 + 2 + 3 + 4 = 10, \\
+X_1 &= 1 + 2(-i) + 3(-1) + 4(i) = -2 + 2i, \\
+X_2 &= 1 - 2 + 3 - 4 = -2, \\
+X_3 &= 1 + 2(i) + 3(-1) + 4(-i) = -2 - 2i .
+\end{aligned}
+$$
+
+Checks: $X_3 = \overline{X_1}$ because $x$ is real ✓. Parseval: $\sum x_n^2 = 30$ and $\tfrac14(100 + 8 + 4 + 8) = 30$ ✓. The magnitudes are $10, 2\sqrt2, 2, 2\sqrt2$: mostly DC (the mean is $2.5$), plus a little of the slowest wave, which is the upward ramp.
+</Example>
+
+<Example title="Circular wrap-around and the fix">
+Linear convolution of $x = (1, 2, 3)$ with $h = (1, 1)$:
+
+$$
+x * h = (1,\; 1 + 2,\; 2 + 3,\; 3) = (1, 3, 5, 3).
+$$
+
+Now compute it "the FFT way" without padding: take length-3 DFTs (so $h$ is padded only to $(1, 1, 0)$), multiply and invert. You get the **circular** convolution, where the last output, $3$, wraps around onto the first:
+
+$$
+x \circledast h = (1 + 3,\; 3,\; 5) = (4, 3, 5).
+$$
+
+Padding both signals to length $3 + 2 - 1 = 4$ gives room for the tail and returns exactly $(1, 3, 5, 3)$. This is what the `fft_convolve` exercise below does.
+</Example>
+
+<Example title="Edge detection, and the flip that CNNs skip">
+A $3 \times 6$ image has a dark left half and a bright right half: every row is $(0, 0, 0, 1, 1, 1)$. Slide the kernel $K = \begin{bmatrix} -1 & 0 & 1 \\ -1 & 0 & 1 \\ -1 & 0 & 1 \end{bmatrix}$ over it **without flipping** (cross-correlation, "valid" positions only). Each output is $\sum$ (right column of the window) $-$ $\sum$ (left column):
+
+| Window columns | 0–2 | 1–3 | 2–4 | 3–5 |
+|---|---|---|---|---|
+| Output | $0 - 0 = 0$ | $3 - 0 = 3$ | $3 - 0 = 3$ | $3 - 3 = 0$ |
+
+The response is large exactly where the brightness changes. True convolution flips $K$ left to right, which negates it, giving $(0, -3, -3, 0)$: same edge, opposite sign. A CNN that learns $K$ could just as well learn $-K$, which is why frameworks skip the flip.
+</Example>
+
+<Example title="Reading a spectrum">
+Sample $s(t) = 3\cos(2\pi \cdot 50\, t) + \sin(2\pi \cdot 120\, t)$ at $f_s = 1000$ Hz for one second ($N = 1000$). Bin $k$ is $k$ Hz. The FFT is zero except at four bins:
+
+- $k = 50$ and $k = 950$: $X = 1500$. That is $A N /2 = 3 \cdot 1000/2$, phase $0$ (a cosine).
+- $k = 120$ and $k = 880$: $X = \mp 500 i$, magnitude $1 \cdot 1000/2 = 500$, phase $-\pi/2$ at $k = 120$ (a sine is a cosine delayed by a quarter cycle).
+
+To read amplitudes off a one-sided spectrum, multiply $\lvert X_k \rvert$ by $2/N$: you get back $3$ and $1$.
+</Example>
+
+## Where it shows up in ML
+
+<MLConnection>
+- **CNN layers are cross-correlations.** A conv layer computes $y_{c'}[i, j] = b_{c'} + \sum_{c} \sum_{a, b} x_c[i + a, j + b]\, w_{c', c}[a, b]$: a small kernel shared across all positions. Weight sharing gives **translation equivariance** (shift the input, the feature map shifts), and a $k \times k$ kernel with $C_{\text{in}}$ inputs and $C_{\text{out}}$ outputs has only $k^2 C_{\text{in}} C_{\text{out}}$ weights, independent of image size. Output size per dimension is $\lfloor (n + 2p - k)/s \rfloor + 1$ for padding $p$ and stride $s$.
+- **Receptive fields.** Each stride-1 $3 \times 3$ layer grows the receptive field by $2$, so $L$ layers see $(2L+1) \times (2L+1)$; strides and pooling multiply the growth. Two stacked $3 \times 3$ layers see a $5 \times 5$ patch with $18$ instead of $25$ weights per channel pair, plus an extra nonlinearity, which is the VGG design argument.
+- **Aliasing in CNNs.** Strided convolutions and max-pooling downsample without low-pass filtering, so small input shifts can change the output a lot. Blurring before subsampling ("anti-aliased" or blur pooling) restores much of the shift stability.
+- **FFT convolution.** For long kernels, multiplying FFTs is much faster than sliding. Long-convolution sequence models (S4, Hyena) compute convolutions over thousands of steps this way, and cuDNN can pick FFT-based algorithms for some layer shapes.
+- **Spectral bias.** Plain MLPs fit low-frequency structure first and struggle with fine detail. **Fourier features** fix this by mapping inputs to $\big(\cos(2\pi B x), \sin(2\pi B x)\big)$ with random or geometric frequencies $B$, as in NeRF's positional encoding.
+- **Positional encodings.** The Transformer's sinusoidal encodings give each position a vector of sines and cosines at geometrically spaced frequencies, and rotary embeddings (RoPE) rotate query and key pairs by position-dependent angles: Fourier ideas in both cases.
+- **Spectral and audio features.** Speech models usually consume log-mel spectrograms, built from short-time FFTs. Fourier Neural Operators learn PDE solution maps by multiplying the lowest Fourier modes by learned weights, a global convolution in disguise.
+</MLConnection>
+
+## Going deeper
+
+<DeepDive title="Proof: the Fourier vectors are orthogonal, so the DFT is unitary up to scaling">
+Take $j \ne k$ in $\{0, \dots, N-1\}$ and let $r = e^{2\pi i (j - k)/N}$. Then $r \ne 1$ (because $0 \lt \lvert j - k \rvert \lt N$) but $r^N = e^{2\pi i (j-k)} = 1$, so the geometric series gives
+
+$$
+\langle f_j, f_k \rangle = \sum_{n=0}^{N-1} e^{2\pi i j n/N}\, \overline{e^{2\pi i k n/N}} = \sum_{n=0}^{N-1} r^n = \frac{1 - r^N}{1 - r} = 0 .
+$$
+
+For $j = k$ every term is $1$, so $\lVert f_k \rVert^2 = N$. Since $X_k = \langle x, f_k \rangle$ are the coordinates along an orthogonal basis, the projection formula from the orthogonality topic rebuilds $x$:
+
+$$
+x = \sum_k \frac{\langle x, f_k \rangle}{\lVert f_k \rVert^2}\, f_k = \frac1N \sum_k X_k f_k ,
+$$
+
+which is the inverse DFT. In matrix language, the rows of $F$ are $\overline{f_k}^\top$, so $F F^* = N I$; a square matrix with a one-sided inverse has a two-sided one, so $F^* F = N I$ too and $F / \sqrt N$ is unitary.
+</DeepDive>
+
+<DeepDive title="Proof of the convolution theorem, and why waves are eigenvectors of every filter">
+Let $y = x \circledast h$, all indices mod $N$, and $\omega = e^{-2\pi i/N}$. Then
+
+$$
+Y_k = \sum_n \sum_m x_m\, h_{n - m}\, \omega^{kn} = \sum_m x_m\, \omega^{km} \sum_n h_{n-m}\, \omega^{k(n - m)} = \Big(\sum_m x_m \omega^{km}\Big) \Big(\sum_j h_j \omega^{kj}\Big) = X_k H_k ,
+$$
+
+where $j = n - m \pmod N$ runs over all residues as $n$ does, and $\omega^{kN} = 1$ makes the wrap-around harmless.
+
+The same computation, with $x = f_k$, shows that $h \circledast f_k = H_k\, f_k$: every Fourier vector is an eigenvector of convolution with any $h$, with eigenvalue $H_k$. Convolution is multiplication by a **circulant** matrix, and all circulant matrices share the Fourier eigenvectors. That is the deep reason the DFT diagonalizes every shift-invariant linear operation.
+</DeepDive>
+
+<DeepDive title="Deriving the FFT">
+Let $N$ be even and write $\omega_N = e^{-2\pi i/N}$. Split the sum into even and odd $n$:
+
+$$
+X_k = \sum_{m=0}^{N/2 - 1} x_{2m}\, \omega_N^{2mk} + \omega_N^{k} \sum_{m=0}^{N/2 - 1} x_{2m+1}\, \omega_N^{2mk} .
+$$
+
+Since $\omega_N^2 = \omega_{N/2}$, the two sums are the length-$N/2$ DFTs $E_k$ of the even samples and $O_k$ of the odd samples. They are periodic in $k$ with period $N/2$, and $\omega_N^{k + N/2} = -\omega_N^k$, so
+
+$$
+X_k = E_k + \omega_N^k O_k, \qquad X_{k + N/2} = E_k - \omega_N^k O_k .
+$$
+
+Each output pair costs one multiplication and two additions (a "butterfly"). For $N = 2^p$, recursing gives $p = \log_2 N$ levels of $N/2$ butterflies each, so $O(N \log N)$ work in total. Mixed-radix variants handle lengths with other small prime factors, and Bluestein's algorithm handles any $N$, which is why `np.fft.fft` is fast for every length, though fastest for lengths with only small prime factors.
+</DeepDive>
+
+## Practice problems
+
+<Problem level="warm-up">
+Compute the DFTs of the impulse $\delta = (1, 0, 0, 0)$ and the constant $c = (1, 1, 1, 1)$. What do they say about "time-localized" versus "frequency-localized" signals?
+
+<Hint>Only the $n = 0$ term survives in the first; for the second, use the orthogonality of the waves with the constant wave $f_0$.</Hint>
+<Solution>
+For the impulse, $X_k = 1 \cdot \omega^{0} = 1$ for every $k$: $(1, 1, 1, 1)$, a flat spectrum. For the constant, $X_0 = 4$ and $X_k = \sum_n \omega^{kn} = 0$ for $k \ne 0$ (a sum of all the 4th roots of unity): $(4, 0, 0, 0)$.
+
+A signal concentrated at one time is spread over all frequencies, and a signal concentrated at one frequency is spread over all times. This trade-off is the discrete uncertainty principle.
+</Solution>
+</Problem>
+
+<Problem level="warm-up">
+Compute the full linear convolution $(1, 2, 3) * (1, -1)$. What does the filter $(1, -1)$ do?
+
+<Solution>
+$(1,\; 2 - 1,\; 3 - 2,\; -3) = (1, 1, 1, -3)$, length $3 + 2 - 1 = 4$.
+
+The filter computes differences $x[n] - x[n-1]$: it is a discrete derivative. Inside the signal the ramp has constant slope $1$; the first and last outputs are boundary effects where the filter hangs over the zero padding. Its DFT has $H_0 = 1 - 1 = 0$, so it removes the constant component: a simple high-pass filter.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+A signal $s(t) = 3\cos(2\pi \cdot 50 t) + \sin(2\pi \cdot 120 t)$ is sampled at $1000$ Hz for one second. Which FFT bins are nonzero, and what are their magnitudes? What would change if you sampled at $200$ Hz for one second instead?
+
+<Hint>A cosine of amplitude $A$ at bin $k_0$ contributes $AN/2$ at bins $k_0$ and $N - k_0$. For the second part, compare $120$ Hz with the new Nyquist frequency.</Hint>
+<Solution>
+At $f_s = 1000$, $N = 1000$, bin $k$ is $k$ Hz. Nonzero bins: $50$ and $950$ with magnitude $3 \cdot 500 = 1500$, and $120$ and $880$ with magnitude $500$.
+
+At $f_s = 200$ the Nyquist frequency is $100$ Hz. The $50$ Hz part is fine (bins $50$ and $150$ of $N = 200$, magnitude $300$). The $120$ Hz part aliases to $\lvert 120 - 200 \rvert = 80$ Hz, with magnitude $100$ at bins $80$ and $120$. You would wrongly conclude the signal contains an $80$ Hz tone. (Its phase also flips sign: $\sin(2\pi \cdot 120 n/200) = -\sin(2\pi \cdot 80 n/200)$.)
+</Solution>
+</Problem>
+
+<Problem level="standard">
+You want the linear convolution of a signal of length $100$ with a filter of length $30$ via FFTs. What is the minimum FFT length? Is $128$ enough? If you used length $100$, which output samples would be wrong?
+
+<Solution>
+You need $L \ge 100 + 30 - 1 = 129$, so $128$ is **not** enough; the next power of two, $256$, works (any $L \ge 129$ does).
+
+With $L = 100$ the full result of length $129$ is folded mod $100$: outputs $100$ to $128$ are added onto outputs $0$ to $28$. Those first $29$ samples are corrupted; samples $29$ to $99$ are correct. (This is exactly the idea behind the overlap-save method for streaming convolution.)
+</Solution>
+</Problem>
+
+<Problem level="standard">
+An input image is $32 \times 32$. Layer 1 is a $5 \times 5$ conv with padding $2$ and stride $1$; layer 2 is a $3 \times 3$ conv with padding $1$ and stride $2$. Give the spatial output size after each layer, and the receptive field of one output unit of layer 2.
+
+<Hint>Output size: $\lfloor (n + 2p - k)/s \rfloor + 1$. Receptive field: $r_{\text{out}} = r_{\text{in}} + (k - 1) \cdot j_{\text{in}}$, where $j$ is the product of the strides so far.</Hint>
+<Solution>
+Layer 1: $(32 + 4 - 5)/1 + 1 = 32$, so $32 \times 32$ ("same" padding). Layer 2: $\lfloor (32 + 2 - 3)/2 \rfloor + 1 = 15 + 1 = 16$, so $16 \times 16$.
+
+Receptive field: after layer 1, $r = 1 + 4 \cdot 1 = 5$ (stride product still $1$). Layer 2 adds $(3 - 1) \cdot 1 = 2$, so $r = 7$: each layer-2 unit sees a $7 \times 7$ patch of the input. (Its stride of $2$ only affects layers stacked on top of it.)
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Use the shift theorem to show that the magnitude spectrum $\lvert X_k \rvert$ does not change when a signal is circularly shifted. Check it on $x = (1, 2, 3, 4)$ shifted by one place to $(4, 1, 2, 3)$.
+
+<Solution>
+If $y_n = x_{(n - m) \bmod N}$, then substituting $j = n - m$,
+
+$$
+Y_k = \sum_n x_{n - m}\, \omega^{kn} = \omega^{km} \sum_j x_j\, \omega^{kj} = \omega^{km} X_k ,
+$$
+
+and $\lvert \omega^{km} \rvert = 1$, so $\lvert Y_k \rvert = \lvert X_k \rvert$: a shift only changes phases.
+
+Check with $m = 1$, $\omega = -i$: $Y = (10,\; (-i)(-2 + 2i),\; (-1)(-2),\; (i)(-2 - 2i)) = (10,\; 2 + 2i,\; 2,\; 2 - 2i)$. Direct computation of the DFT of $(4, 1, 2, 3)$ gives the same, and the magnitudes are $10, 2\sqrt2, 2, 2\sqrt2$ as before.
+</Solution>
+</Problem>
+
+<Problem level="challenge">
+A **circulant** matrix $C$ has entries $C_{nm} = c_{(n - m) \bmod N}$ for a vector $c$, so $Cx = c \circledast x$. Show that the Fourier vectors $(f_k)_n = e^{2\pi i kn/N}$ are eigenvectors of $C$ with eigenvalues $\hat c_k$, the DFT of $c$. Then find the eigenvalues of the circulant matrix with first column $c = (2, -1, 0, -1)$.
+
+<Hint>Compute $(C f_k)_n$ and substitute $j = n - m$.</Hint>
+<Solution>
+$$
+(C f_k)_n = \sum_m c_{n - m}\, e^{2\pi i k m/N} = \sum_j c_j\, e^{2\pi i k (n - j)/N} = e^{2\pi i k n/N} \sum_j c_j\, e^{-2\pi i k j/N} = \hat c_k\, (f_k)_n .
+$$
+
+For $c = (2, -1, 0, -1)$: $\hat c_k = 2 - \omega^{k} - \omega^{3k}$ with $\omega = -i$, which is $2 - 2\cos(2\pi k/4)$. So the eigenvalues are $\hat c = (0, 2, 4, 2)$.
+
+This $C$ is the Laplacian of the 4-node cycle graph. The graph topic generalizes this: on any graph, the Laplacian's eigenvectors play the role of the Fourier basis.
+</Solution>
+</Problem>
+
+<Problem level="challenge">
+Prove that every circular convolution commutes with circular shifts, i.e. $S(h \circledast x) = h \circledast (Sx)$ where $(Sx)_n = x_{(n-1) \bmod N}$. Explain why this is the mathematical content of "CNNs are translation equivariant", and why stride-2 layers break it.
+
+<Hint>Write both sides out with indices, or use the convolution and shift theorems in the frequency domain.</Hint>
+<Solution>
+Frequency domain: shifting multiplies the DFT by $\omega^{k}$, and convolution multiplies it by $H_k$. Both sides have DFT $\omega^k H_k X_k$, because multiplication of numbers commutes, and the DFT is invertible, so the two sides are equal.
+
+A conv layer (with circular padding, before any nonlinearity) is a sum of such convolutions, and pointwise nonlinearities commute with shifts too. So shifting the input image shifts every feature map by the same amount: equivariance. With stride $2$ the layer keeps only every other output. Shifting the input by one pixel then selects the *other* set of outputs, which is not a shifted copy of the first, so equivariance holds only for shifts by multiples of $2$. Zero padding at the border breaks it slightly too.
+</Solution>
+</Problem>

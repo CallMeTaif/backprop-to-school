@@ -1,0 +1,378 @@
+---
+title: 'Lagrange Multipliers & KKT'
+tier: core
+area: 'Optimization'
+order: 29
+summary: 'Optimizing under constraints: why gradients line up at the optimum, the KKT conditions for inequalities, duality, and how they give us SVMs, max-entropy softmax and PCA.'
+minutes: 55
+prerequisites: [partial-derivatives-and-gradients, convexity, gradient-descent-and-variants]
+origins:
+  - term: 'Lagrange multiplier $\lambda$'
+    era: '1788'
+    name: 'Named after Joseph-Louis Lagrange (1736–1813), born Giuseppe Lodovico Lagrangia in Turin, who worked in Berlin and later Paris.'
+    story: 'Lagrange introduced the multipliers in his *Mécanique analytique* (1788) to find the equilibrium of mechanical systems held by constraints, such as rods or surfaces, with each multiplier playing the role of the constraint''s reaction force. He later presented the same device as a general method for finding extreme values subject to side conditions. The mechanical picture, constraints pushing back with a force, is exactly the intuition behind $\nabla f = -\lambda \nabla g$.'
+  - term: 'KKT conditions'
+    era: '1939–1951'
+    name: 'Named after William Karush (1917–1997), Harold Kuhn (1925–2014) and Albert Tucker (1905–1995). For decades they were called just the **Kuhn–Tucker** conditions.'
+    story: 'Karush derived the conditions for inequality constraints in his 1939 master''s thesis at the University of Chicago, which was never published. Fritz John obtained a related result in 1948, and Kuhn and Tucker published the conditions in 1951 in a paper that launched "nonlinear programming". Karush''s earlier work came to wide attention in the 1970s, and Kuhn acknowledged it in a 1976 historical survey, which is why the K for Karush was added in front.'
+  - term: 'Duality and Slater''s condition'
+    era: '1947–1951'
+    name: '"Duality" refers to the paired primal and dual problems, each a mirror of the other. Slater''s condition is named after Morton Slater, who stated this constraint qualification in a 1950 report.'
+    story: 'Duality for linear programs goes back to a 1947 meeting in which, as George Dantzig later recalled, John von Neumann sketched the dual problem on the spot, connecting it to his 1928 minimax theorem for games. David Gale, Harold Kuhn and Albert Tucker published a proof of linear programming duality in 1951. Slater''s condition, a strictly feasible point, gives strong duality for convex problems.'
+  - term: 'Support vector machine'
+    era: '1963–1995'
+    name: 'Named for the **support vectors**, the training points lying on the margin: the solution $w = \sum_i \alpha_i y_i x_i$ depends only on them, as if they hold the separating boundary up.'
+    story: 'Vladimir Vapnik and colleagues in the Soviet Union studied maximum-margin linear separators in the 1960s. In 1992 Bernhard Boser, Isabelle Guyon and Vapnik used the Lagrange dual, where data appear only through dot products, to apply the kernel trick and get nonlinear boundaries. Corinna Cortes and Vapnik added the soft margin in 1995, and SVMs became one of the leading classifiers of the late 1990s and 2000s.'
+  - term: 'Maximum entropy principle'
+    era: '1957'
+    name: '"Entropy" was coined by Rudolf Clausius in 1865 from Greek *tropē*, "transformation", for a quantity in thermodynamics. Claude Shannon adopted the word for his measure of information in 1948.'
+    story: 'The physicist Edwin T. Jaynes (1922–1998) argued in 1957 that when you know only some averages, you should pick the distribution with the largest entropy that matches them, since it assumes nothing else. Solving that problem with Lagrange multipliers gives the exponential (Boltzmann or Gibbs) family, which recovered statistical mechanics as a form of inference. In statistics and NLP the same reasoning gives softmax regression, also called maximum-entropy classification.'
+realLife:
+  - icon: '🥫'
+    title: 'The most economical tin can'
+    text: 'Minimize metal area $2\pi r^2 + 2\pi r h$ subject to a fixed volume $\pi r^2 h = V$. The Lagrange conditions give $\lambda = 2/r$ and then $h = 2r$: the height should equal the diameter.'
+  - icon: '🏊'
+    title: 'Lifeguards and light rays'
+    text: 'To reach a swimmer fastest, a lifeguard runs along the sand at speed $v_1$, then swims at speed $v_2$. Minimizing total time subject to the horizontal distances adding up makes the multiplier condition $\sin\theta_1 / v_1 = \sin\theta_2 / v_2$, which is exactly Snell''s law for light bending into water.'
+  - icon: '📶'
+    title: 'Sharing power across channels'
+    text: 'A transmitter splitting a fixed power budget across frequency channels to maximize total data rate solves a KKT problem whose answer is called water-filling. Complementary slackness explains why channels that are too noisy get exactly zero power.'
+  - icon: '🏭'
+    title: 'What an extra hour is worth'
+    text: 'When a factory maximizes profit under a limit on machine hours, the multiplier on that constraint is its shadow price. If $\lambda = 40$, one more machine hour would raise the best achievable profit by about $\$40$, so it is worth renting extra time for anything less.'
+flashcards:
+  - front: 'Lagrangian for $\min f(x)$ subject to $g(x) = 0$'
+    back: '$\mathcal L(x, \lambda) = f(x) + \lambda\, g(x)$. Stationary points satisfy $\nabla_x \mathcal L = 0$ and $g(x) = 0$.'
+  - front: 'Geometric meaning of $\nabla f = -\lambda \nabla g$'
+    back: 'At a constrained optimum the gradient of $f$ is **perpendicular to the constraint surface**, i.e. parallel to $\nabla g$. Otherwise you could slide along the surface and improve $f$.'
+  - front: 'The four KKT conditions for $\min f$ s.t. $g_i(x) \le 0$, $h_j(x) = 0$'
+    back: '(1) Stationarity $\nabla f + \sum_i \mu_i \nabla g_i + \sum_j \lambda_j \nabla h_j = 0$. (2) Primal feasibility. (3) Dual feasibility $\mu_i \ge 0$. (4) Complementary slackness $\mu_i\, g_i(x) = 0$.'
+  - front: 'Complementary slackness in words'
+    back: 'For every inequality, either the constraint is active ($g_i = 0$) or its multiplier is zero ($\mu_i = 0$). Inactive constraints do not push.'
+  - front: 'Lagrange dual function'
+    back: '$d(\mu, \lambda) = \min_x \mathcal L(x, \mu, \lambda)$. It is always concave, and for $\mu \ge 0$ it lower-bounds the primal optimum (weak duality).'
+  - front: 'When does strong duality hold?'
+    back: 'For convex problems satisfying a constraint qualification such as **Slater''s condition** (some strictly feasible point exists). Then the dual optimum equals the primal optimum and KKT is necessary and sufficient.'
+  - front: 'Multiplier as a shadow price'
+    back: 'The multiplier measures how fast the optimal value changes when the constraint level is relaxed: $\lvert \lambda \rvert = \lvert d f^\star / dc \rvert$ (the sign depends on the convention).'
+  - front: 'PCA as constrained optimization'
+    back: 'Maximize $w^\top \Sigma w$ s.t. $w^\top w = 1$. The Lagrange condition is $\Sigma w = \lambda w$, so the optimum is the top eigenvector and the variance is $\lambda_{\max}$.'
+quiz:
+  - q: 'What is the minimum of $x^2 + y^2$ subject to $x + y = 2$?'
+    numeric: 2
+    explain: 'Stationarity gives $2x = 2y$, so $x = y = 1$ and $f = 2$. Geometrically, this is the squared distance from the origin to the line.'
+  - q: 'At a regular constrained minimum of $f$ on the curve $g(x) = 0$, what must be true?'
+    choices: ['$\nabla f = 0$', '$\nabla g = 0$', '$\nabla f$ is parallel to $\nabla g$', '$\nabla f$ is perpendicular to $\nabla g$']
+    answer: 2
+    explain: '$\nabla f$ must have no component along the curve, and the only direction perpendicular to the curve is $\nabla g$. $\nabla f = 0$ is not required: the unconstrained minimum is usually infeasible.'
+  - q: 'Maximize $xy$ subject to $x + y = 10$ using $\mathcal L = xy - \lambda(x + y - 10)$. What is $\lambda$ at the optimum?'
+    numeric: 5
+    explain: '$\partial_x \mathcal L = y - \lambda = 0$ and $\partial_y \mathcal L = x - \lambda = 0$, so $x = y = \lambda$ and $2\lambda = 10$. Check the shadow-price meaning: with $x + y = c$ the optimum is $c^2/4$, whose derivative at $c = 10$ is $5$.'
+  - q: 'In a KKT solution, a constraint $g_i(x) \le 0$ has $g_i(x^\star) = -0.3$. What do you know about its multiplier?'
+    choices: ['$\mu_i = 0$', '$\mu_i \gt 0$', '$\mu_i = 0.3$', 'Nothing without more information']
+    answer: 0
+    explain: 'Complementary slackness $\mu_i g_i(x^\star) = 0$ with $g_i \ne 0$ forces $\mu_i = 0$. A constraint with slack does not influence the optimum.'
+  - q: 'In the hard-margin SVM dual, which training points get a nonzero multiplier $\alpha_i$?'
+    choices: ['All misclassified points', 'All points of the minority class', 'The points farthest from the boundary', 'Only points lying exactly on the margin, $y_i(w^\top x_i + b) = 1$']
+    answer: 3
+    explain: 'Complementary slackness: $\alpha_i \big(1 - y_i(w^\top x_i + b)\big) = 0$. Points strictly outside the margin have slack, so $\alpha_i = 0$. Only margin points can have $\alpha_i \gt 0$ (the support vectors), and $w = \sum_i \alpha_i y_i x_i$ only depends on them.'
+  - q: 'The maximum-entropy distribution on $4$ outcomes, with no constraint besides summing to one, has what entropy in bits?'
+    numeric: 2
+    explain: 'The Lagrange condition $-\log p_i - 1 + \lambda = 0$ makes all $p_i$ equal, so $p_i = 1/4$ and $H = \log_2 4 = 2$ bits.'
+  - q: 'For a minimization problem with primal optimum $p^\star$ and dual optimum $d^\star$, which always holds?'
+    choices: ['$d^\star = p^\star$', '$d^\star \le p^\star$', '$d^\star \ge p^\star$', '$d^\star = -p^\star$']
+    answer: 1
+    explain: 'Weak duality: every dual value is a lower bound on the primal. Equality (strong duality) needs extra structure such as convexity plus Slater''s condition.'
+exercises:
+  - id: equality-qp-kkt
+    title: 'Equality-constrained QP via the KKT system'
+    prompt: 'Implement `solve_eq_qp(Q, c, A, b)` for $\min_x \tfrac12 x^\top Q x + c^\top x$ subject to $Ax = b$. With $\mathcal L = \tfrac12 x^\top Q x + c^\top x + \lambda^\top (Ax - b)$, the KKT conditions are the linear system $Qx + A^\top \lambda = -c$, $Ax = b$. Build the block matrix, solve it with `np.linalg.solve`, and return `(x, lam)`.'
+    starter: |
+      import numpy as np
+
+      def solve_eq_qp(Q, c, A, b):
+          n, m = Q.shape[0], A.shape[0]
+          # TODO: build [[Q, A^T], [A, 0]] and the right-hand side [-c, b], then solve
+          pass
+    solution: |
+      import numpy as np
+
+      def solve_eq_qp(Q, c, A, b):
+          n, m = Q.shape[0], A.shape[0]
+          K = np.block([[Q, A.T], [A, np.zeros((m, m))]])
+          rhs = np.concatenate([-c, b])
+          sol = np.linalg.solve(K, rhs)
+          return sol[:n], sol[n:]
+    test: |
+      import numpy as np
+      x, lam = solve_eq_qp(2 * np.eye(2), np.zeros(2), np.array([[1.0, 2.0]]), np.array([5.0]))
+      assert np.allclose(x, [1, 2]), f"min x^2+y^2 s.t. x+2y=5 is at (1, 2), got {x}"
+      assert np.allclose(lam, [-2]), f"with this sign convention lambda = -2, got {lam}"
+      rng = np.random.default_rng(0)
+      M = rng.normal(size=(5, 5)); Q = M @ M.T + np.eye(5)
+      c = rng.normal(size=5); A = rng.normal(size=(2, 5)); b = rng.normal(size=2)
+      x, lam = solve_eq_qp(Q, c, A, b)
+      assert np.allclose(A @ x, b), "x is not feasible"
+      assert np.allclose(Q @ x + c + A.T @ lam, 0), "stationarity fails"
+      x_min_norm, _ = solve_eq_qp(np.eye(5), np.zeros(5), A, b)
+      assert np.allclose(x_min_norm, np.linalg.pinv(A) @ b), "with Q = I, c = 0 you should get the minimum-norm solution"
+  - id: project-simplex
+    title: 'Projection onto the probability simplex'
+    prompt: 'Implement `project_simplex(v)` returning the closest point (in Euclidean distance) to `v` among vectors with nonnegative entries summing to $1$. The KKT conditions show the answer has the form $x_i = \max(v_i - \tau, 0)$. Find $\tau$ by sorting: with $u$ the entries of $v$ sorted in decreasing order, let $\rho$ be the largest $j$ with $u_j - (\sum_{i \le j} u_i - 1)/j \gt 0$, then $\tau = (\sum_{i \le \rho} u_i - 1)/\rho$.'
+    starter: |
+      import numpy as np
+
+      def project_simplex(v):
+          v = np.asarray(v, dtype=float)
+          # TODO: sort, find rho and tau, return max(v - tau, 0)
+          pass
+    solution: |
+      import numpy as np
+
+      def project_simplex(v):
+          v = np.asarray(v, dtype=float)
+          u = np.sort(v)[::-1]
+          css = np.cumsum(u) - 1.0
+          j = np.arange(1, len(v) + 1)
+          rho = j[u - css / j > 0][-1]
+          tau = css[rho - 1] / rho
+          return np.maximum(v - tau, 0.0)
+    test: |
+      import numpy as np
+      assert np.allclose(project_simplex([0.5, 0.5]), [0.5, 0.5]), "a point already on the simplex should not move"
+      assert np.allclose(project_simplex([2.0, 0.0]), [1.0, 0.0]), "project([2, 0]) should be [1, 0]"
+      assert np.allclose(project_simplex([1.0, 1.0, 1.0]), [1/3, 1/3, 1/3]), "project([1,1,1]) should be uniform"
+      assert np.allclose(project_simplex([0.4, 0.3, -0.2]), [0.55, 0.45, 0.0]), "project([0.4, 0.3, -0.2]) should be [0.55, 0.45, 0]"
+      rng = np.random.default_rng(0)
+      for _ in range(50):
+          v = rng.normal(size=6) * 2
+          p = project_simplex(v)
+          assert np.all(p >= -1e-12) and abs(p.sum() - 1) < 1e-9, "result must lie on the simplex"
+          # optimality: (v - p) . (e_j - p) <= 0 for every vertex e_j
+          assert np.all((v - p) @ (np.eye(6) - p).T <= 1e-9), "p is not the closest simplex point"
+---
+
+## The big picture
+
+Plenty of ML problems are "optimize this, **but** stay on that set": weights with a fixed norm, probabilities that sum to one, a classifier that gets every training point right with margin. You can't just set the gradient to zero, because the unconstrained optimum is usually not allowed.
+
+Lagrange multipliers turn a constrained problem into an unconstrained one with extra variables. The idea is geometric: at the best feasible point you cannot improve $f$ by sliding along the constraint, so $\nabla f$ must point straight out of the constraint surface. The KKT conditions extend this to inequalities, and **duality** turns the whole thing into a second optimization problem that is sometimes much nicer. That is exactly where the SVM dual and the kernel trick come from.
+
+## Recap
+
+<KeyIdea title="Equality constraints">
+To optimize $f(x)$ subject to $g(x) = 0$, form the **Lagrangian**
+
+$$
+\mathcal L(x, \lambda) = f(x) + \lambda\, g(x)
+$$
+
+and solve $\nabla_x \mathcal L = \nabla f(x) + \lambda \nabla g(x) = 0$ together with $g(x) = 0$. Any regular local optimum (one with $\nabla g(x) \ne 0$) satisfies these equations. With several constraints $g_1, \dots, g_m$ add one multiplier per constraint: $\nabla f + \sum_j \lambda_j \nabla g_j = 0$.
+</KeyIdea>
+
+Setting $\partial \mathcal L / \partial \lambda = 0$ just gives back the constraint, which is a handy way to remember the recipe: **find stationary points of $\mathcal L$ in all variables**.
+
+**Inequality constraints and KKT.** For the standard form
+
+$$
+\min_x f(x) \quad \text{s.t.} \quad g_i(x) \le 0 \;(i = 1..m), \qquad h_j(x) = 0 \;(j = 1..p),
+$$
+
+the Lagrangian is $\mathcal L(x, \mu, \lambda) = f(x) + \sum_i \mu_i g_i(x) + \sum_j \lambda_j h_j(x)$.
+
+<KeyIdea title="KKT conditions">
+At a (regular) optimum there exist multipliers with
+
+| Condition | Statement |
+|---|---|
+| Stationarity | $\nabla f(x) + \sum_i \mu_i \nabla g_i(x) + \sum_j \lambda_j \nabla h_j(x) = 0$ |
+| Primal feasibility | $g_i(x) \le 0$, $\; h_j(x) = 0$ |
+| Dual feasibility | $\mu_i \ge 0$ |
+| Complementary slackness | $\mu_i\, g_i(x) = 0$ for every $i$ |
+
+For **convex** problems (convex $f$ and $g_i$, affine $h_j$) satisfying Slater's condition, these are necessary **and sufficient** for global optimality.
+</KeyIdea>
+
+Why $\mu_i \ge 0$? Stationarity says $-\nabla f = \sum_i \mu_i \nabla g_i$, and $\nabla g_i$ points out of the feasible region. With $\mu_i \ge 0$, the downhill direction points outward: the only way to lower $f$ would be to break a constraint. Why complementary slackness? If a constraint isn't touching ($g_i \lt 0$), it shouldn't affect the optimum, so its force $\mu_i$ is zero.
+
+**Duality.** The dual function $d(\mu, \lambda) = \min_x \mathcal L(x, \mu, \lambda)$ is concave (a minimum of affine functions in $(\mu, \lambda)$) and gives lower bounds:
+
+$$
+d(\mu, \lambda) \le p^\star \quad \text{for all } \mu \ge 0 \qquad \text{(weak duality)}.
+$$
+
+The **dual problem** maximizes $d$ over $\mu \ge 0$. For convex problems with a strictly feasible point the gap closes: $d^\star = p^\star$ (strong duality). Intuition: think of $\mu_i$ as a price per unit of constraint violation. The dual asks for the prices at which the unconstrained optimizer *chooses* to respect the constraints.
+
+**Multipliers are sensitivities.** If you relax the constraint to $g(x) = u$, the optimal value changes at rate $\lvert \lambda \rvert$ per unit of $u$ (with $\mathcal L = f + \lambda g$, $d p^\star/du = -\lambda$). Economists call this a shadow price.
+
+<Pitfall title="Lagrange gives candidates, not answers">
+The equations are necessary conditions. They also catch maxima and saddle points, so collect all candidates and compare $f$ (or use convexity). And they can miss optima where the constraint is not regular. Example: minimize $x$ subject to $y^2 - x^3 = 0$. The answer is the origin (feasibility forces $x \ge 0$), but there $\nabla g = (0, 0)$, so no $\lambda$ satisfies $(1, 0) + \lambda (0, 0) = 0$.
+</Pitfall>
+
+<Pitfall title="Sign conventions">
+Books write $f + \lambda g$, $f - \lambda g$, constraints as $g \le 0$ or $g \ge 0$. The multiplier's sign changes with the convention, the solution $x^\star$ does not. Before checking $\mu \ge 0$, rewrite your inequalities as $g_i(x) \le 0$ for a minimization, which is the form the table above assumes.
+</Pitfall>
+
+## Worked examples
+
+<Example title="Closest point on a line, and the shadow price">
+Minimize $f(x, y) = x^2 + y^2$ subject to $x + 2y = 5$.
+
+$\mathcal L = x^2 + y^2 + \lambda(x + 2y - 5)$. Stationarity: $2x + \lambda = 0$ and $2y + 2\lambda = 0$, so $x = -\lambda/2$ and $y = -\lambda$. The constraint gives $-\lambda/2 - 2\lambda = 5$, so $\lambda = -2$, and the optimum is $(x, y) = (1, 2)$ with $f^\star = 5$.
+
+Check the geometry: $\nabla f = (2, 4) = 2\,(1, 2) = 2\,\nabla g$. Parallel ✓.
+
+Shadow price: for a general right-hand side $x + 2y = c$ the same steps give $(c/5, 2c/5)$ and $f^\star(c) = c^2/5$. At $c = 5$, $df^\star/dc = 2c/5 = 2 = -\lambda$ ✓.
+</Example>
+
+<Example title="Maximum entropy gives the uniform distribution">
+Maximize $H(p) = -\sum_{i=1}^n p_i \log p_i$ subject to $\sum_i p_i = 1$ (we will see that $p_i \ge 0$ holds automatically).
+
+$\mathcal L = -\sum_i p_i \log p_i + \lambda\big(\sum_i p_i - 1\big)$. Then
+
+$$
+\frac{\partial \mathcal L}{\partial p_i} = -\log p_i - 1 + \lambda = 0 \quad\Rightarrow\quad p_i = e^{\lambda - 1}.
+$$
+
+Every $p_i$ equals the same constant, and the constraint makes it $1/n$. So the uniform distribution has maximal entropy, $\log n$. Add a constraint on the mean $\sum_i p_i E_i = \bar E$ with a second multiplier and you get $p_i \propto e^{\beta E_i}$ instead: the **softmax / Boltzmann** form.
+</Example>
+
+<Example title="An inequality constraint and its dual">
+Minimize $x^2 + y^2$ subject to $x + y \ge 1$. In standard form $g(x, y) = 1 - x - y \le 0$, so
+
+$$
+\mathcal L = x^2 + y^2 + \mu(1 - x - y), \qquad \mu \ge 0 .
+$$
+
+Stationarity: $2x = \mu$ and $2y = \mu$. If $\mu = 0$ then $x = y = 0$, which violates $x + y \ge 1$. So the constraint is active: $x + y = 1$, giving $x = y = \tfrac12$ and $\mu = 1 \ge 0$ ✓. Optimal value $p^\star = \tfrac12$.
+
+The dual: minimizing $\mathcal L$ over $(x, y)$ for fixed $\mu$ gives $x = y = \mu/2$ and
+
+$$
+d(\mu) = \frac{\mu^2}{4} + \frac{\mu^2}{4} + \mu(1 - \mu) = \mu - \frac{\mu^2}{2}.
+$$
+
+It is maximized at $\mu = 1$ with $d^\star = \tfrac12 = p^\star$: strong duality, as expected for a convex problem with a strictly feasible point. Had the constraint been $x + y \ge -1$, the unconstrained minimum $(0, 0)$ would be feasible, and KKT would give $\mu = 0$ (inactive constraint).
+</Example>
+
+## Where it shows up in ML
+
+<MLConnection>
+- **Support vector machines**: the max-margin problem $\min \tfrac12\lVert w\rVert^2$ s.t. $y_i(w^\top x_i + b) \ge 1$ has the dual $\max_\alpha \sum_i \alpha_i - \tfrac12\sum_{i,j}\alpha_i\alpha_j y_i y_j\, x_i^\top x_j$ with $\alpha_i \ge 0$ and $\sum_i \alpha_i y_i = 0$. The data only enter through dot products $x_i^\top x_j$, so you can swap in a kernel $k(x_i, x_j)$. Complementary slackness makes $\alpha_i = 0$ for every point off the margin, leaving the sparse set of support vectors. Soft margins add the box constraint $0 \le \alpha_i \le C$.
+- **Max-entropy and softmax**: the distribution with maximal entropy subject to matching expected feature values is an exponential family $p(y) \propto \exp(\theta^\top \phi(y))$. Softmax regression is exactly this, which is why it is also called maximum-entropy classification.
+- **PCA**: maximize $w^\top \Sigma w$ subject to $\lVert w\rVert = 1$. Stationarity of $w^\top \Sigma w - \lambda(w^\top w - 1)$ gives $\Sigma w = \lambda w$, and the objective equals $\lambda$, so take the top eigenvector.
+- **Projected gradient descent**: for a constraint set $C$, iterate $x \leftarrow \Pi_C\big(x - \eta \nabla f(x)\big)$, where $\Pi_C$ is the Euclidean projection. Projections onto a box (clip), an L2 ball (rescale if the norm exceeds the radius) and the probability simplex (exercise 2) are cheap. This is used for norm-constrained weights, adversarial perturbations inside an $\varepsilon$-ball (PGD attacks) and optimizing mixture weights.
+- **Trust regions and constrained RL**: TRPO maximizes a surrogate objective subject to a KL-divergence constraint, and its Lagrangian is the KL-penalized objective used by related methods. Safe RL often handles cost constraints with Lagrangian methods: gradient descent on the policy, gradient ascent on $\lambda$.
+- **Penalties vs constraints**: minimizing $f(w) + \lambda \lVert w\rVert^2$ is (for convex $f$) the Lagrangian of $\min f(w)$ s.t. $\lVert w\rVert^2 \le r$ for a matching $r$. Ridge and lasso regularization are constrained problems in disguise.
+</MLConnection>
+
+## Going deeper
+
+<DeepDive title="Why the gradients must be parallel">
+Let $x^\star$ minimize $f$ on the surface $S = \lbrace x : g(x) = 0 \rbrace$, with $\nabla g(x^\star) \ne 0$. Take any smooth curve $x(t)$ in $S$ with $x(0) = x^\star$ and velocity $v = x'(0)$.
+
+- Since $g(x(t)) = 0$ for all $t$, differentiating gives $\nabla g(x^\star)^\top v = 0$: tangent vectors are perpendicular to $\nabla g$.
+- Since $t = 0$ minimizes $f(x(t))$, its derivative vanishes: $\nabla f(x^\star)^\top v = 0$.
+
+By the implicit function theorem, every $v$ perpendicular to $\nabla g(x^\star)$ is the velocity of some such curve (this is where regularity is needed). So $\nabla f(x^\star)$ is perpendicular to the whole tangent space, which is the orthogonal complement of $\nabla g(x^\star)$. In $\mathbb R^n$, the vectors perpendicular to that complement are exactly the multiples of $\nabla g(x^\star)$, so $\nabla f(x^\star) = -\lambda \nabla g(x^\star)$ for some $\lambda$. With $m$ constraints the same argument shows $\nabla f$ lies in the span of the $\nabla g_j$, assuming those gradients are linearly independent.
+</DeepDive>
+
+<DeepDive title="Weak duality in one line, and deriving the SVM dual">
+**Weak duality.** If $x$ is feasible and $\mu \ge 0$, then $\mu_i g_i(x) \le 0$ and $h_j(x) = 0$, so
+
+$$
+d(\mu, \lambda) = \min_z \mathcal L(z, \mu, \lambda) \le \mathcal L(x, \mu, \lambda) = f(x) + \sum_i \mu_i g_i(x) \le f(x).
+$$
+
+Take the max over multipliers on the left and the min over feasible $x$ on the right: $d^\star \le p^\star$.
+
+**SVM dual.** Write the constraints as $1 - y_i(w^\top x_i + b) \le 0$ with multipliers $\alpha_i \ge 0$:
+
+$$
+\mathcal L = \tfrac12 \lVert w\rVert^2 + \sum_i \alpha_i\big(1 - y_i(w^\top x_i + b)\big).
+$$
+
+Minimize over the primal variables. $\nabla_w \mathcal L = 0$ gives $w = \sum_i \alpha_i y_i x_i$, and $\partial \mathcal L/\partial b = 0$ gives $\sum_i \alpha_i y_i = 0$ (otherwise the min over $b$ is $-\infty$). Substitute: the term with $b$ vanishes, $\sum_i \alpha_i y_i w^\top x_i = \lVert w\rVert^2$, and
+
+$$
+d(\alpha) = \sum_i \alpha_i - \tfrac12 \lVert w\rVert^2 = \sum_i \alpha_i - \tfrac12 \sum_{i,j} \alpha_i \alpha_j y_i y_j\, x_i^\top x_j .
+$$
+
+The problem is convex and, for separable data, strictly feasible after scaling $w$, so strong duality holds and solving the dual solves the SVM.
+</DeepDive>
+
+<DeepDive title="Projection onto a convex set is itself a KKT problem">
+Projecting $v$ onto $C$ means $\min_x \tfrac12 \lVert x - v\rVert^2$ s.t. $x \in C$. For the simplex, $C = \lbrace x : x_i \ge 0, \sum_i x_i = 1 \rbrace$, so with $-x_i \le 0$ (multipliers $\mu_i$) and $\sum_i x_i = 1$ (multiplier $\tau$):
+
+$$
+x_i - v_i - \mu_i + \tau = 0, \qquad \mu_i \ge 0, \qquad \mu_i x_i = 0 .
+$$
+
+If $x_i \gt 0$ then $\mu_i = 0$ and $x_i = v_i - \tau$. If $x_i = 0$ then $\mu_i = \tau - v_i \ge 0$, i.e. $v_i \le \tau$. Both cases combine into $x_i = \max(v_i - \tau, 0)$, and $\tau$ is the unique threshold making the entries sum to $1$. Sorting finds it in $O(n \log n)$. The general optimality test for a projection $p$ onto a convex set is $(v - p)^\top (x - p) \le 0$ for all $x \in C$, which the exercise test checks at the simplex vertices.
+</DeepDive>
+
+## Practice problems
+
+<Problem level="warm-up">
+Maximize $x + y$ on the unit circle $x^2 + y^2 = 1$.
+
+<Hint>The Lagrange condition says $(1, 1)$ is parallel to $(2x, 2y)$.</Hint>
+<Solution>
+$(1, 1) = \lambda (2x, 2y)$ forces $x = y$. On the circle that gives $x = y = \pm 1/\sqrt2$. The candidate $(1/\sqrt2, 1/\sqrt2)$ gives $\sqrt2 \approx 1.414$ (the maximum) and $(-1/\sqrt2, -1/\sqrt2)$ gives $-\sqrt2$ (the minimum). Both are stationary points of the Lagrangian, which is why you compare.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Minimize $2x^2 + y^2$ subject to $x + y = 3$. Give the optimum, the multiplier (with $\mathcal L = f + \lambda(x + y - 3)$) and verify the shadow-price relation.
+
+<Solution>
+Stationarity: $4x + \lambda = 0$ and $2y + \lambda = 0$, so $y = 2x$. Then $3x = 3$, giving $(x, y) = (1, 2)$, $\lambda = -4$ and $f^\star = 2 + 4 = 6$.
+
+For $x + y = c$: $(c/3, 2c/3)$ and $f^\star(c) = 2c^2/9 + 4c^2/9 = 2c^2/3$. Its derivative $4c/3$ equals $4 = -\lambda$ at $c = 3$ ✓.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Minimize $(x - 3)^2 + (y - 2)^2$ subject to $x + y \le 2$. Use the KKT conditions and identify which case (active or inactive) applies.
+
+<Hint>First check whether the unconstrained minimizer is feasible.</Hint>
+<Solution>
+The unconstrained minimizer $(3, 2)$ has $x + y = 5 \gt 2$, so the constraint must be active. With $\mathcal L = (x-3)^2 + (y-2)^2 + \mu(x + y - 2)$: $2(x - 3) + \mu = 0$ and $2(y - 2) + \mu = 0$, so $x - 3 = y - 2$, i.e. $x = y + 1$. Then $2y + 1 = 2$ gives $(x, y) = (1.5, 0.5)$ and $\mu = 2 \cdot 1.5 = 3 \ge 0$ ✓. The minimum value is $1.5^2 + 1.5^2 = 4.5$. It is the projection of $(3, 2)$ onto the half-plane.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Use a Lagrange multiplier to find the direction $w$ (unit length) that maximizes the variance $w^\top \Sigma w$ for $\Sigma = \begin{bmatrix} 2 & 1 \\ 1 & 2 \end{bmatrix}$. What is the maximal variance?
+
+<Solution>
+$\nabla_w\big(w^\top\Sigma w - \lambda(w^\top w - 1)\big) = 2\Sigma w - 2\lambda w = 0$, so $\Sigma w = \lambda w$ and the objective at such $w$ is $w^\top \Sigma w = \lambda$. The eigenvalues of $\Sigma$ are $3$ and $1$, so the best direction is $w = (1, 1)/\sqrt2$ with variance $3$.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+A die has faces $1, \dots, 6$. Among all distributions with mean $4.5$, show that the one with maximum entropy has the form $p_i \propto e^{\beta i}$. Is $\beta$ positive or negative?
+
+<Hint>Use two multipliers: one for $\sum p_i = 1$ and one for $\sum i\, p_i = 4.5$.</Hint>
+<Solution>
+$\mathcal L = -\sum p_i \log p_i + \lambda(\sum p_i - 1) + \beta(\sum i\,p_i - 4.5)$. Setting $\partial \mathcal L/\partial p_i = -\log p_i - 1 + \lambda + \beta i = 0$ gives $p_i = e^{\lambda - 1} e^{\beta i} \propto e^{\beta i}$, a softmax over the faces with logits $\beta i$.
+
+The uniform distribution ($\beta = 0$) has mean $3.5$. To push the mean up to $4.5$, high faces need more weight, so $\beta \gt 0$. Solving numerically gives $\beta \approx 0.371$ and $p \approx (0.054, 0.079, 0.114, 0.165, 0.240, 0.347)$.
+</Solution>
+</Problem>
+
+<Problem level="challenge">
+Let $A \in \mathbb R^{m \times n}$ have full row rank ($m \lt n$). Solve $\min_x \tfrac12\lVert x\rVert^2$ s.t. $Ax = b$ with a Lagrange multiplier, derive the dual problem, and check that strong duality holds.
+
+<Hint>With $\mathcal L = \tfrac12 x^\top x + \nu^\top (Ax - b)$, minimizing over $x$ gives $x = -A^\top \nu$.</Hint>
+<Solution>
+**Primal.** $\nabla_x \mathcal L = x + A^\top \nu = 0$ gives $x = -A^\top \nu$. Feasibility $-AA^\top \nu = b$ gives $\nu = -(AA^\top)^{-1} b$ ($AA^\top$ is invertible by full row rank). Hence
+
+$$
+x^\star = A^\top (AA^\top)^{-1} b, \qquad p^\star = \tfrac12 b^\top (AA^\top)^{-1} b ,
+$$
+
+the minimum-norm solution, which equals $A^{+} b$ with the pseudoinverse.
+
+**Dual.** Substituting $x = -A^\top\nu$ into $\mathcal L$: $d(\nu) = \tfrac12 \nu^\top AA^\top \nu - \nu^\top AA^\top \nu - b^\top \nu = -\tfrac12 \nu^\top AA^\top \nu - b^\top \nu$. This concave quadratic is maximized at $\nu = -(AA^\top)^{-1} b$, with value $\tfrac12 b^\top (AA^\top)^{-1} b = p^\star$. Strong duality ✓ (as guaranteed for a convex problem with only affine equality constraints that is feasible).
+</Solution>
+</Problem>

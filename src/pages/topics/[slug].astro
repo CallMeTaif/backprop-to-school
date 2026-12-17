@@ -1,0 +1,160 @@
+---
+import { render } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import Quiz from '../../components/Quiz.astro';
+import Exercises from '../../components/Exercises.astro';
+import { mdxComponents } from '../../components/mdx';
+import { getTopics, countProblems } from '../../lib/topics';
+import { renderRich } from '../../lib/math';
+import { TIERS } from '../../data/curriculum';
+import { url } from '../../lib/url';
+
+export async function getStaticPaths() {
+  const topics = await getTopics();
+  return topics.map((t, i) => ({ params: { slug: t.id }, props: { topic: t, prev: topics[i - 1] ?? null, next: topics[i + 1] ?? null, all: topics.map((x) => ({ id: x.id, title: x.data.title })) } }));
+}
+const { topic, prev, next, all } = Astro.props;
+const { Content, headings } = await render(topic);
+const d = topic.data;
+const toc = headings.filter((h) => h.depth === 2 || h.depth === 3);
+const prereqs = d.prerequisites.map((p) => all.find((a) => a.id === p)).filter(Boolean) as { id: string; title: string }[];
+const nProblems = countProblems(topic);
+---
+<Base title={d.title} description={d.summary}>
+  <div class="container">
+    <div class="lesson-head">
+      <div class="row">
+        <span class={`pill ${d.tier}`}>{TIERS[d.tier].label}</span>
+        <span class="pill">{d.area}</span>
+        <span class="muted small">⏱ ~{d.minutes} min</span>
+        <span class="spacer"></span>
+        <span class="status" data-topic-status={topic.id}></span>
+      </div>
+      <h1>{d.title}</h1>
+      <p class="summary">{d.summary}</p>
+      {prereqs.length > 0 && (
+        <p class="small muted">Builds on: {prereqs.map((p, i) => <>{i > 0 && ', '}<a href={url(`/topics/${p.id}`)}>{p.title}</a></>)}</p>
+      )}
+    </div>
+    {d.realLife.length > 0 && (
+      <section class="real-life" aria-label="Where you meet this in real life">
+        <div class="real-life-title">🌍 Where you meet this in real life</div>
+        <div class="real-life-grid">
+          {d.realLife.map((r) => (
+            <div class="rl-card"><div class="rl-icon">{r.icon}</div><div><div class="rl-head" set:html={renderRich(r.title)} /><div class="rl-text" set:html={renderRich(r.text)} /></div></div>
+          ))}
+        </div>
+      </section>
+    )}
+    <div class="lesson">
+      <article class="lesson-body prose" data-topic={topic.id} data-problems={nProblems}>
+        <Content components={mdxComponents} />
+
+        {d.origins.length > 0 && (<>
+          <h2 id="origins">Origins: who found it, and why it's called that</h2>
+          <div class="origins">
+            {d.origins.map((o) => (
+              <div class="origin">
+                <div class="origin-head"><span class="origin-term" set:html={renderRich(o.term)} /><span class="origin-era">{o.era}</span></div>
+                <div class="origin-name"><span class="origin-label">The name</span> <span set:html={renderRich(o.name)} /></div>
+                <div class="origin-story"><span class="origin-label">The story</span> <span set:html={renderRich(o.story)} /></div>
+              </div>
+            ))}
+          </div>
+        </>)}
+
+        {d.quiz.length > 0 && (<>
+          <h2 id="quiz">Quick quiz</h2>
+          <p class="muted">{d.quiz.length} questions. Your best score is saved.</p>
+          <Quiz slug={topic.id} items={d.quiz} />
+        </>)}
+
+        {d.exercises.length > 0 && (<>
+          <h2 id="code-it">Code it</h2>
+          <p class="muted">Real Python + NumPy running in your browser. Write the function, then hit <strong>Run tests</strong>.</p>
+          <Exercises slug={topic.id} items={d.exercises} />
+        </>)}
+
+        {d.flashcards.length > 0 && (<>
+          <h2 id="flashcards">Flashcards</h2>
+          <p class="muted">These join your <a href={url('/review')}>spaced-repetition deck</a> once you start this topic.</p>
+          <div class="mini-cards">
+            {d.flashcards.map((c) => (
+              <div class="mini-card"><div class="front" set:html={renderRich(c.front)} /><div class="back" set:html={renderRich(c.back)} /></div>
+            ))}
+          </div>
+        </>)}
+
+        <div class="card" style="margin-top:3rem">
+          <div class="row">
+            <div>
+              <strong>Done with this topic?</strong>
+              <div class="muted small">Mark it done when you can explain it to your study buddy without notes.</div>
+            </div>
+            <span class="spacer"></span>
+            <button class="btn primary" id="mark-done">✓ Mark as done</button>
+          </div>
+        </div>
+
+        <nav class="prevnext">
+          <div>{prev && <a class="card" href={url(`/topics/${prev.id}`)} style="display:block"><small>← Previous</small>{prev.data.title}</a>}</div>
+          <div>{next && <a class="card next" href={url(`/topics/${next.id}`)} style="display:block"><small>Next →</small>{next.data.title}</a>}</div>
+        </nav>
+      </article>
+      <aside class="toc">
+        <h4>On this page</h4>
+        {toc.map((h) => <a href={`#${h.slug}`} class={`lvl${h.depth}`}>{h.text}</a>)}
+        {d.origins.length > 0 && <a href="#origins" class="lvl2">Origins</a>}
+        {d.quiz.length > 0 && <a href="#quiz" class="lvl2">Quick quiz</a>}
+        {d.exercises.length > 0 && <a href="#code-it" class="lvl2">Code it</a>}
+        {d.flashcards.length > 0 && <a href="#flashcards" class="lvl2">Flashcards</a>}
+      </aside>
+    </div>
+  </div>
+</Base>
+
+<script>
+  import { load, update, topicStatus } from '../../scripts/store';
+  const article = document.querySelector<HTMLElement>('[data-topic]')!;
+  const slug = article.dataset.topic!;
+  const badge = document.querySelector<HTMLElement>('[data-topic-status]')!;
+  const btn = document.getElementById('mark-done') as HTMLButtonElement;
+  const LABEL = { 'not-started': 'Not started', learning: 'In progress', done: 'Done ✓' } as const;
+
+  // opening a topic counts as starting it (but isn't a "study day" on its own)
+  update((p) => {
+    const cur = p.topics[slug];
+    p.topics[slug] = { status: cur?.status === 'done' ? 'done' : 'learning', lastVisit: new Date().toISOString() };
+  }, { activity: false });
+
+  function refresh() {
+    const s = topicStatus(load(), slug);
+    badge.dataset.s = s;
+    badge.textContent = LABEL[s];
+    btn.textContent = s === 'done' ? '↺ Mark as in progress' : '✓ Mark as done';
+  }
+  refresh();
+  btn.addEventListener('click', () => {
+    update((p) => {
+      const done = p.topics[slug]?.status === 'done';
+      p.topics[slug] = { ...p.topics[slug], status: done ? 'learning' : 'done' };
+    });
+    refresh();
+    if (topicStatus(load(), slug) === 'done') window.dispatchEvent(new CustomEvent('bts:toast', { detail: 'Topic done! 🎓' }));
+  });
+
+  // number the problems and wire up "I solved it"
+  const problems = [...document.querySelectorAll<HTMLElement>('[data-problem]')];
+  const saved = load().problems;
+  problems.forEach((el, i) => {
+    el.querySelector('[data-num]')!.textContent = `Problem ${i + 1}`;
+    const cb = el.querySelector<HTMLInputElement>('[data-solved]')!;
+    const key = `${slug}#${i}`;
+    cb.checked = !!saved[key];
+    el.classList.toggle('solved', cb.checked);
+    cb.addEventListener('change', () => {
+      update((p) => { if (cb.checked) p.problems[key] = true; else delete p.problems[key]; });
+      el.classList.toggle('solved', cb.checked);
+    });
+  });
+</script>

@@ -1,0 +1,470 @@
+---
+title: 'Markov Chains & Sampling'
+tier: next
+area: 'Probability'
+order: 38
+summary: 'Memoryless random processes, their stationary distributions, and the sampling toolbox (Monte Carlo, importance sampling, rejection sampling, MCMC) behind Bayesian inference, PageRank and diffusion models.'
+minutes: 70
+prerequisites: [probability-and-bayes, random-variables-expectation-variance, eigenvalues-and-eigenvectors]
+origins:
+  - term: 'Markov chain and the Markov property'
+    era: '1906'
+    name: 'Named after the Russian mathematician Andrey Andreyevich Markov (1856–1922), a student of Pafnuty Chebyshev at St Petersburg.'
+    story: 'Markov introduced dependent chains in 1906 to show that the law of large numbers does not require independence, partly to rebut Pavel Nekrasov, who had claimed it did. In 1913 he applied his chains to 20,000 letters of Pushkin''s *Eugene Onegin*, counting how often a vowel follows a vowel or a consonant. It was an early statistical model of text, a distant ancestor of next-token prediction.'
+  - term: 'Monte Carlo method'
+    era: '1946–1949'
+    name: 'A code name referring to the casino in Monaco: Nicholas Metropolis recalled suggesting it because Stanisław Ulam had an uncle who would borrow money from relatives to go gambling there.'
+    story: 'Ulam later recalled that the idea came to him in 1946 while recovering from an illness and playing solitaire: simulating many games seemed easier than computing the odds. He and John von Neumann developed it at Los Alamos for neutron transport problems, early runs used the ENIAC, and Metropolis and Ulam published "The Monte Carlo Method" in 1949. Random sampling as a calculation tool has older roots, such as Buffon''s needle problem in the 18th century.'
+  - term: 'Metropolis–Hastings algorithm'
+    era: '1953; 1970'
+    name: 'Named after Nicholas Metropolis (1915–1999), first author of the 1953 paper, and the Canadian statistician W. Keith Hastings (1930–2016), who generalized it in 1970.'
+    story: 'The 1953 paper by Metropolis, Arianna and Marshall Rosenbluth, and Augusta and Edward Teller simulated a system of hard disks on the MANIAC computer at Los Alamos. Marshall Rosenbluth recalled 50 years later that he and Arianna did most of the work, with Arianna writing the code, and that Metropolis mainly provided computer time; the other authors could no longer confirm this. Hastings allowed asymmetric proposals, and statisticians adopted MCMC widely from about 1990.'
+  - term: 'Gibbs sampling'
+    era: '1984'
+    name: 'Named after the American physicist Josiah Willard Gibbs (1839–1903), not because he invented it, but because it samples from the Gibbs distributions $p(x) \propto e^{-E(x)/T}$ of statistical physics.'
+    story: 'The brothers Stuart and Donald Geman introduced the name in 1984 in a paper on restoring noisy images with Markov random fields. Alan Gelfand and Adrian Smith showed in 1990 how it could compute Bayesian posteriors, which helped start the MCMC boom in statistics. Similar coordinate-by-coordinate updates had been used earlier in physics simulations.'
+  - term: 'Importance and rejection sampling'
+    era: '1949–1953'
+    name: '*Importance* sampling spends samples where they matter most for the answer and reweights them; *rejection* sampling proposes points and throws some away so that the survivors follow the target.'
+    story: 'Both came out of the early Monte Carlo work on nuclear weapons and reactors. Herman Kahn at RAND and Gerald Goertzel described importance sampling in 1949 reports (Goertzel under the name quota sampling), and Kahn and Andrew Marshall published a widely cited account in 1953. John von Neumann described the acceptance–rejection method in 1951, in a short paper on generating random numbers from given distributions.'
+  - term: 'PageRank'
+    era: '1998'
+    name: 'A pun: it ranks web pages, and it is named after Larry Page, who developed it with Sergey Brin as Stanford PhD students.'
+    story: 'Brin and Page described the random-surfer chain with a damping factor of $0.85$ in 1998, the year they founded Google. A page''s rank is its probability under the stationary distribution, computed by power iteration on an enormous sparse matrix. Similar eigenvector ideas had earlier been used to rank journals by citations and people by social influence.'
+realLife:
+  - icon: '🃏'
+    title: 'How many shuffles randomize cards'
+    text: 'Riffle shuffling is a Markov chain on the $52! \approx 8 \times 10^{67}$ orderings of a deck. In the standard model the distance to a truly random deck is still about $0.92$ after 5 shuffles, falls to $0.33$ after 7 and to $0.04$ after 10, which is where the advice to riffle about seven times comes from.'
+  - icon: '🧲'
+    title: 'Simulating magnets and fluids'
+    text: 'The Metropolis algorithm was invented in 1953 to simulate a fluid of particles on one of the first computers. Physicists still use it to sample configurations of atoms and magnetic spins: propose a change, always accept it if the energy drops, and accept with probability $e^{-\Delta E/kT}$ if it rises.'
+  - icon: '💰'
+    title: 'Retirement plan simulations'
+    text: 'Financial planning tools simulate thousands of random market paths and report the fraction in which the savings last. With 1,000 paths and a 90% success rate, the Monte Carlo standard error is $\sqrt{0.9 \cdot 0.1/1000} \approx 0.0095$, about $\pm 1$ percentage point, and halving it takes four times as many paths.'
+  - icon: '🌧️'
+    title: 'Weather generators for farming'
+    text: 'Crop and flood models often generate synthetic rainfall with a two-state wet/dry Markov chain. If a dry day turns wet with probability $0.2$ and a wet day stays wet with probability $0.6$, the long-run fraction of wet days is $0.2/(0.2 + 0.4) = 1/3$ and wet spells last $1/0.4 = 2.5$ days on average.'
+flashcards:
+  - front: 'The Markov property'
+    back: 'The future depends on the past only through the present: $P(X_{t+1} \mid X_t, X_{t-1}, \dots, X_0) = P(X_{t+1} \mid X_t)$.'
+  - front: 'Transition matrix $P$ and the $n$-step transition probabilities'
+    back: '$P_{ij} = P(X_{t+1} = j \mid X_t = i)$, every row sums to $1$. The $n$-step probabilities are the entries of $P^n$, and a row-vector distribution evolves as $\mu_{t+1} = \mu_t P$.'
+  - front: 'Stationary distribution $\pi$'
+    back: 'A probability row vector with $\pi P = \pi$, i.e. a **left** eigenvector of $P$ with eigenvalue $1$ (an ordinary eigenvector of $P^\top$).'
+  - front: 'When does a finite chain converge to a unique $\pi$ from any start?'
+    back: 'When it is **irreducible** (every state can reach every other) and **aperiodic**. The speed is set by the second-largest eigenvalue modulus: the distance shrinks roughly like $\lvert\lambda_2\rvert^t$.'
+  - front: 'Detailed balance'
+    back: '$\pi_i P_{ij} = \pi_j P_{ji}$ for all $i, j$. It implies $\pi P = \pi$, and it is the standard way to prove an MCMC sampler targets $\pi$.'
+  - front: 'Standard error of a plain Monte Carlo average of $n$ i.i.d. samples'
+    back: '$\sigma / \sqrt{n}$, where $\sigma$ is the standard deviation of $f(X)$. Ten times more accuracy costs a hundred times more samples, in any dimension.'
+  - front: 'Importance sampling identity'
+    back: '$\mathbb{E}_p[f(X)] = \mathbb{E}_q\!\left[f(X)\,\frac{p(X)}{q(X)}\right]$, valid when $q(x) > 0$ wherever $f(x)p(x) \neq 0$. The ratios $w = p/q$ are the importance weights.'
+  - front: 'Metropolis–Hastings acceptance probability'
+    back: '$\alpha = \min\!\left(1, \frac{\tilde p(x'') q(x \mid x'')}{\tilde p(x) q(x'' \mid x)}\right)$ for a proposal $x''$. Only the **unnormalized** $\tilde p$ is needed: the normalizing constant cancels.'
+  - front: 'Rejection sampling acceptance rate'
+    back: 'If $p(x) \le M q(x)$ for normalized $p, q$, propose from $q$ and accept with probability $p(x)/(M q(x))$. The overall acceptance rate is $1/M$.'
+  - front: 'Gibbs sampling in one line'
+    back: 'Resample one coordinate at a time from its full conditional $p(x_i \mid x_{-i})$. It is Metropolis–Hastings with acceptance probability exactly $1$.'
+quiz:
+  - q: 'A weather chain has $P = \begin{bmatrix} 0.9 & 0.1 \\ 0.5 & 0.5 \end{bmatrix}$ (state 1 = sunny, state 2 = rainy). In the long run, what fraction of days are sunny? (3 decimals)'
+    numeric: 0.833
+    tol: 0.001
+    explain: 'Solve $\pi P = \pi$: the sunny equation gives $0.1\,\pi_1 = 0.5\,\pi_2$, so $\pi_1 = 5\pi_2$ and $\pi = (5/6, 1/6) \approx (0.833, 0.167)$.'
+  - q: 'You increase a plain Monte Carlo estimate from $100$ to $10{,}000$ i.i.d. samples. By what factor does the standard error shrink?'
+    choices: ['$2$', '$10$', '$100$', '$\sqrt{10}$']
+    answer: 1
+    explain: 'The standard error is $\sigma/\sqrt n$. Multiplying $n$ by $100$ divides the error by $\sqrt{100} = 10$, not by $100$.'
+  - q: 'Random-walk Metropolis with a symmetric proposal: the current state has $\tilde p(x) = 0.5$ and the proposal has $\tilde p(x'') = 0.15$. What is the acceptance probability?'
+    numeric: 0.3
+    explain: 'With a symmetric proposal the $q$ terms cancel, so $\alpha = \min(1, 0.15/0.5) = 0.3$. Moves uphill in probability are always accepted, moves downhill only sometimes.'
+  - q: 'The stationary distribution of a transition matrix $P$ (rows summing to $1$) is…'
+    choices: ['the first row of $P$', 'a right eigenvector of $P$ with eigenvalue $0$', 'the column of $P$ with the largest sum', 'a left eigenvector of $P$ with eigenvalue $1$, scaled to sum to $1$']
+    answer: 3
+    explain: '$\pi P = \pi$ says $\pi$ is a left eigenvector with eigenvalue $1$. The right eigenvector with eigenvalue $1$ is the all-ones vector, which only says that rows sum to $1$.'
+  - q: 'Rejection sampling with normalized densities uses an envelope constant $M = 4$. What fraction of proposals is accepted on average?'
+    numeric: 0.25
+    explain: 'The acceptance rate is $1/M = 0.25$. A loose envelope wastes samples, which is why rejection sampling struggles in high dimensions where $M$ grows exponentially.'
+  - q: 'Consider the chain $P = \begin{bmatrix} 0 & 1 \\ 1 & 0 \end{bmatrix}$ started in state 1. Which statement is true?'
+    choices: ['It converges to $(0.5, 0.5)$ from any start', 'It has no stationary distribution', 'It has the stationary distribution $(0.5, 0.5)$ but does not converge to it from $(1, 0)$', 'It is not a valid transition matrix']
+    answer: 2
+    explain: 'It flips deterministically, so the distribution alternates $(1,0), (0,1), (1,0), \dots$ forever. The chain is periodic with eigenvalues $1$ and $-1$; $(0.5, 0.5)$ is stationary but never reached.'
+  - q: 'Why can Metropolis–Hastings sample a Bayesian posterior $p(\theta \mid x)$ without computing the evidence $p(x)$?'
+    choices: ['The evidence cancels in the acceptance ratio $p(\theta'' \mid x)/p(\theta \mid x)$', 'MCMC samples the prior, not the posterior', 'The evidence is always equal to $1$', 'Detailed balance only holds for normalized densities']
+    answer: 0
+    explain: 'The posterior is $p(x \mid \theta)p(\theta)/p(x)$. The ratio of two posterior values has $p(x)$ in the numerator and denominator, so it cancels and only likelihood times prior is needed.'
+exercises:
+  - id: stationary-distribution
+    title: 'Stationary distribution as an eigenvector'
+    prompt: 'Implement `stationary_distribution(P)` that returns the stationary distribution of a row-stochastic matrix `P` as a 1-D real array that sums to $1$. Use `np.linalg.eig` on $P^\top$, pick the eigenvector whose eigenvalue is closest to $1$, take its real part and normalize it.'
+    starter: |
+      import numpy as np
+
+      def stationary_distribution(P):
+          # TODO: left eigenvector of P with eigenvalue 1 = eigenvector of P.T
+          # take the real part and divide by its sum
+          pass
+
+      P = np.array([[0.9, 0.1], [0.5, 0.5]])
+      print(stationary_distribution(P))
+    solution: |
+      import numpy as np
+
+      def stationary_distribution(P):
+          w, V = np.linalg.eig(P.T)
+          i = np.argmin(np.abs(w - 1))
+          pi = np.real(V[:, i])
+          return pi / pi.sum()
+
+      P = np.array([[0.9, 0.1], [0.5, 0.5]])
+      print(stationary_distribution(P))
+    test: |
+      import numpy as np
+      P = np.array([[0.9, 0.1], [0.5, 0.5]])
+      pi = stationary_distribution(P)
+      assert pi is not None and pi.shape == (2,), "return a 1-D array with one entry per state"
+      assert np.allclose(pi, [5/6, 1/6]), f"weather chain: expected [5/6, 1/6], got {pi}"
+      P3 = np.array([[0.5, 0.5, 0.0], [0.25, 0.5, 0.25], [0.0, 0.5, 0.5]])
+      assert np.allclose(stationary_distribution(P3), [0.25, 0.5, 0.25]), "3-state chain: expected [0.25, 0.5, 0.25]"
+      rng = np.random.default_rng(0)
+      R = rng.random((5, 5)) + 0.1
+      R = R / R.sum(axis=1, keepdims=True)
+      pr = stationary_distribution(R)
+      assert abs(pr.sum() - 1) < 1e-9, "the distribution must sum to 1"
+      assert np.all(pr >= -1e-12), "probabilities cannot be negative"
+      assert np.allclose(pr @ R, pr), "pi @ P should equal pi"
+      assert np.allclose(np.linalg.matrix_power(R, 200)[0], pr), "rows of P^n should converge to pi"
+  - id: metropolis-sampler
+    title: 'Random-walk Metropolis'
+    prompt: 'Implement `metropolis(log_p, x0, n_steps, step, rng)` for a 1-D target given by its **unnormalized** log density `log_p`. At each step propose `x_new = x + step * rng.normal()`, draw `u = rng.random()`, accept if $\log u$ is below `log_p(x_new) - log_p(x)`, and record the current state (moved or not). Return a NumPy array of length `n_steps`.'
+    starter: |
+      import numpy as np
+
+      def metropolis(log_p, x0, n_steps, step, rng):
+          x = float(x0)
+          samples = np.empty(n_steps)
+          # TODO: propose, accept/reject, record x at every step
+          pass
+
+      rng = np.random.default_rng(0)
+      s = metropolis(lambda x: -0.5 * x**2, 0.0, 5000, 1.0, rng)
+    solution: |
+      import numpy as np
+
+      def metropolis(log_p, x0, n_steps, step, rng):
+          x = float(x0)
+          lp = log_p(x)
+          samples = np.empty(n_steps)
+          for t in range(n_steps):
+              x_new = x + step * rng.normal()
+              lp_new = log_p(x_new)
+              if np.log(rng.random()) < lp_new - lp:
+                  x, lp = x_new, lp_new
+              samples[t] = x
+          return samples
+
+      rng = np.random.default_rng(0)
+      s = metropolis(lambda x: -0.5 * x**2, 0.0, 5000, 1.0, rng)
+    test: |
+      import numpy as np
+      log_p = lambda x: -0.5 * ((x - 3.0) / 2.0) ** 2   # N(3, 2^2), unnormalized
+      s = metropolis(log_p, 0.0, 20000, 2.5, np.random.default_rng(0))
+      assert s is not None and len(s) == 20000, "return one sample per step"
+      kept = np.asarray(s)[2000:]
+      assert abs(kept.mean() - 3.0) < 0.2, f"mean should be close to 3, got {kept.mean():.3f}"
+      assert abs(kept.std() - 2.0) < 0.2, f"std should be close to 2, got {kept.std():.3f}"
+      moved = np.mean(np.diff(kept) != 0)
+      assert 0.2 < moved < 0.9, f"acceptance rate {moved:.2f} looks wrong for this step size"
+      s2 = metropolis(lambda x: log_p(x) + 50.0, 0.0, 20000, 2.5, np.random.default_rng(1))
+      kept2 = np.asarray(s2)[2000:]
+      assert abs(kept2.mean() - 3.0) < 0.2 and abs(kept2.std() - 2.0) < 0.2, "adding a constant to log_p (a normalizing constant) must not change the target: accept using the difference log_p(x_new) - log_p(x)"
+---
+
+## The big picture
+
+A **Markov chain** is a random process with a short memory: where you go next depends only on where you are now. That one assumption makes long random processes tractable, because the whole dynamics fits in a single transition matrix, and the long-run behavior is an eigenvector problem you already know how to solve.
+
+**Sampling** is the other half of the story. Most quantities in probabilistic ML are expectations: a posterior mean, a predictive probability, the gradient of an expected loss. Usually the integral has no closed form, so you replace it with an average over random samples. When you can't sample the distribution directly, you build a Markov chain whose long-run distribution is the one you want and let it run. That trick, **MCMC**, is what made Bayesian statistics practical.
+
+## Recap
+
+### Markov chains
+
+A chain on states $1, \dots, k$ has the **Markov property**
+
+$$
+P(X_{t+1} = j \mid X_t = i, X_{t-1}, \dots, X_0) = P(X_{t+1} = j \mid X_t = i) = P_{ij}.
+$$
+
+The **transition matrix** $P$ has nonnegative entries and every row sums to $1$ (it is *row-stochastic*). Write the distribution at time $t$ as a **row** vector $\mu_t$. Then
+
+$$
+\mu_{t+1} = \mu_t P, \qquad \mu_t = \mu_0 P^t, \qquad P(X_{t+n} = j \mid X_t = i) = (P^n)_{ij}.
+$$
+
+<KeyIdea title="Stationary distribution = left eigenvector with eigenvalue 1">
+A distribution $\pi$ is **stationary** if one step of the chain leaves it unchanged:
+
+$$
+\pi P = \pi \quad\Longleftrightarrow\quad P^\top \pi^\top = \pi^\top .
+$$
+
+If the finite chain is **irreducible** (every state can reach every other) and **aperiodic** (it doesn't cycle with a fixed period), then $\pi$ is unique and $\mu_0 P^t \to \pi$ from *every* starting distribution. Such a chain is called **ergodic**, and time averages along one long run converge to expectations under $\pi$.
+</KeyIdea>
+
+Every row-stochastic matrix has eigenvalue $1$ (the all-ones vector is a right eigenvector), and all its eigenvalues satisfy $\lvert\lambda\rvert \le 1$. For an ergodic chain every other eigenvalue has $\lvert\lambda\rvert < 1$, and the gap to the second-largest modulus $\lvert\lambda_2\rvert$ sets how fast the chain forgets its starting point.
+
+A sufficient (not necessary) condition for stationarity is **detailed balance**:
+
+$$
+\pi_i P_{ij} = \pi_j P_{ji} \quad \text{for all } i, j .
+$$
+
+Summing over $i$ gives $\sum_i \pi_i P_{ij} = \pi_j \sum_i P_{ji} = \pi_j$, which is exactly $\pi P = \pi$. In words: the probability flow from $i$ to $j$ equals the flow back, so nothing accumulates anywhere.
+
+### Monte Carlo estimation
+
+To estimate $\mu = \mathbb{E}_p[f(X)]$, draw $x_1, \dots, x_n \sim p$ independently and average:
+
+$$
+\hat\mu_n = \frac1n \sum_{i=1}^n f(x_i), \qquad \mathbb{E}[\hat\mu_n] = \mu, \qquad \operatorname{SE}(\hat\mu_n) = \frac{\sigma}{\sqrt n}, \quad \sigma^2 = \operatorname{Var}_p[f(X)].
+$$
+
+<KeyIdea title="The 1/√n law">
+Monte Carlo error shrinks like $\sigma/\sqrt n$ **regardless of the dimension** of $X$. That is why it beats grid-based integration in high dimensions, and also why it is slow: each extra decimal digit of accuracy costs $100\times$ more samples. The only other lever is to **reduce $\sigma$**, which is what importance sampling and other variance-reduction tricks do.
+</KeyIdea>
+
+### Three ways to sample a hard distribution
+
+**Importance sampling.** Sample from an easy proposal $q$ and reweight:
+
+$$
+\mathbb{E}_p[f(X)] = \mathbb{E}_q\!\left[f(X)\, w(X)\right], \qquad w(x) = \frac{p(x)}{q(x)} .
+$$
+
+If $p = \tilde p / Z$ is only known up to the constant $Z$, use the **self-normalized** estimator $\sum_i \tilde w_i f(x_i) / \sum_i \tilde w_i$ with $\tilde w_i = \tilde p(x_i)/q(x_i)$. It is slightly biased but consistent.
+
+**Rejection sampling.** Find $M$ with $p(x) \le M q(x)$ everywhere. Propose $x \sim q$ and accept it with probability $p(x)/(M q(x))$. Accepted points are *exact* samples from $p$, and the acceptance rate is $1/M$.
+
+**MCMC with Metropolis–Hastings.** From the current state $x$, propose $x' \sim q(\cdot \mid x)$ and accept it with probability
+
+$$
+\alpha(x \to x') = \min\!\left(1,\ \frac{\tilde p(x')\, q(x \mid x')}{\tilde p(x)\, q(x' \mid x)}\right);
+$$
+
+otherwise stay at $x$ (and record $x$ again). For a symmetric proposal like $x' = x + \varepsilon$ with $\varepsilon \sim \mathcal N(0, s^2)$, the $q$ terms cancel and $\alpha = \min(1, \tilde p(x')/\tilde p(x))$: this is the original **Metropolis** algorithm. The chain satisfies detailed balance with respect to $p$, so $p$ is its stationary distribution.
+
+**Gibbs sampling.** For a multivariate $x$, cycle through coordinates and draw each one from its full conditional $p(x_i \mid x_{-i})$. It is a special case of Metropolis–Hastings whose acceptance probability is always $1$, and it shines when the conditionals are easy (conjugate models, Ising models, LDA).
+
+**Facts worth memorizing**
+
+| Fact | Formula |
+|---|---|
+| $n$-step transitions | $(P^n)_{ij}$ |
+| Stationarity | $\pi P = \pi$, $\sum_i \pi_i = 1$ |
+| Detailed balance | $\pi_i P_{ij} = \pi_j P_{ji}$ implies stationarity |
+| Convergence rate | distance to $\pi$ shrinks roughly like $\lvert\lambda_2\rvert^t$ |
+| Monte Carlo error | $\sigma/\sqrt n$ |
+| Importance weight | $w(x) = p(x)/q(x)$ |
+| Rejection acceptance rate | $1/M$ |
+| MH acceptance (symmetric $q$) | $\min(1, \tilde p(x')/\tilde p(x))$ |
+
+<Pitfall title="Rows versus columns">
+With the ML convention $P_{ij} = P(i \to j)$, distributions are **row** vectors and $\pi$ is a **left** eigenvector. `np.linalg.eig(P)` returns *right* eigenvectors, and the right eigenvector for eigenvalue $1$ is just the all-ones vector. Use `np.linalg.eig(P.T)`. Some textbooks use column-stochastic matrices instead; check which one you are reading.
+</Pitfall>
+
+## Worked examples
+
+<Example title="A two-state weather chain">
+Sunny (state 1) stays sunny with probability $0.9$; rainy (state 2) turns sunny with probability $0.5$:
+
+$$
+P = \begin{bmatrix} 0.9 & 0.1 \\ 0.5 & 0.5 \end{bmatrix}, \qquad P^2 = \begin{bmatrix} 0.86 & 0.14 \\ 0.70 & 0.30 \end{bmatrix}.
+$$
+
+**Two steps ahead.** If today is sunny, the chance of rain in two days is $(P^2)_{12} = 0.9 \cdot 0.1 + 0.1 \cdot 0.5 = 0.14$: sum over the two possible middle days.
+
+**Stationary distribution.** $\pi P = \pi$ gives $0.9\pi_1 + 0.5\pi_2 = \pi_1$, i.e. $0.1\pi_1 = 0.5\pi_2$, so $\pi_1 = 5\pi_2$. Normalizing: $\pi = (5/6,\ 1/6) \approx (0.833,\ 0.167)$.
+
+**How fast?** The eigenvalues of $P$ are $1$ and $\operatorname{tr}(P) - 1 = 0.4$. Starting from "sunny", $P(\text{sunny at day } t) = 5/6 + (1/6)\,0.4^t$: $0.9$, $0.86$, then $0.835$ at $t = 5$ and $0.83335$ at $t = 10$. The start is forgotten geometrically, at rate $\lvert\lambda_2\rvert = 0.4$.
+</Example>
+
+<Example title="A tail probability: plain Monte Carlo versus importance sampling">
+Estimate $p = P(Z > 3)$ for $Z \sim \mathcal N(0, 1)$. The true value is $p \approx 0.00135$.
+
+**Plain Monte Carlo** averages the indicator $\mathbb 1[z_i > 3]$. With $n = 10{,}000$ samples you expect only about $13.5$ hits, and the relative standard error is
+
+$$
+\frac{\sqrt{p(1-p)/n}}{p} \approx 0.27 ,
+$$
+
+so a 27% error. Most samples are wasted in the bulk of the distribution.
+
+**Importance sampling** with $q = \mathcal N(3, 1)$ puts half of its samples in the region of interest. The weight is
+
+$$
+w(x) = \frac{e^{-x^2/2}}{e^{-(x-3)^2/2}} = e^{-3x + 4.5},
+$$
+
+and the estimator is $\frac1n\sum_i \mathbb 1[x_i > 3]\, e^{-3x_i + 4.5}$. Its second moment works out to $e^{9}\, P(Z > 6)$, which gives a relative standard error of about $0.018$ at the same $n = 10{,}000$. A 15× smaller error means roughly $200\times$ fewer samples for the same accuracy.
+</Example>
+
+<Example title="One Metropolis step by hand">
+Target $\tilde p(x) = e^{-x^2/2}$ (a standard normal without its $1/\sqrt{2\pi}$), symmetric random-walk proposal, current state $x = 1$.
+
+- **Proposal $x' = 2$** (downhill): $\alpha = \min\!\big(1, e^{-4/2}/e^{-1/2}\big) = e^{-1.5} \approx 0.223$. Draw $u \sim U(0,1)$; move to $2$ if $u < 0.223$, otherwise record $x = 1$ again.
+- **Proposal $x' = 0.5$** (uphill): $\tilde p(0.5)/\tilde p(1) = e^{0.375} \approx 1.45 > 1$, so $\alpha = 1$ and the move is always accepted.
+
+Note that $1/\sqrt{2\pi}$ never appeared. That is the whole point: in Bayesian inference you know likelihood times prior, never the evidence.
+</Example>
+
+<Pitfall title="MCMC samples are not independent">
+Consecutive MCMC samples are correlated, so $n$ draws carry less information than $n$ i.i.d. draws. Discard an initial **burn-in** while the chain forgets its start, check several chains from different starts, and judge accuracy by the **effective sample size**, not by $n$. A step size that is too small gives nearly 100% acceptance but a chain that barely moves; one that is too large rejects almost everything. Both mix slowly.
+</Pitfall>
+
+<Pitfall title="Importance sampling with a too-narrow proposal">
+If $q$ has lighter tails than $p$, the weights $p/q$ explode in the tails and the estimator's variance can be **infinite**, even though it stays unbiased. The estimate then looks stable for a long time and suddenly jumps when one huge weight arrives. Pick proposals at least as heavy-tailed as the target and monitor the effective sample size $(\sum_i w_i)^2 / \sum_i w_i^2$.
+</Pitfall>
+
+## Where it shows up in ML
+
+<MLConnection>
+- **PageRank**: a random surfer follows a random outgoing link with probability $d$ (classically $0.85$) and teleports to a uniformly random page otherwise. A page's rank is its probability under the stationary distribution of this chain. Teleportation makes the chain irreducible and aperiodic, so $\pi$ is unique and power iteration $\mu_{t+1} = \mu_t G$ converges.
+- **Bayesian inference**: the posterior $p(\theta \mid x) \propto p(x \mid \theta)p(\theta)$ is known only up to the evidence $p(x)$. MCMC (random-walk Metropolis, Gibbs, and gradient-based Hamiltonian Monte Carlo as used by Stan and PyMC) draws posterior samples anyway, and posterior means and credible intervals become Monte Carlo averages.
+- **Diffusion models**: the forward process is a Markov chain that adds Gaussian noise, $x_t \mid x_{t-1} \sim \mathcal N(\sqrt{1-\beta_t}\, x_{t-1}, \beta_t I)$, until the data becomes pure noise. Generation runs a learned reverse Markov chain from noise back to data.
+- **Reinforcement learning**: environments are modeled as Markov decision processes (the next state depends only on the current state and action). Fixing a policy turns an MDP into an ordinary Markov chain over states, and its stationary state distribution appears in the policy-gradient theorem. Off-policy methods reweight data with importance ratios $\pi(a \mid s)/\mu(a \mid s)$, and PPO clips exactly this ratio.
+- **Everyday Monte Carlo**: a minibatch gradient is a Monte Carlo estimate of the full gradient, and its noise shrinks like $1/\sqrt{B}$ in the batch size $B$. Dropout at test time with several passes (MC dropout), the REINFORCE gradient estimator and the ELBO estimate in a VAE are all Monte Carlo averages.
+</MLConnection>
+
+## Going deeper
+
+<DeepDive title="Why Metropolis–Hastings targets the right distribution">
+For $x \neq x'$ the MH chain moves from $x$ to $x'$ with density $T(x \to x') = q(x' \mid x)\,\alpha(x \to x')$. Multiply by $p(x)$:
+
+$$
+p(x)\, q(x' \mid x)\, \min\!\left(1, \frac{p(x') q(x \mid x')}{p(x) q(x' \mid x)}\right) = \min\!\big(p(x) q(x' \mid x),\ p(x') q(x \mid x')\big).
+$$
+
+The right-hand side is symmetric in $x$ and $x'$, so
+
+$$
+p(x)\, T(x \to x') = p(x')\, T(x' \to x),
+$$
+
+which is detailed balance. (The "stay put" probability only contributes when $x = x'$, where detailed balance holds trivially.) Integrating both sides over $x$ gives $\int p(x) T(x \to x')\,dx = p(x')$, so $p$ is stationary. Two more conditions turn "stationary" into "converges": the proposal must be able to reach every region of positive probability (irreducibility) and the chain must not be periodic. A Gaussian random walk satisfies both for any target with a positive density.
+
+Notice that $p$ only ever appears as a ratio, which is why the normalizing constant is never needed.
+</DeepDive>
+
+<DeepDive title="Why the error is σ/√n, and what correlation does to it">
+For i.i.d. samples, variances of independent terms add:
+
+$$
+\operatorname{Var}\!\left(\frac1n \sum_{i=1}^n f(x_i)\right) = \frac{1}{n^2}\cdot n\sigma^2 = \frac{\sigma^2}{n}.
+$$
+
+Nothing here mentions the dimension of $x$, only the variance of the scalar $f(x)$. The central limit theorem adds that $\hat\mu_n$ is approximately $\mathcal N(\mu, \sigma^2/n)$, so $\hat\mu_n \pm 1.96\,\hat\sigma/\sqrt n$ is an approximate 95% confidence interval.
+
+For a stationary Markov chain with lag-$k$ autocorrelation $\rho_k$ of $f(x_t)$, the covariance terms no longer vanish and for large $n$
+
+$$
+\operatorname{Var}(\hat\mu_n) \approx \frac{\sigma^2}{n}\Big(1 + 2\sum_{k \ge 1} \rho_k\Big) = \frac{\sigma^2}{n_{\text{eff}}} .
+$$
+
+If $\rho_k = r^k$ (an AR(1)-like chain) the bracket equals $(1+r)/(1-r)$. With $r = 0.9$ that is $19$: a run of $19{,}000$ steps is worth only about $1{,}000$ independent samples.
+</DeepDive>
+
+<DeepDive title="How fast a chain forgets where it started">
+Take the general two-state chain $P = \begin{bmatrix} 1-a & a \\ b & 1-b \end{bmatrix}$ with $a, b \in (0, 1]$. Its eigenvalues are $1$ and $\lambda_2 = 1 - a - b$ (the trace minus $1$). Solving $\pi P = \pi$ gives
+
+$$
+\pi = \left(\frac{b}{a+b},\ \frac{a}{a+b}\right).
+$$
+
+Write $\mu_0 = \pi + c\,(1, -1)$; the vector $(1,-1)$ is a left eigenvector for $\lambda_2$ because its entries sum to $0$. Then
+
+$$
+\mu_t = \mu_0 P^t = \pi + c\,\lambda_2^t\,(1, -1),
+$$
+
+so the deviation from $\pi$ decays exactly like $\lvert\lambda_2\rvert^t$. If $a + b = 2$ (the flip chain) then $\lambda_2 = -1$ and the deviation never decays: that is periodicity. If $a$ and $b$ are tiny, $\lambda_2$ is close to $1$ and the chain mixes slowly because it rarely switches states. For a general diagonalizable chain the same argument, written in the eigenbasis, shows that the slowest-decaying term is governed by the second-largest eigenvalue modulus. The quantity $1 - \lvert\lambda_2\rvert$ is called the **spectral gap**.
+</DeepDive>
+
+## Practice problems
+
+<Problem level="warm-up">
+For $P = \begin{bmatrix} 0.5 & 0.5 & 0 \\ 0.25 & 0.5 & 0.25 \\ 0 & 0.5 & 0.5 \end{bmatrix}$, check that $P$ is a valid transition matrix and find the probability of going from state 1 to state 3 in exactly two steps.
+
+<Hint>The only two-step path from 1 to 3 must pass through state 2.</Hint>
+<Solution>
+All entries are nonnegative and every row sums to $1$, so $P$ is valid. From state 1 you cannot jump directly to 3, so the path is $1 \to 2 \to 3$: $(P^2)_{13} = 0.5 \cdot 0.25 = 0.125$.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Find the stationary distribution of the chain in the previous problem.
+
+<Hint>Try detailed balance between neighbouring states: $\pi_1 P_{12} = \pi_2 P_{21}$ and $\pi_2 P_{23} = \pi_3 P_{32}$.</Hint>
+<Solution>
+Detailed balance: $0.5\,\pi_1 = 0.25\,\pi_2$ gives $\pi_2 = 2\pi_1$, and $0.25\,\pi_2 = 0.5\,\pi_3$ gives $\pi_3 = \pi_2/2 = \pi_1$. Normalizing $\pi_1 + 2\pi_1 + \pi_1 = 1$ gives $\pi = (0.25,\ 0.5,\ 0.25)$. Since detailed balance holds, this $\pi$ is stationary; the chain is irreducible and aperiodic (it has self-loops), so it is the unique one.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+A quantity $f(X)$ has standard deviation $\sigma = 2$. How many i.i.d. samples does a plain Monte Carlo estimate of $\mathbb{E}[f(X)]$ need for a standard error of $0.01$? How many for $0.005$?
+
+<Solution>
+$\sigma/\sqrt n = 0.01 \Rightarrow \sqrt n = 200 \Rightarrow n = 40{,}000$. Halving the error to $0.005$ needs $\sqrt n = 400$, i.e. $n = 160{,}000$: four times as many samples.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+You want samples from $p(x) = 6x(1-x)$ on $[0, 1]$ (a Beta(2, 2) density) using rejection sampling with a uniform proposal $q(x) = 1$ on $[0,1]$.
+
+1. What is the smallest valid envelope constant $M$?
+2. What is the overall acceptance rate?
+3. With what probability is a proposed $x = 0.2$ accepted?
+
+<Hint>The envelope must satisfy $p(x) \le M q(x)$ everywhere, so $M = \max_x p(x)$.</Hint>
+<Solution>
+1. $p$ peaks at $x = 0.5$ with $p(0.5) = 6 \cdot 0.25 = 1.5$, so $M = 1.5$.
+2. The acceptance rate is $1/M = 2/3$.
+3. $p(0.2)/(M q(0.2)) = 6 \cdot 0.2 \cdot 0.8 / 1.5 = 0.96/1.5 = 0.64$.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+You estimate an expectation under $p = \mathcal N(0, 1)$ by importance sampling.
+
+1. With proposal $q = \mathcal N(0, 2^2)$, write the weight $w(x) = p(x)/q(x)$ and evaluate it at $x = 0$ and $x = 2$.
+2. Now use $q = \mathcal N(0, 0.5^2)$ instead. What is the weight at $x = 3$, and what goes wrong?
+
+<Hint>$\mathcal N(0, s^2)$ has density $\frac{1}{s\sqrt{2\pi}} e^{-x^2/(2s^2)}$; the $\sqrt{2\pi}$ cancels in the ratio.</Hint>
+<Solution>
+1. $w(x) = \dfrac{e^{-x^2/2}}{\tfrac12 e^{-x^2/8}} = 2e^{-3x^2/8}$. So $w(0) = 2$ and $w(2) = 2e^{-1.5} \approx 0.446$. The weights are bounded by $2$: a safe proposal.
+2. $w(x) = \dfrac{e^{-x^2/2}}{2 e^{-2x^2}} = \tfrac12 e^{1.5x^2}$, so $w(3) = \tfrac12 e^{13.5} \approx 3.6 \times 10^{5}$. The weights are unbounded, and $\mathbb{E}_q[w^2] = \int p^2/q\,dx \propto \int e^{x^2}\,dx = \infty$: the estimator is unbiased but has infinite variance. A rare tail sample dominates the whole average.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Three web pages link as follows: A links to B and C, B links to C, and C links to A. Ignoring teleportation, find the PageRank (stationary distribution of the random surfer).
+
+<Hint>Write the transition matrix with rows $(0, \tfrac12, \tfrac12)$, $(0, 0, 1)$, $(1, 0, 0)$, then write $\pi_j = \sum_i \pi_i P_{ij}$ for each page.</Hint>
+<Solution>
+The balance equations are $\pi_A = \pi_C$ (only C links to A), $\pi_B = \tfrac12 \pi_A$, and $\pi_C = \tfrac12\pi_A + \pi_B = \pi_A$ (consistent). Normalizing, $\pi_A + \tfrac12\pi_A + \pi_A = 1$, so $\pi = (0.4,\ 0.2,\ 0.4)$. B gets the lowest rank because it only receives half of A's outflow. With the usual damping $d = 0.85$ the ranks shift slightly toward uniform, to about $(0.388,\ 0.215,\ 0.397)$.
+</Solution>
+</Problem>
+
+<Problem level="challenge">
+Gibbs sampling for a standard bivariate Gaussian with correlation $\rho$ alternates $y_{t+1} \sim \mathcal N(\rho x_t, 1-\rho^2)$ and $x_{t+1} \sim \mathcal N(\rho\, y_{t+1}, 1-\rho^2)$. Show that the $x$-chain on its own is $x_{t+1} = \rho^2 x_t + \eta_t$ with independent Gaussian noise $\eta_t$, find the variance of $\eta_t$, and check that $\operatorname{Var}(x) = 1$ is preserved. Roughly how many Gibbs sweeps equal one independent sample when $\rho = 0.99$?
+
+<Hint>Substitute the $y$ update into the $x$ update. For the last part use the AR(1) factor $(1+r)/(1-r)$ from the deep dive on Monte Carlo error.</Hint>
+<Solution>
+Write $y_{t+1} = \rho x_t + \sqrt{1-\rho^2}\,\varepsilon_1$ and $x_{t+1} = \rho y_{t+1} + \sqrt{1-\rho^2}\,\varepsilon_2$ with independent standard normals. Substituting,
+
+$$
+x_{t+1} = \rho^2 x_t + \underbrace{\rho\sqrt{1-\rho^2}\,\varepsilon_1 + \sqrt{1-\rho^2}\,\varepsilon_2}_{\eta_t}, \qquad \operatorname{Var}(\eta_t) = (1-\rho^2)(\rho^2 + 1) = 1 - \rho^4 .
+$$
+
+If $\operatorname{Var}(x_t) = 1$ then $\operatorname{Var}(x_{t+1}) = \rho^4 + 1 - \rho^4 = 1$, so the correct marginal is preserved. The lag-$k$ autocorrelation is $r^k$ with $r = \rho^2$. For $\rho = 0.99$, $r = 0.9801$ and the inflation factor is $(1 + r)/(1 - r) = 1.9801/0.0199 \approx 99.5$: about **100 sweeps per independent sample**. Strong correlations make coordinate-wise Gibbs crawl along the narrow diagonal ridge, which motivates blocked Gibbs, reparameterization, and gradient-based samplers like HMC.
+</Solution>
+</Problem>

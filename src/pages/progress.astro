@@ -1,0 +1,241 @@
+---
+import Base from '../layouts/Base.astro';
+import { getTopics, countProblems } from '../lib/topics';
+import { TIERS } from '../data/curriculum';
+const topics = await getTopics();
+const meta = topics.map((t) => ({ id: t.id, title: t.data.title, tier: t.data.tier, quiz: t.data.quiz.length, problems: countProblems(t), exercises: t.data.exercises.length, cards: t.data.flashcards.length }));
+---
+<Base title="Progress" description="Your study progress, saved in this browser.">
+  <div class="container">
+    <h1 style="margin-top:2.5rem">Progress</h1>
+    <p class="muted" id="save-note">
+      Your progress saves automatically in this browser.
+      <span data-sync-off>{" "}Use <strong>Export</strong> below to move it to another device or share it with a study buddy.</span>
+      <span data-sync-signedout class="hidden">{" "}<strong>Sign in with Google</strong> (top right) to sync it across all your devices and study live with a buddy.</span>
+      <span data-sync-in class="hidden">{" "}You're signed in, so it also syncs to your account automatically, on every device. ✓</span>
+    </p>
+
+    <div class="stats" style="margin:1.5rem 0">
+      <div class="card stat"><div class="v" data-s="done">0</div><div class="l">topics done</div></div>
+      <div class="card stat"><div class="v" data-s="mastery">0%</div><div class="l">overall mastery</div></div>
+      <div class="card stat"><div class="v" data-s="streak">0</div><div class="l">current streak (best <span data-s="best">0</span>)</div></div>
+      <div class="card stat"><div class="v" data-s="problems">0</div><div class="l">problems solved</div></div>
+      <div class="card stat"><div class="v" data-s="exercises">0</div><div class="l">code exercises passed</div></div>
+      <div class="card stat"><div class="v" data-s="cards">0</div><div class="l">flashcards learned</div></div>
+    </div>
+
+    <div class="card">
+      <strong>Study activity: last 16 weeks</strong>
+      <div id="heatmap" style="margin-top:0.8rem; overflow-x:auto"></div>
+    </div>
+
+    <h2>Topic by topic</h2>
+    <div style="overflow-x:auto">
+      <table id="table">
+        <thead>
+          <tr><th>#</th><th>Topic</th><th>Status</th><th>Quiz best</th><th>Problems</th><th>Code</th><th style="min-width:140px">Mastery</th><th class="friend-col hidden" style="min-width:140px">Buddy</th></tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+
+    <section id="buddy" class="card hidden" style="margin-top:2.5rem">
+      <h2 style="margin-top:0">👥 Study buddy (live)</h2>
+      <div data-buddy-out>
+        <p class="muted">Sign in with Google (top right) to connect with a study buddy and see each other's progress live.</p>
+        <button class="btn primary" type="button" id="buddy-signin">Sign in with Google</button>
+      </div>
+      <div data-buddy-in class="hidden">
+        <p class="muted" style="margin-top:0">Send your buddy your link. When they open it and sign in, you're connected. Or swap codes.</p>
+        <div class="row">
+          <input class="numeric-in" style="flex:1; min-width:220px; font-family:var(--mono); font-size:0.85rem" readonly id="my-link" />
+          <button class="btn" type="button" id="copy-link">Copy my link</button>
+        </div>
+        <div class="row" style="margin-top:0.8rem">
+          <input class="numeric-in" style="flex:1; min-width:220px" placeholder="…or paste your buddy's code here" id="buddy-code" />
+          <button class="btn primary" type="button" id="buddy-save">Connect</button>
+          <button class="btn ghost hidden" type="button" id="buddy-remove">Disconnect</button>
+        </div>
+        <p class="small" id="buddy-status" style="margin-bottom:0"></p>
+      </div>
+    </section>
+
+    <h2>Save, share & compare</h2>
+    <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(300px, 1fr))">
+      <div class="card">
+        <h3>Your name</h3>
+        <p class="muted small">Shown when your buddy imports your file. It stays on your device.</p>
+        <input id="name" class="numeric-in" style="width:100%" placeholder="e.g. Eigen-enthusiast" />
+      </div>
+      <div class="card">
+        <h3>Back up to a file</h3>
+        <p class="muted small">Download your progress as a file (handy as a backup, or without signing in), then import it on another browser.</p>
+        <div class="row">
+          <button class="btn primary" id="export">⬇ Export</button>
+          <label class="btn">⬆ Import mine<input type="file" accept="application/json,.json" id="import" hidden /></label>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Compare using a file</h3>
+        <p class="muted small">No sign-in? Import your buddy's exported file to see their mastery next to yours. It never overwrites your own progress.</p>
+        <div class="row">
+          <label class="btn">👥 Import buddy's file<input type="file" accept="application/json,.json" id="friend" hidden /></label>
+          <button class="btn ghost hidden" id="friend-clear">Remove</button>
+        </div>
+        <p class="small" id="friend-summary"></p>
+      </div>
+      <div class="card">
+        <h3>Start over</h3>
+        <p class="muted small">Erase all progress in this browser. Export first if you might want it back.</p>
+        <button class="btn" id="reset" style="color:var(--bad)">Reset progress</button>
+      </div>
+    </div>
+  </div>
+  <script type="application/json" id="meta" set:html={JSON.stringify({ topics: meta, tiers: Object.fromEntries(Object.entries(TIERS).map(([k, v]) => [k, v.label])) })} />
+</Base>
+
+<script>
+  import { load, save, update, streak, mastery, exportJSON, parseImport, loadFriend, saveFriend, today, empty, type Progress } from '../scripts/store';
+  import { onSyncChange, signIn, getBuddy, setBuddy } from '../scripts/sync';
+  const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+  const { topics } = JSON.parse(document.getElementById('meta')!.textContent!) as { topics: { id: string; title: string; tier: string; quiz: number; problems: number; exercises: number; cards: number }[] };
+  const LABEL: Record<string, string> = { 'not-started': 'Not started', learning: 'In progress', done: 'Done ✓' };
+  const toast = (m: string) => window.dispatchEvent(new CustomEvent('bts:toast', { detail: m }));
+
+  const m = (p: Progress, t: (typeof topics)[number]) => mastery(p, t.id, { quiz: t.quiz, problems: t.problems, exercises: t.exercises });
+  const overall = (p: Progress) => Math.round((100 * topics.reduce((s, t) => s + m(p, t), 0)) / topics.length);
+
+  function render() {
+    const p = load();
+    const friend = loadFriend();
+    const set = (k: string, v: string | number) => (document.querySelector(`[data-s="${k}"]`)!.textContent = String(v));
+    const st = streak(p);
+    set('done', `${Object.values(p.topics).filter((t) => t.status === 'done').length}/${topics.length}`);
+    set('mastery', overall(p) + '%');
+    set('streak', st.current); set('best', st.best);
+    set('problems', Object.values(p.problems).filter(Boolean).length);
+    set('exercises', Object.values(p.exercises).filter((e) => e.passed).length);
+    set('cards', Object.values(p.cards).filter((c) => c.interval >= 7).length);
+    (document.getElementById('name') as HTMLInputElement).value = p.name;
+
+    document.querySelectorAll('.friend-col').forEach((c) => c.classList.toggle('hidden', !friend));
+    const tbody = document.querySelector('#table tbody')!;
+    tbody.innerHTML = '';
+    topics.forEach((t, i) => {
+      const s = p.topics[t.id]?.status ?? 'not-started';
+      const q = p.quizzes[t.id];
+      let solved = 0; for (let k = 0; k < t.problems; k++) if (p.problems[`${t.id}#${k}`]) solved++;
+      const ex = Object.entries(p.exercises).filter(([k, v]) => k.startsWith(t.id + '/') && v.passed).length;
+      const pct = Math.round(m(p, t) * 100);
+      const fpct = friend ? Math.round(m(friend, t) * 100) : 0;
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td class="muted">${i + 1}</td><td><a href="${base}/topics/${t.id}">${t.title}</a></td>
+        <td><span class="status" data-s="${s}">${LABEL[s]}</span></td>
+        <td>${q ? `${q.best}/${q.total}` : '<span class="muted">—</span>'}</td>
+        <td>${solved}/${t.problems}</td><td>${ex}/${t.exercises}</td>
+        <td><div class="row" style="flex-wrap:nowrap"><div class="bar" style="flex:1"><span style="width:${pct}%"></span></div><span class="small">${pct}%</span></div></td>
+        ${friend ? `<td><div class="row" style="flex-wrap:nowrap"><div class="bar" style="flex:1"><span style="width:${fpct}%;background:var(--t-next)"></span></div><span class="small">${fpct}%</span></div></td>` : ''}`;
+      tbody.appendChild(tr);
+    });
+
+    // heatmap
+    const days = new Set(p.days);
+    const fdays = new Set(friend?.days ?? []);
+    const hm = document.getElementById('heatmap')!;
+    const start = new Date(); start.setDate(start.getDate() - (16 * 7 - 1) - start.getDay());
+    let html = '<div style="display:grid;grid-auto-flow:column;grid-template-rows:repeat(7,14px);gap:3px;width:max-content">';
+    for (let d = new Date(start); d <= new Date(); d.setDate(d.getDate() + 1)) {
+      const k = today(d);
+      const me = days.has(k), fr = fdays.has(k);
+      const bg = me && fr ? 'var(--accent)' : me ? 'var(--good)' : fr ? 'var(--t-next)' : 'var(--bg-soft)';
+      html += `<div title="${k}${me ? ' · you studied' : ''}${fr ? ' · buddy studied' : ''}" style="width:14px;height:14px;border-radius:3px;background:${bg}"></div>`;
+    }
+    html += '</div><div class="small muted" style="margin-top:0.5rem"><span style="color:var(--good)">■</span> you'
+      + (friend ? ` · <span style="color:var(--t-next)">■</span> ${friend.name || 'buddy'} · <span style="color:var(--accent)">■</span> both` : '') + '</div>';
+    hm.innerHTML = html;
+
+    const fs = document.getElementById('friend-summary')!;
+    document.getElementById('friend-clear')!.classList.toggle('hidden', !friend);
+    fs.innerHTML = friend
+      ? `Comparing with <strong>${(friend.name || 'your buddy').replace(/[<>&]/g, '')}</strong>: ${overall(friend)}% mastery vs your ${overall(p)}%. ${overall(p) >= overall(friend) ? 'You’re ahead. Go help them 😇' : 'They’re ahead. Time to catch up 🏃'}`
+      : '';
+  }
+
+  const readFile = (input: HTMLInputElement) => new Promise<string>((res, rej) => {
+    const f = input.files?.[0]; if (!f) return rej(new Error('no file'));
+    const r = new FileReader(); r.onload = () => res(String(r.result)); r.onerror = rej; r.readAsText(f);
+  });
+
+  document.getElementById('name')!.addEventListener('change', (e) => { update((p) => { p.name = (e.target as HTMLInputElement).value.trim().slice(0, 40); }, { activity: false }); toast('Name saved'); });
+  document.getElementById('export')!.addEventListener('click', () => {
+    const p = load();
+    const blob = new Blob([exportJSON(p)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `backprop-to-school-${(p.name || 'progress').toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${today()}.json`;
+    a.click(); URL.revokeObjectURL(a.href);
+  });
+  document.getElementById('import')!.addEventListener('change', async (e) => {
+    const input = e.target as HTMLInputElement;
+    try {
+      const p = parseImport(await readFile(input));
+      if (confirm('Replace your progress in this browser with the imported file?')) { save(p); render(); toast('Progress imported'); }
+    } catch (err: any) { alert(err.message || 'Could not read that file.'); }
+    input.value = '';
+  });
+  document.getElementById('friend')!.addEventListener('change', async (e) => {
+    const input = e.target as HTMLInputElement;
+    try { saveFriend(parseImport(await readFile(input))); render(); toast('Buddy imported 👥'); }
+    catch (err: any) { alert(err.message || 'Could not read that file.'); }
+    input.value = '';
+  });
+  document.getElementById('friend-clear')!.addEventListener('click', () => { saveFriend(null); render(); });
+  document.getElementById('reset')!.addEventListener('click', () => {
+    if (confirm('Erase ALL progress in this browser? This cannot be undone (unless you exported a backup).')) { save(empty()); render(); toast('Progress reset'); }
+  });
+  render();
+  window.addEventListener('bts:progress', render);
+  window.addEventListener('bts:friend', render);
+
+  // cloud sync + live buddy
+  const show = (sel: string, on: boolean) => document.querySelectorAll(sel).forEach((e) => e.classList.toggle('hidden', !on));
+  let myUid = '';
+  function renderBuddy() {
+    const code = getBuddy();
+    (document.getElementById('buddy-code') as HTMLInputElement).value = code;
+    document.getElementById('buddy-remove')!.classList.toggle('hidden', !code);
+    const f = loadFriend();
+    document.getElementById('buddy-status')!.textContent = code
+      ? (f ? `Connected to ${f.name || 'your buddy'}. Their progress appears in the table above, updating live.` : 'Connected. Waiting for your buddy\'s progress…')
+      : 'Not connected yet.';
+  }
+  onSyncChange((s) => {
+    show('#buddy', s.enabled);
+    show('[data-sync-off]', !s.enabled);
+    show('[data-sync-signedout]', s.enabled && !s.user);
+    show('[data-sync-in]', !!s.user);
+    show('[data-buddy-out]', s.enabled && !s.user);
+    show('[data-buddy-in]', !!s.user);
+    if (s.user && s.user.uid !== myUid) {
+      myUid = s.user.uid;
+      (document.getElementById('my-link') as HTMLInputElement).value = `${location.origin}${base}/progress?buddy=${myUid}`;
+    }
+    renderBuddy();
+    render();
+  });
+  window.addEventListener('bts:friend', renderBuddy);
+  document.getElementById('buddy-signin')!.addEventListener('click', () => signIn());
+  document.getElementById('copy-link')!.addEventListener('click', async () => {
+    const v = (document.getElementById('my-link') as HTMLInputElement).value;
+    try { await navigator.clipboard.writeText(v); toast('Link copied. Send it to your buddy 📨'); }
+    catch { (document.getElementById('my-link') as HTMLInputElement).select(); }
+  });
+  document.getElementById('buddy-save')!.addEventListener('click', () => {
+    let v = (document.getElementById('buddy-code') as HTMLInputElement).value.trim();
+    const m = /[?&]buddy=([^&#\s]+)/.exec(v); if (m) v = m[1]; // accept a pasted link too
+    if (!v) return;
+    if (v === myUid) { toast('That\'s your own code 🙂'); return; }
+    setBuddy(v); renderBuddy(); toast('Buddy connected 👥');
+  });
+  document.getElementById('buddy-remove')!.addEventListener('click', () => { setBuddy(null); renderBuddy(); render(); });
+</script>

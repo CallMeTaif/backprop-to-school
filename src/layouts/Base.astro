@@ -1,0 +1,145 @@
+---
+import 'katex/dist/katex.min.css';
+import '../styles/global.css';
+import Logo from '../components/Logo.astro';
+import Calculator from '../components/Calculator.astro';
+import { url } from '../lib/url';
+
+interface Props { title?: string; description?: string }
+const { title, description = 'A free, open study site for refreshing the math behind machine learning — from logarithms to the ELBO.' } = Astro.props;
+const fullTitle = title ? `${title} · Backprop to School` : 'Backprop to School — math recap for ML people';
+const path = Astro.url.pathname.replace(import.meta.env.BASE_URL.replace(/\/$/, ''), '') || '/';
+const nav = [
+  ['/topics', 'Topics'],
+  ['/plan', 'Study plan'],
+  ['/review', 'Flashcards'],
+  ['/lab', 'Lab'],
+  ['/cheatsheet', 'Cheat sheet'],
+  ['/progress', 'Progress'],
+];
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    <link rel="icon" type="image/svg+xml" href={url('/favicon.svg')} />
+    <meta property="og:title" content={fullTitle} />
+    <meta property="og:description" content={description} />
+    <script is:inline>
+      (function () {
+        var t = localStorage.getItem('bts-theme');
+        if (!t) t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        document.documentElement.dataset.theme = t;
+        if (localStorage.getItem('bts-plan-enabled') === '1') document.documentElement.dataset.plan = 'on';
+      })();
+    </script>
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container">
+        <a class="brand" href={url('/')}><Logo /> Backprop to School</a>
+        <button class="icon-btn menu-btn" id="menu-btn" aria-label="Menu">☰</button>
+        <nav class="nav" id="nav">
+          {nav.map(([href, label]) => (
+            <a href={url(href)} class={href === '/plan' ? 'plan-only' : undefined} aria-current={path.startsWith(href) ? 'page' : undefined}>{label}</a>
+          ))}
+          <div class="account hidden" id="account">
+            <button class="btn small" id="account-btn" type="button">Sign in</button>
+            <div class="account-menu hidden" id="account-menu">
+              <div class="account-who" id="account-who"></div>
+              <div class="small muted" id="account-status"></div>
+              <a class="small" href={url('/progress#buddy')}>👥 Study buddy</a>
+              <button class="btn small ghost" id="signout-btn" type="button">Sign out</button>
+            </div>
+          </div>
+          <button class="icon-btn" id="theme-btn" aria-label="Toggle dark mode" title="Toggle dark mode">◐</button>
+        </nav>
+      </div>
+    </header>
+    <main>
+      <slot />
+    </main>
+    <footer class="site-footer">
+      <div class="container row">
+        <span>Backprop to School: minimizing our forgetting loss, one gradient step at a time.</span>
+        <span class="spacer"></span>
+        <span>Progress is saved in your browser only.</span>
+      </div>
+    </footer>
+    <Calculator />
+    <div class="toast" id="toast"></div>
+    <script>
+      const nav = document.getElementById('nav')!;
+      document.getElementById('menu-btn')!.addEventListener('click', () => nav.classList.toggle('open'));
+      document.getElementById('theme-btn')!.addEventListener('click', () => {
+        const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+        document.documentElement.dataset.theme = next;
+        localStorage.setItem('bts-theme', next);
+      });
+      import { load, topicStatus, mastery } from '../scripts/store';
+      const LABEL = { 'not-started': 'Not started', learning: 'In progress', done: 'Done ✓' } as const;
+      function fillStatus() {
+        const p = load();
+        document.querySelectorAll<HTMLElement>('[data-topic-status]').forEach((el) => {
+          const s = topicStatus(p, el.dataset.topicStatus!);
+          el.dataset.s = s;
+          el.textContent = LABEL[s];
+        });
+        document.querySelectorAll<HTMLElement>('[data-mastery]').forEach((el) => {
+          const m = mastery(p, el.dataset.mastery!, { quiz: +el.dataset.q!, problems: +el.dataset.p!, exercises: +el.dataset.e! });
+          el.style.width = `${Math.round(m * 100)}%`;
+        });
+      }
+      fillStatus();
+      window.addEventListener('bts:progress', fillStatus);
+      window.addEventListener('bts:status-refresh', fillStatus);
+      import { initSync, onSyncChange, signIn, signOut } from '../scripts/sync';
+      {
+        const box = document.getElementById('account')!;
+        const btn = document.getElementById('account-btn')!;
+        const menu = document.getElementById('account-menu')!;
+        const STATUS: Record<string, string> = { syncing: '⟳ Syncing…', synced: '✓ Progress synced', error: '⚠ Sync problem', 'signed-out': '', off: '' };
+        onSyncChange((s) => {
+          box.classList.toggle('hidden', !s.enabled);
+          if (!s.enabled) return;
+          if (s.user) {
+            btn.textContent = '';
+            if (s.user.photo) {
+              const img = document.createElement('img');
+              img.src = s.user.photo; img.alt = ''; img.referrerPolicy = 'no-referrer';
+              img.style.cssText = 'width:22px;height:22px;border-radius:50%';
+              btn.appendChild(img);
+            } else btn.append(s.user.name.slice(0, 1));
+            btn.append(' ' + (s.status === 'syncing' ? '⟳' : s.status === 'error' ? '⚠' : '✓'));
+            btn.title = STATUS[s.status] || '';
+            document.getElementById('account-who')!.textContent = s.user.name;
+            document.getElementById('account-status')!.textContent = (STATUS[s.status] || '') + (s.error ? `: ${s.error}` : '');
+          } else {
+            btn.textContent = s.status === 'error' ? '⚠ Sign in' : 'Sign in';
+            btn.title = s.error || 'Sign in with Google to sync your progress across devices';
+            menu.classList.add('hidden');
+          }
+          btn.dataset.signedIn = s.user ? '1' : '';
+        });
+        btn.addEventListener('click', () => {
+          if (btn.dataset.signedIn) menu.classList.toggle('hidden');
+          else signIn();
+        });
+        document.getElementById('signout-btn')!.addEventListener('click', () => { menu.classList.add('hidden'); signOut(); });
+        document.addEventListener('click', (e) => { if (!box.contains(e.target as Node)) menu.classList.add('hidden'); });
+        initSync();
+      }
+      let timer: number | undefined;
+      window.addEventListener('bts:toast', (e: Event) => {
+        const el = document.getElementById('toast')!;
+        el.textContent = (e as CustomEvent).detail;
+        el.classList.add('show');
+        clearTimeout(timer);
+        timer = window.setTimeout(() => el.classList.remove('show'), 2200);
+      });
+    </script>
+  </body>
+</html>

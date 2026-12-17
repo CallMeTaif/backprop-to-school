@@ -1,0 +1,517 @@
+---
+title: 'MDPs & Bellman Equations'
+tier: next
+area: 'Reinforcement Learning'
+order: 39
+summary: 'The math of sequential decisions: Markov decision processes, discounted returns, value functions, the Bellman equations as a linear system and a contraction, value and policy iteration, Q-learning, and how it all leads to DQN, policy gradients and RLHF.'
+minutes: 70
+prerequisites: [markov-chains-and-sampling, linear-systems-rank-inverse, sequences-series-summation, random-variables-expectation-variance]
+origins:
+  - term: 'Dynamic programming and the Bellman equation'
+    era: '1950s; 1957'
+    name: 'Named after Richard Bellman (1920–1984). *Programming* meant planning or scheduling, as in *linear programming*, and *dynamic* signals decisions made in stages over time. In his 1984 autobiography *Eye of the Hurricane*, Bellman said he also chose the name for its public-relations value: the Secretary of Defense, Charles Wilson, supposedly hated the word "research", and "dynamic" is hard to use in a pejorative sense. This is his own recollection decades later, and the dates do not quite fit: he places the naming around 1950, but Wilson only became Secretary of Defense in 1953.'
+    story: 'At the RAND Corporation in the early 1950s, Bellman studied multistage decision problems. His *principle of optimality* says that whatever the first decision is, the remaining decisions must be optimal for the situation it leads to, which turns a long decision problem into a recursive equation for a value function. His 1957 book *Dynamic Programming* collected the theory, and he also coined the phrase "the curse of dimensionality" for how quickly the state space blows up.'
+  - term: 'Markov decision process $(\mathcal S, \mathcal A, P, R, \gamma)$'
+    era: '1953; 1957; 1960'
+    name: '*Markov* because the next state depends only on the current state and action (the Markov property, after Andrey Markov), and *decision process* because an agent chooses the actions.'
+    story: 'Lloyd Shapley''s 1953 paper on stochastic games already contained discounted multistage decisions solved by successive approximation, for two competing players. Bellman''s 1957 paper "A Markovian decision process" set out the single-agent problem. Ronald Howard''s 1960 book *Dynamic Programming and Markov Processes*, based on his MIT doctoral work, introduced policy iteration and made MDPs a standard tool of operations research.'
+  - term: 'Contraction mapping theorem'
+    era: '1922'
+    name: 'A *contraction* shrinks distances: it brings any two points closer together by at least a fixed factor. The result is also called the Banach fixed-point theorem, after the Polish mathematician Stefan Banach (1892–1945).'
+    story: 'Banach proved it in his doctoral thesis, published in 1922, as a tool for integral equations; the method of successive approximations it formalizes goes back to Liouville and Picard in the 19th century. Hugo Steinhaus told the story that he discovered Banach in 1916 by overhearing him discuss the Lebesgue integral on a bench in a Kraków park. In RL it is the reason value iteration always converges.'
+  - term: 'Temporal-difference learning'
+    era: '1959; 1988'
+    name: 'The update is driven by a *temporal difference*: the gap between the value predicted now and the reward plus the value predicted one step later, $r + \gamma V(s'') - V(s)$.'
+    story: 'Arthur Samuel''s checkers program at IBM (1959) already nudged its evaluation of a position toward its evaluation of later positions. Richard Sutton, working with Andrew Barto on learning models inspired by animal conditioning, formalized the idea in his 1988 paper "Learning to predict by the methods of temporal differences". Gerald Tesauro''s TD-Gammon (1992) learned strong backgammon by self-play, and in 1997 Wolfram Schultz, Peter Dayan and Read Montague reported that dopamine neurons fire in a way that resembles a TD error.'
+  - term: 'Q-learning'
+    era: '1989; 1992'
+    name: 'Named after the action-value function $Q(s, a)$ in Chris Watkins''s notation; the letter is commonly read as the *quality* of taking action $a$ in state $s$.'
+    story: 'Watkins introduced Q-learning in his 1989 Cambridge PhD thesis *Learning from Delayed Rewards*. It learns optimal behaviour directly from experience, without a model of the transition probabilities. Watkins and Peter Dayan published a convergence proof in 1992, and DeepMind''s DQN (2013, 2015) combined it with a convolutional network to learn dozens of Atari games from raw pixels.'
+  - term: 'REINFORCE and the log-derivative trick'
+    era: '1992'
+    name: 'REINFORCE is an acronym from Ronald Williams''s paper, spelling out the form of the update: "REward Increment = Nonnegative Factor × Offset Reinforcement × Characteristic Eligibility".'
+    story: 'Williams, at Northeastern University, published "Simple statistical gradient-following algorithms for connectionist reinforcement learning" in 1992, after earlier technical reports. It estimates the gradient of an expected reward with the identity $\nabla p = p \nabla \log p$, known in simulation and statistics as the likelihood-ratio or score-function method. Sutton and colleagues generalized it in the policy gradient theorem in 2000, the starting point of modern actor-critic methods and PPO.'
+realLife:
+  - icon: '💰'
+    title: 'Pricing a payment that never ends'
+    text: 'A perpetuity paying 100 dollars a year forever, starting a year from now, is worth $\sum_{k \ge 1} 100/1.05^k = 100/0.05 = 2000$ dollars at a 5% interest rate. With $\gamma = 1/1.05$ that is $\gamma \cdot 100/(1 - \gamma)$: the discounted return of a constant reward of 100, discounted once more because the first payment is a year away.'
+  - icon: '🧭'
+    title: 'Routing on roads and the internet'
+    text: 'The shortest distance to a destination obeys a Bellman equation: $d(v) = \min_u \big(c(v, u) + d(u)\big)$ over neighbours $u$. The Bellman–Ford algorithm solves it by repeated sweeps, and distance-vector routing protocols such as RIP run exactly this update between routers.'
+  - icon: '📦'
+    title: 'When to restock the shelves'
+    text: 'A shop''s nightly reorder is an MDP: the state is the stock level, the action is how much to order, and demand is random. Herbert Scarf proved in 1960 that, with a fixed cost per order plus holding and shortage costs, the optimal policy is a simple $(s, S)$ rule: when stock drops below $s$, order back up to $S$.'
+  - icon: '🏥'
+    title: 'Accept the organ or wait?'
+    text: 'Researchers have modelled a liver patient''s decision to accept an offered donor organ or wait for a better one as an MDP. The state combines the patient''s health and the organ''s quality, and the Bellman equation weighs the value of transplanting now against the expected value of waiting.'
+flashcards:
+  - front: 'The MDP tuple'
+    back: '$(\mathcal S, \mathcal A, P, R, \gamma)$: states, actions, transition probabilities $P(s'' \mid s, a)$, rewards $R(s, a)$ and a discount factor $\gamma \in [0, 1)$.'
+  - front: 'Discounted return and its bound'
+    back: '$G_t = \sum_{k \ge 0} \gamma^k r_{t+k+1}$. If $\lvert r \rvert \le R_{\max}$ then $\lvert G_t \rvert \le R_{\max}/(1 - \gamma)$ (a geometric series).'
+  - front: 'Effective horizon of a discount factor $\gamma$'
+    back: 'About $1/(1 - \gamma)$ steps: $10$ for $\gamma = 0.9$, $100$ for $\gamma = 0.99$. A reward that many steps away is weighted by about $e^{-1}$.'
+  - front: 'Bellman expectation equation for $V^\pi$'
+    back: '$V^\pi(s) = \sum_a \pi(a \mid s) \big[ R(s, a) + \gamma \sum_{s''} P(s'' \mid s, a) V^\pi(s'') \big]$. In matrix form $V = R_\pi + \gamma P_\pi V$.'
+  - front: 'Exact policy evaluation'
+    back: '$V^\pi = (I - \gamma P_\pi)^{-1} R_\pi$. The inverse exists because $P_\pi$ is row-stochastic, so every eigenvalue of $\gamma P_\pi$ has modulus at most $\gamma \lt 1$.'
+  - front: 'Bellman optimality equations'
+    back: '$V^*(s) = \max_a \big[ R(s, a) + \gamma \sum_{s''} P(s'' \mid s, a) V^*(s'') \big]$ and $Q^*(s, a) = R(s, a) + \gamma \sum_{s''} P(s'' \mid s, a) \max_{a''} Q^*(s'', a'')$. Acting greedily with respect to $V^*$ or $Q^*$ is optimal.'
+  - front: 'Why value iteration converges'
+    back: 'The Bellman optimality operator is a $\gamma$-contraction in the max norm, so by Banach''s theorem it has a unique fixed point $V^*$ and $\lVert V_k - V^* \rVert_\infty \le \gamma^k \lVert V_0 - V^* \rVert_\infty$.'
+  - front: 'TD error and the Q-learning update'
+    back: '$\delta = r + \gamma \max_{a''} Q(s'', a'') - Q(s, a)$ and $Q(s, a) \leftarrow Q(s, a) + \alpha \delta$. It is off-policy: it learns $Q^*$ while behaving differently, e.g. $\varepsilon$-greedily.'
+  - front: 'Policy gradient (REINFORCE) estimator'
+    back: '$\nabla_\theta J = \mathbb{E}_{\tau \sim \pi_\theta}\big[ \sum_t \nabla_\theta \log \pi_\theta(a_t \mid s_t)\, \gamma^t G_t \big]$ (in practice the $\gamma^t$ is often dropped). The unknown dynamics drop out of the gradient, and subtracting a state-dependent baseline from $G_t$ adds no bias and, if well chosen, reduces variance.'
+quiz:
+  - q: 'An agent receives reward $1$ at every step forever, with $\gamma = 0.9$. What is its value (the expected discounted return)?'
+    numeric: 10
+    explain: 'A geometric series: $\sum_{k \ge 0} 0.9^k = 1/(1 - 0.9) = 10$.'
+  - q: 'What is the effective horizon $1/(1-\gamma)$ for $\gamma = 0.99$, in steps?'
+    numeric: 100
+    explain: '$1/(1 - 0.99) = 100$. Rewards about 100 steps ahead are weighted by $0.99^{100} \approx 0.366 \approx e^{-1}$, and rewards much further out barely matter.'
+  - q: 'An agent in state $s$ with $V(s) = 4$ gets reward $r = 1$ and lands in $s''$ with $V(s'') = 5$. With $\gamma = 0.9$, what is the TD error?'
+    numeric: 1.5
+    explain: '$\delta = r + \gamma V(s'') - V(s) = 1 + 4.5 - 4 = 1.5$. It is positive, so things went better than predicted and $V(s)$ is nudged up.'
+  - q: 'Value iteration with $\gamma = 0.9$ shrinks the max-norm error by at least a factor $\gamma$ per sweep. What is the smallest number of sweeps that guarantees the error has shrunk by a factor of $1000$?'
+    numeric: 66
+    explain: 'You need $0.9^k \le 10^{-3}$, i.e. $k \ge \ln 1000 / \ln(1/0.9) \approx 65.6$, so $66$ sweeps. With $\gamma = 0.99$ it would take $688$.'
+  - q: 'Which of these is the Bellman **optimality** equation?'
+    choices: ['$V(s) = \sum_a \pi(a \mid s) \big[ R(s,a) + \gamma \sum_{s''} P(s'' \mid s,a) V(s'') \big]$', '$V(s) = \max_a \big[ R(s,a) + \gamma \sum_{s''} P(s'' \mid s,a) V(s'') \big]$', '$V(s) = \max_a R(s,a) + \gamma \max_{s''} V(s'')$', '$V = (I - \gamma P)^{-1} R$']
+    answer: 1
+    explain: 'The optimality equation maximizes over the action and averages over the next state. The first choice is the expectation equation for a fixed policy, the last is its solution, and maximizing over $s''$ would assume you control where the environment sends you.'
+  - q: 'Why is Q-learning called off-policy?'
+    choices: ['It does not use a policy at all', 'It needs a model of the transition probabilities', 'Its target uses $\max_{a''} Q(s'', a'')$, the greedy action, regardless of which action the behaviour policy takes next', 'It only learns from data collected by an expert']
+    answer: 2
+    explain: 'The target bootstraps from the best next action, so Q-learning learns $Q^*$ even while exploring. SARSA instead uses the action actually taken next, and so learns the value of the exploring policy itself (on-policy).'
+  - q: 'In RLHF, the policy maximizes the reward model''s score minus $\beta \operatorname{KL}(\pi_\theta \Vert \pi_{\text{ref}})$. What is the KL penalty mainly for?'
+    choices: ['To speed up training of the reward model', 'To keep the policy close to the reference model, so it stays fluent and does not exploit flaws in the imperfect reward model', 'To make the policy deterministic', 'To replace the discount factor']
+    answer: 1
+    explain: 'The reward model is only accurate near the data it was trained on. Without the penalty, the policy drifts toward outputs that score highly for the wrong reasons (reward hacking). The optimal policy of the penalized objective is $\pi^* \propto \pi_{\text{ref}}\, e^{r/\beta}$, a reweighting of the reference model.'
+exercises:
+  - id: policy-evaluation
+    title: 'Policy evaluation as a linear system'
+    prompt: 'Write `evaluate_policy(P, R, gamma)` for a fixed policy. `P` is the $S \times S$ state-transition matrix under the policy (rows sum to $1$), `R` the length-$S$ expected reward vector, and $0 \le \gamma \lt 1$. Return $V = (I - \gamma P)^{-1} R$ as a length-$S$ array. Use `np.linalg.solve` rather than forming the inverse.'
+    starter: |
+      import numpy as np
+
+      def evaluate_policy(P, R, gamma):
+          # TODO: solve (I - gamma P) V = R
+          pass
+
+      P = np.array([[0.8, 0.2], [0.4, 0.6]])
+      R = np.array([1.0, 0.0])
+      print(evaluate_policy(P, R, 0.9))
+    solution: |
+      import numpy as np
+
+      def evaluate_policy(P, R, gamma):
+          S = len(R)
+          return np.linalg.solve(np.eye(S) - gamma * P, R)
+
+      P = np.array([[0.8, 0.2], [0.4, 0.6]])
+      R = np.array([1.0, 0.0])
+      print(evaluate_policy(P, R, 0.9))
+    test: |
+      import numpy as np
+      P = np.array([[0.8, 0.2], [0.4, 0.6]])
+      R = np.array([1.0, 0.0])
+      V = evaluate_policy(P, R, 0.9)
+      assert V is not None and np.shape(V) == (2,), "return a length-S array"
+      assert np.allclose(V, [7.1875, 5.625]), f"expected [7.1875, 5.625], got {V}"
+      assert np.allclose(V, R + 0.9 * P @ V), "V must satisfy the Bellman equation V = R + gamma P V"
+      rng = np.random.default_rng(0)
+      S = 8
+      P2 = rng.dirichlet(np.ones(S), size=S)
+      R2 = rng.normal(size=S)
+      V2 = evaluate_policy(P2, R2, 0.95)
+      W = np.zeros(S)
+      for _ in range(2000):
+          W = R2 + 0.95 * P2 @ W
+      assert np.allclose(V2, W, atol=1e-8), "does not match iterative policy evaluation"
+      assert np.allclose(evaluate_policy(P2, np.ones(S), 0.95), 20.0), "constant reward 1 should give 1/(1-gamma) = 20 everywhere"
+  - id: value-iteration
+    title: 'Value iteration on a gridworld'
+    prompt: 'Write `value_iteration(P, R, gamma, tol=1e-10)`. `P` has shape `(A, S, S)` with `P[a, s, t]` $= P(t \mid s, a)$, and `R` has shape `(S, A)`. Starting from $V = 0$, repeat $Q(s, a) = R(s, a) + \gamma \sum_t P(t \mid s, a) V(t)$ and $V(s) = \max_a Q(s, a)$ until the largest change is below `tol`. Return `(V, policy)`, where `policy[s]` is a greedy action for the final $V$. The tests check $V$ against the linear-system value of your policy, against a closed form on a gridworld, and against every deterministic policy of a random MDP.'
+    starter: |
+      import numpy as np
+
+      def value_iteration(P, R, gamma, tol=1e-10):
+          A, S, _ = P.shape
+          V = np.zeros(S)
+          # TODO: Q = R + gamma * (P @ V).T ; V = Q.max(axis=1) ; stop when the change is below tol
+          # then return V and the greedy policy Q.argmax(axis=1)
+          pass
+    solution: |
+      import numpy as np
+
+      def value_iteration(P, R, gamma, tol=1e-10):
+          A, S, _ = P.shape
+          V = np.zeros(S)
+          while True:
+              Q = R + gamma * (P @ V).T
+              V_new = Q.max(axis=1)
+              done = np.max(np.abs(V_new - V)) < tol
+              V = V_new
+              if done:
+                  break
+          Q = R + gamma * (P @ V).T
+          return V, Q.argmax(axis=1)
+    test: |
+      import numpy as np
+      import itertools
+
+      def policy_value(P, R, gamma, pol):
+          S = R.shape[0]
+          Ppi = P[pol, np.arange(S), :]
+          Rpi = R[np.arange(S), pol]
+          return np.linalg.solve(np.eye(S) - gamma * Ppi, Rpi)
+
+      # 3 x 4 gridworld: moves up/down/left/right, walls keep you in place,
+      # reward 1 for stepping into the goal (bottom-right corner), which is absorbing.
+      rows, cols = 3, 4
+      S, goal = rows * cols, rows * cols - 1
+      P = np.zeros((4, S, S)); R = np.zeros((S, 4))
+      for s in range(S):
+          r, c = divmod(s, cols)
+          for a, (dr, dc) in enumerate([(-1, 0), (1, 0), (0, -1), (0, 1)]):
+              if s == goal:
+                  P[a, s, s] = 1.0
+                  continue
+              s2 = min(max(r + dr, 0), rows - 1) * cols + min(max(c + dc, 0), cols - 1)
+              P[a, s, s2] = 1.0
+              R[s, a] = 1.0 if s2 == goal else 0.0
+      out = value_iteration(P, R, 0.9)
+      assert out is not None, "return (V, policy)"
+      V, pol = out
+      dist = np.array([(rows - 1 - s // cols) + (cols - 1 - s % cols) for s in range(S)])
+      expect = np.where(dist > 0, 0.9 ** (dist - 1.0), 0.0)
+      assert np.allclose(V, expect, atol=1e-8), f"gridworld values should be 0.9^(distance-1); got {np.round(V, 4)}"
+      assert np.allclose(V, policy_value(P, R, 0.9, np.asarray(pol)), atol=1e-8), "V must equal the linear-system value of the returned greedy policy"
+      # maintenance MDP from the lesson: states (good, worn), actions (run, repair)
+      Pm = np.array([[[0.5, 0.5], [0.0, 1.0]], [[1.0, 0.0], [1.0, 0.0]]])
+      Rm = np.array([[3.0, -2.0], [1.0, -2.0]])
+      Vm, pm = value_iteration(Pm, Rm, 0.9)
+      assert np.allclose(Vm, [420 / 29, 320 / 29], atol=1e-8), f"maintenance MDP: expected [14.4828, 11.0345], got {Vm}"
+      assert list(pm) == [0, 1], "optimal policy: run when good, repair when worn"
+      # random MDP: V* must beat every deterministic policy
+      rng = np.random.default_rng(0)
+      A2, S2 = 3, 5
+      P2 = rng.dirichlet(np.ones(S2), size=(A2, S2))
+      R2 = rng.normal(size=(S2, A2))
+      V2, p2 = value_iteration(P2, R2, 0.8)
+      best = np.max([policy_value(P2, R2, 0.8, np.array(q)) for q in itertools.product(range(A2), repeat=S2)], axis=0)
+      assert np.allclose(V2, best, atol=1e-7), "V is not optimal on the random MDP"
+---
+
+## The big picture
+
+Supervised learning makes one prediction at a time and gets told the right answer. Reinforcement learning is about **sequences of decisions** with delayed consequences: a move in chess, a dose of medication or a generated sentence only reveals how good it was later, through the rewards that follow. A **Markov decision process** (MDP) is the standard model of that situation: an agent observes a state, picks an action, the environment returns a reward and a random next state, and the loop repeats.
+
+The central object is the **value function**, the expected discounted sum of future rewards. Its defining property is a self-consistency condition, the **Bellman equation**: the value of where you are equals the reward you get now plus the discounted value of where you land. For a fixed policy that is a *linear system* you can solve exactly; for the best policy it is a fixed-point equation that a *contraction* argument shows has exactly one solution, reachable by simple iteration. Everything from Q-learning and DQN to the policy-gradient methods used to fine-tune language models is built on these two facts.
+
+## Recap
+
+### The agent–environment loop
+
+At each step $t$ the agent sees state $s_t$, takes action $a_t$, receives reward $r_{t+1}$ and moves to $s_{t+1}$. An MDP is the tuple $(\mathcal S, \mathcal A, P, R, \gamma)$:
+
+| Symbol | Meaning |
+|---|---|
+| $\mathcal S$, $\mathcal A$ | states and actions (finite in this lesson) |
+| $P(s' \mid s, a)$ | transition probabilities |
+| $R(s, a)$ | expected immediate reward |
+| $\gamma \in [0, 1)$ | discount factor |
+
+The **Markov property** says the next state and reward depend only on the current state and action, not on the earlier history. Fixing a policy turns an MDP into an ordinary Markov chain over states.
+
+### Returns and discounting
+
+The **return** from time $t$ is the discounted sum of future rewards:
+
+$$
+G_t = r_{t+1} + \gamma r_{t+2} + \gamma^2 r_{t+3} + \dots = \sum_{k=0}^\infty \gamma^k r_{t+k+1} = r_{t+1} + \gamma G_{t+1}.
+$$
+
+With $\lvert r \rvert \le R_{\max}$, the geometric series gives $\lvert G_t \rvert \le R_{\max}/(1-\gamma)$, so returns are finite even for tasks that never end. Discounting expresses a preference for sooner rewards, models a constant chance $1 - \gamma$ of the episode ending at each step, and sets an **effective horizon** of about $1/(1-\gamma)$ steps.
+
+### Policies, values and Q-functions
+
+A **policy** $\pi(a \mid s)$ gives the probability of each action in each state (deterministic policies are the special case $a = \pi(s)$). It has two value functions:
+
+$$
+V^\pi(s) = \mathbb{E}_\pi\big[ G_t \mid s_t = s \big], \qquad Q^\pi(s, a) = \mathbb{E}_\pi\big[ G_t \mid s_t = s, a_t = a \big].
+$$
+
+$V^\pi$ says how good a state is; $Q^\pi$ says how good it is to take action $a$ there and follow $\pi$ afterwards. They are linked by $V^\pi(s) = \sum_a \pi(a \mid s)\, Q^\pi(s, a)$ and $Q^\pi(s, a) = R(s, a) + \gamma \sum_{s'} P(s' \mid s, a)\, V^\pi(s')$.
+
+### The Bellman equations
+
+<KeyIdea title="Bellman expectation equation, and its exact solution">
+Taking expectations of $G_t = r_{t+1} + \gamma G_{t+1}$ gives
+
+$$
+V^\pi(s) = \sum_a \pi(a \mid s) \Big[ R(s, a) + \gamma \sum_{s'} P(s' \mid s, a)\, V^\pi(s') \Big].
+$$
+
+With $P_\pi(s, s') = \sum_a \pi(a \mid s) P(s' \mid s, a)$ and $R_\pi(s) = \sum_a \pi(a \mid s) R(s, a)$, this is the linear system
+
+$$
+V^\pi = R_\pi + \gamma P_\pi V^\pi \quad\Longrightarrow\quad V^\pi = (I - \gamma P_\pi)^{-1} R_\pi .
+$$
+</KeyIdea>
+
+The inverse always exists: $P_\pi$ is row-stochastic, so all its eigenvalues have modulus at most $1$, and all eigenvalues of $\gamma P_\pi$ have modulus at most $\gamma < 1$. Solving costs $O(\lvert \mathcal S \rvert^3)$, fine for thousands of states but not for millions.
+
+An optimal policy is at least as good as every other policy in every state. Its values $V^* = \max_\pi V^\pi$ and $Q^*$ satisfy the nonlinear **Bellman optimality equations**:
+
+$$
+V^*(s) = \max_a \Big[ R(s, a) + \gamma \sum_{s'} P(s' \mid s, a)\, V^*(s') \Big], \qquad Q^*(s, a) = R(s, a) + \gamma \sum_{s'} P(s' \mid s, a) \max_{a'} Q^*(s', a').
+$$
+
+Once you have $Q^*$, acting **greedily**, $\pi^*(s) = \arg\max_a Q^*(s, a)$, is optimal. So every finite MDP has a deterministic optimal policy.
+
+### Solving an MDP when you know the model
+
+| Method | Update | Converges because |
+|---|---|---|
+| Policy evaluation | $V \leftarrow R_\pi + \gamma P_\pi V$, or solve the linear system | $\gamma P_\pi$ is a contraction |
+| Value iteration | $V(s) \leftarrow \max_a [R(s,a) + \gamma \sum_{s'} P(s' \mid s,a) V(s')]$ | the optimality operator is a $\gamma$-contraction |
+| Policy iteration | evaluate $\pi$ exactly, then make it greedy w.r.t. $Q^\pi$; repeat | each step improves; finitely many policies |
+
+<KeyIdea title="Value iteration converges geometrically">
+Write $\mathcal T$ for the right-hand side of the Bellman optimality equation, viewed as a map from value vectors to value vectors. It is a **$\gamma$-contraction** in the max norm:
+
+$$
+\lVert \mathcal T V - \mathcal T U \rVert_\infty \le \gamma\, \lVert V - U \rVert_\infty .
+$$
+
+So $V^*$ is its unique fixed point, and value iteration $V_{k+1} = \mathcal T V_k$ satisfies $\lVert V_k - V^* \rVert_\infty \le \gamma^k \lVert V_0 - V^* \rVert_\infty$ from any start.
+</KeyIdea>
+
+Policy iteration typically needs only a handful of (expensive) iterations; value iteration needs many cheap ones, about $\ln(1/\varepsilon)/(1-\gamma)$ sweeps for accuracy $\varepsilon$, which is why a $\gamma$ close to $1$ makes everything slower.
+
+### Learning without a model: TD and Q-learning
+
+Usually $P$ and $R$ are unknown and you only see sampled transitions $(s, a, r, s')$. **Temporal-difference (TD) learning** replaces the expectation in the Bellman equation by one sample and moves a small step toward it:
+
+$$
+V(s) \leftarrow V(s) + \alpha \underbrace{\big[ r + \gamma V(s') - V(s) \big]}_{\delta,\ \text{the TD error}} .
+$$
+
+**Q-learning** does the same for the optimality equation:
+
+$$
+Q(s, a) \leftarrow Q(s, a) + \alpha \big[ r + \gamma \max_{a'} Q(s', a') - Q(s, a) \big].
+$$
+
+Both **bootstrap**: they update a guess using another guess. In the tabular case Q-learning converges to $Q^*$ if every state–action pair is tried infinitely often and the step sizes satisfy $\sum_t \alpha_t = \infty$, $\sum_t \alpha_t^2 < \infty$.
+
+**Exploration.** Always taking the current best action can lock in a bad early estimate. The simplest fix is **$\varepsilon$-greedy**: with probability $\varepsilon$ take a uniformly random action, otherwise the greedy one. Q-learning is **off-policy**: it learns the greedy policy's values while following the exploratory one.
+
+<Pitfall title="Discounting changes the problem, not just the numbers">
+$\gamma$ is part of the task definition. A small $\gamma$ makes the agent short-sighted. In the maintenance example below, repairing is optimal for $\gamma = 0.9$, but for $\gamma = 0.8$ the best policy is to never repair: it is worth $(8.33,\ 5)$ against $(7.86,\ 4.29)$ for repairing, because the repair cost is paid now and the benefit arrives later. The switch happens between $\gamma = 0.85$ and $0.86$. A $\gamma$ close to $1$ is more far-sighted but makes values larger, value iteration slower and TD targets noisier.
+</Pitfall>
+
+<Pitfall title="The deadly triad">
+The tabular convergence guarantees can fail once you combine **function approximation** (a neural network for $Q$), **bootstrapping** (TD targets) and **off-policy** data. The max-norm contraction no longer holds after the network's projection step, and values can diverge. DQN's target network and replay buffer are engineering answers to exactly this instability.
+</Pitfall>
+
+## Worked examples
+
+<Example title="Policy evaluation by solving a 2×2 system">
+Under some fixed policy, a two-state process has
+
+$$
+P_\pi = \begin{bmatrix} 0.8 & 0.2 \\ 0.4 & 0.6 \end{bmatrix}, \qquad R_\pi = \begin{bmatrix} 1 \\ 0 \end{bmatrix}, \qquad \gamma = 0.9 .
+$$
+
+Then $I - \gamma P_\pi = \begin{bmatrix} 0.28 & -0.18 \\ -0.36 & 0.46 \end{bmatrix}$ with determinant $0.28 \cdot 0.46 - 0.18 \cdot 0.36 = 0.064$, so
+
+$$
+V^\pi = \frac{1}{0.064} \begin{bmatrix} 0.46 & 0.18 \\ 0.36 & 0.28 \end{bmatrix} \begin{bmatrix} 1 \\ 0 \end{bmatrix} = \begin{bmatrix} 7.1875 \\ 5.625 \end{bmatrix}.
+$$
+
+Check with the Bellman equation in state 1: $1 + 0.9\,(0.8 \cdot 7.1875 + 0.2 \cdot 5.625) = 1 + 0.9 \cdot 6.875 = 7.1875$ ✓. Each row of $(I - \gamma P_\pi)^{-1}$ sums to $1/(1-\gamma) = 10$, the total discounted time; state 1 earns reward only for the part of that time spent in state 1.
+</Example>
+
+<Example title="Repair or keep running? Policy iteration and value iteration">
+A machine is **good** or **worn**. In the good state, running it earns $3$, and it becomes worn with probability $0.5$. In the worn state you can **run** it (earn $1$, stay worn) or **repair** it (pay $2$, i.e. reward $-2$, and it is good next step). Take $\gamma = 0.9$.
+
+**Policy iteration.** Start with "never repair". The worn state then earns $1$ forever, so $V(\text{worn}) = 1/0.1 = 10$, and $V(\text{good}) = 3 + 0.9(0.5\,V(\text{good}) + 0.5 \cdot 10)$ gives $V(\text{good}) = 7.5/0.55 = 150/11 \approx 13.64$. Improve in the worn state:
+
+$$
+Q(\text{worn}, \text{run}) = 1 + 0.9 \cdot 10 = 10, \qquad Q(\text{worn}, \text{repair}) = -2 + 0.9 \cdot \tfrac{150}{11} \approx 10.27 .
+$$
+
+Repair wins, so switch. Evaluating "repair when worn" means solving $V_g = 3 + 0.45 V_g + 0.45 V_w$ and $V_w = -2 + 0.9 V_g$, which gives $V_g = 2.1/0.145 = 420/29 \approx 14.48$ and $V_w = 320/29 \approx 11.03$. Improving again: run gives $1 + 0.9 \cdot 11.03 \approx 10.93$, repair gives $-2 + 0.9 \cdot 14.48 \approx 11.03$. No change, so this policy is optimal. Two rounds were enough.
+
+**Value iteration** from $V_0 = (0, 0)$ gives $(3, 1)$, $(4.8, 1.9)$, $(6.02, 2.71)$, $(6.93, 3.44)$, ... and the greedy action in the worn state is *run* for the first four sweeps: with a short look-ahead, the repair cost never pays back. From sweep 5 on it is *repair*. After 20 sweeps the error is $1.40$, within the guaranteed bound $0.9^{20} \cdot 14.48 \approx 1.76$, and after 100 sweeps it is about $3 \times 10^{-4}$.
+</Example>
+
+<Example title="One Q-learning update">
+The agent has $Q(s, a) = 2$, takes $a$, receives $r = 1$ and lands in $s'$ where $\max_{a'} Q(s', a') = 3$. With $\gamma = 0.9$ and $\alpha = 0.1$:
+
+$$
+\text{target} = 1 + 0.9 \cdot 3 = 3.7, \qquad \delta = 3.7 - 2 = 1.7, \qquad Q(s, a) \leftarrow 2 + 0.1 \cdot 1.7 = 2.17 .
+$$
+
+The estimate moves 10% of the way toward a target that is itself an estimate. No transition probabilities were needed: the environment did the sampling.
+</Example>
+
+## Where it shows up in ML
+
+<MLConnection>
+- **DQN** (Deep Q-Networks) replaces the Q-table by a convolutional network $Q_\theta(s, a)$ and minimizes the squared TD error $\big(r + \gamma \max_{a'} Q_{\theta^-}(s', a') - Q_\theta(s, a)\big)^2$. Two tricks stabilize it: an **experience replay** buffer that breaks the correlation between consecutive samples, and a slowly updated **target network** $\theta^-$ that keeps the regression target from chasing itself. In 2015 this learned dozens of Atari games from pixels.
+- **Policy gradients**: instead of learning values, parameterize the policy $\pi_\theta$ and climb $J(\theta) = \mathbb{E}[G_0]$. The log-derivative trick $\nabla p = p\, \nabla \log p$ (an application of the chain rule from the gradients topic) gives the REINFORCE estimator $\nabla J = \mathbb{E}\big[\sum_t \nabla \log \pi_\theta(a_t \mid s_t)\, \gamma^t G_t\big]$ (implementations usually drop the $\gamma^t$), which only needs samples and backprop through $\log \pi_\theta$. Actor-critic methods subtract a learned baseline $V(s)$, turning $G_t$ into an **advantage**, and PPO clips the importance ratio $\pi_\theta/\pi_{\text{old}}$ to keep each update small.
+- **RLHF for language models**: the "state" is the prompt plus the text so far, each token is an "action", and the reward arrives at the end. First a **reward model** is trained on human comparisons with the Bradley–Terry model, $P(y_w \succ y_l) = \sigma\big(r(x, y_w) - r(x, y_l)\big)$. Then the policy maximizes $\mathbb{E}[r(x, y)] - \beta \operatorname{KL}(\pi_\theta \Vert \pi_{\text{ref}})$, classically with PPO. The KL term keeps the model close to its supervised starting point; the optimal policy of this objective is $\pi^*(y \mid x) \propto \pi_{\text{ref}}(y \mid x)\, e^{r(x, y)/\beta}$, the identity that DPO uses to skip the explicit RL step.
+- **The discount factor as a horizon**: $\gamma = 0.99$ means the agent effectively plans about $100$ steps ahead, and many RL papers treat $\gamma$ as a hyperparameter that trades far-sightedness for lower-variance, faster learning. Generalized advantage estimation adds a second factor $\lambda$ for the same bias–variance trade-off.
+- **Planning and games**: AlphaGo and AlphaZero combine a learned policy and value function with tree search, and the value network is trained to predict the outcomes of self-play games, while the tree search performs Bellman-style look-ahead backups. Model-based RL learns $P$ and $R$ and then plans with them, exactly as value iteration does with a known model.
+</MLConnection>
+
+## Going deeper
+
+<DeepDive title="Proof: the Bellman operator is a γ-contraction, so value iteration converges">
+For any two functions $f, g$ of $a$, $\big\lvert \max_a f(a) - \max_a g(a) \big\rvert \le \max_a \lvert f(a) - g(a) \rvert$. (If the left max is attained at $a_1$ and $\max f \ge \max g$, then $\max f - \max g \le f(a_1) - g(a_1)$.) Apply it to $(\mathcal T V)(s) = \max_a [R(s, a) + \gamma \sum_{s'} P(s' \mid s, a) V(s')]$:
+
+$$
+\lvert (\mathcal T V)(s) - (\mathcal T U)(s) \rvert \le \max_a \gamma \Big\lvert \sum_{s'} P(s' \mid s, a) \big(V(s') - U(s')\big) \Big\rvert \le \gamma\, \lVert V - U \rVert_\infty ,
+$$
+
+because a probability-weighted average of numbers is at most their largest absolute value. Taking the max over $s$ gives $\lVert \mathcal T V - \mathcal T U \rVert_\infty \le \gamma \lVert V - U \rVert_\infty$.
+
+Now apply this with $U = V^*$, which satisfies $\mathcal T V^* = V^*$:
+
+$$
+\lVert V_{k+1} - V^* \rVert_\infty = \lVert \mathcal T V_k - \mathcal T V^* \rVert_\infty \le \gamma \lVert V_k - V^* \rVert_\infty \le \dots \le \gamma^{k+1} \lVert V_0 - V^* \rVert_\infty .
+$$
+
+Two fixed points $V^*, U^*$ would satisfy $\lVert V^* - U^* \rVert \le \gamma \lVert V^* - U^* \rVert$, forcing them to be equal, so the fixed point is unique. Banach's theorem also gives existence (the iterates form a Cauchy sequence) and a practical stopping rule: if $\lVert V_{k+1} - V_k \rVert_\infty \lt \varepsilon$, then $\lVert V_{k+1} - V^* \rVert_\infty \le \gamma \varepsilon/(1-\gamma)$.
+
+The same argument without the max shows that policy evaluation $V \leftarrow R_\pi + \gamma P_\pi V$ converges, and since $\lVert \gamma P_\pi \rVert_\infty = \gamma$ (every row of $P_\pi$ sums to $1$), the Neumann series $\sum_k \gamma^k P_\pi^k$ converges to $(I - \gamma P_\pi)^{-1}$.
+</DeepDive>
+
+<DeepDive title="Why policy iteration improves and stops">
+Let $\pi'$ be greedy with respect to $Q^\pi$, so $Q^\pi(s, \pi'(s)) \ge Q^\pi(s, \pi(s)) = V^\pi(s)$ for every $s$. Write $\mathcal T^{\pi'} V = R_{\pi'} + \gamma P_{\pi'} V$. The inequality says $\mathcal T^{\pi'} V^\pi \ge V^\pi$ entrywise. The operator $\mathcal T^{\pi'}$ is **monotone** ($V \ge U$ implies $\mathcal T^{\pi'} V \ge \mathcal T^{\pi'} U$, because $P_{\pi'}$ has nonnegative entries), so applying it repeatedly,
+
+$$
+V^\pi \le \mathcal T^{\pi'} V^\pi \le (\mathcal T^{\pi'})^2 V^\pi \le \dots \to V^{\pi'} .
+$$
+
+So $V^{\pi'} \ge V^\pi$ in every state: this is the **policy improvement theorem**. If nothing changes, then $V^\pi$ satisfies the optimality equation and $\pi$ is optimal. Otherwise, as long as ties are broken in favour of the current action (so the policy only changes where another action is strictly better), the new policy is strictly better in some state. There are only $\lvert \mathcal A \rvert^{\lvert \mathcal S \rvert}$ deterministic policies and none can repeat, so policy iteration stops after finitely many steps, in practice usually very few.
+</DeepDive>
+
+<DeepDive title="The log-derivative trick and REINFORCE">
+A trajectory $\tau = (s_0, a_0, s_1, a_1, \dots)$ has probability $p_\theta(\tau) = p(s_0) \prod_t \pi_\theta(a_t \mid s_t)\, P(s_{t+1} \mid s_t, a_t)$. The objective is $J(\theta) = \sum_\tau p_\theta(\tau)\, G(\tau)$. Using $\nabla p = p\, \nabla \log p$,
+
+$$
+\nabla_\theta J = \sum_\tau p_\theta(\tau)\, \nabla_\theta \log p_\theta(\tau)\, G(\tau) = \mathbb{E}_{\tau \sim p_\theta}\Big[ G(\tau) \sum_t \nabla_\theta \log \pi_\theta(a_t \mid s_t) \Big].
+$$
+
+The log turns the product into a sum, and the terms $\log p(s_0)$ and $\log P(s_{t+1} \mid s_t, a_t)$ do not depend on $\theta$, so they vanish: **you never need the environment's dynamics or its derivative**. That is why the same estimator works for a robot, a game, or a language model scored by a reward model.
+
+Two refinements keep the variance manageable. An action cannot affect rewards that came before it, so in the term for step $t$, $G(\tau)$ can be replaced by the discounted reward-to-go $\gamma^t G_t$ (implementations often drop the $\gamma^t$, which slightly changes the objective being climbed). And since $\mathbb{E}_{a \sim \pi_\theta}[\nabla_\theta \log \pi_\theta(a \mid s)] = \nabla_\theta \sum_a \pi_\theta(a \mid s) = \nabla_\theta 1 = 0$, subtracting any baseline $b(s_t)$ from $G_t$ leaves the expectation unchanged, and a well-chosen one (such as an estimate of $V(s_t)$) reduces its variance.
+</DeepDive>
+
+## Practice problems
+
+<Problem level="warm-up">
+An episode yields rewards $1, 0, 2$ and then nothing more. Compute the return $G_0$ for $\gamma = 0.5$ and for $\gamma = 0.9$.
+
+<Solution>
+$G_0 = 1 + \gamma \cdot 0 + \gamma^2 \cdot 2$. For $\gamma = 0.5$: $1 + 0.25 \cdot 2 = 1.5$. For $\gamma = 0.9$: $1 + 0.81 \cdot 2 = 2.62$. The larger discount factor values the late reward more.
+</Solution>
+</Problem>
+
+<Problem level="warm-up">
+An agent uses $\varepsilon$-greedy exploration with $\varepsilon = 0.1$ and $4$ actions. What is the probability that it takes the greedy action? Each other action?
+
+<Hint>The random branch can pick the greedy action too.</Hint>
+<Solution>
+Greedy: $1 - \varepsilon + \varepsilon/4 = 0.9 + 0.025 = 0.925$. Each of the other three: $\varepsilon/4 = 0.025$. Check: $0.925 + 3 \cdot 0.025 = 1$.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Under a fixed policy, a two-state process alternates deterministically, $P_\pi = \begin{bmatrix} 0 & 1 \\ 1 & 0 \end{bmatrix}$, with rewards $R_\pi = (1, 0)$ and $\gamma = 0.5$. Find $V^\pi$ by writing out the Bellman equations, and check it against the geometric series of rewards.
+
+<Solution>
+The Bellman equations are $V_1 = 1 + 0.5\,V_2$ and $V_2 = 0 + 0.5\,V_1$. Substituting, $V_1 = 1 + 0.25\,V_1$, so $V_1 = 4/3$ and $V_2 = 2/3$.
+
+From state 1 the rewards are $1, 0, 1, 0, \dots$, so $V_1 = 1 + 0.25 + 0.25^2 + \dots = 1/(1 - 0.25) = 4/3$ ✓. From state 2 they are $0, 1, 0, 1, \dots$, so $V_2 = 0.5 \cdot 4/3 = 2/3$ ✓.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+A corridor has states $s_1, s_2, s_3$ from left to right, and a terminal goal to the right of $s_3$ (with value $0$). Actions are *left* and *right* and are deterministic; *left* in $s_1$ stays put. Stepping from $s_3$ into the goal earns $10$, every other step earns $0$, and $\gamma = 0.9$. Run synchronous value iteration from $V_0 = 0$ until it stops changing, and give $V^*$.
+
+<Hint>In each sweep, compute every new value from the *previous* sweep's values.</Hint>
+<Solution>
+- Sweep 1: $V(s_3) = 10$; $V(s_2) = 0.9 \cdot V_0(s_3) = 0$; $V(s_1) = 0$. So $(0, 0, 10)$.
+- Sweep 2: $V(s_2) = 0.9 \cdot 10 = 9$, giving $(0, 9, 10)$.
+- Sweep 3: $V(s_1) = 0.9 \cdot 9 = 8.1$, giving $(8.1, 9, 10)$.
+- Sweep 4 changes nothing.
+
+$V^* = (8.1, 9, 10)$, and the greedy policy is "right" everywhere. The reward information travels backward one state per sweep, so the number of sweeps needed grows with the distance to the reward.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+In the same corridor, run tabular Q-learning with all $Q$ values starting at $0$, $\alpha = 0.5$, $\gamma = 0.9$. The agent experiences the episode $s_2 \xrightarrow{\text{right}} s_3 \xrightarrow{\text{right}} \text{goal}$ (rewards $0$ then $10$) twice. What are $Q(s_2, \text{right})$ and $Q(s_3, \text{right})$ after each episode?
+
+<Solution>
+**Episode 1.** First transition: target $0 + 0.9 \max_{a'} Q(s_3, a') = 0$, so $Q(s_2, \text{right})$ stays $0$. Second transition: the goal is terminal, so the target is $10$ and $Q(s_3, \text{right}) = 0 + 0.5(10 - 0) = 5$.
+
+**Episode 2.** First transition: target $0 + 0.9 \cdot 5 = 4.5$, so $Q(s_2, \text{right}) = 0 + 0.5 \cdot 4.5 = 2.25$. Second transition: $Q(s_3, \text{right}) = 5 + 0.5(10 - 5) = 7.5$.
+
+With repetition these converge to $Q^*(s_3, \text{right}) = 10$ and $Q^*(s_2, \text{right}) = 9$. As in value iteration, value seeps backward one step per update.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+For $\gamma = 0.99$: (a) After how many steps has the discount weight $\gamma^k$ fallen to one half? (b) What fraction of the total discounted weight $\sum_{k \ge 0} \gamma^k$ lies in the first $100$ steps?
+
+<Solution>
+(a) $0.99^k = 1/2$ gives $k = \ln 2 / \ln(1/0.99) \approx 69$ steps.
+
+(b) The first $100$ terms sum to $(1 - \gamma^{100})/(1 - \gamma)$, and the total is $1/(1-\gamma)$, so the fraction is $1 - 0.99^{100} \approx 1 - 0.366 = 0.634$. About $63\%$ of the weight lies within the "effective horizon" $1/(1-\gamma) = 100$, and $1 - e^{-1} \approx 0.632$ is the limiting value of that fraction as $\gamma \to 1$.
+</Solution>
+</Problem>
+
+<Problem level="challenge">
+Show that $(I - \gamma P)^{-1} = \sum_{k=0}^\infty \gamma^k P^k$ for a row-stochastic $P$ and $0 \le \gamma \lt 1$, and interpret the entry $(s, s')$. Then show that every row sums to $1/(1-\gamma)$, and check this on the matrix of the first worked example.
+
+<Hint>Multiply the partial sum $S_n = \sum_{k=0}^{n} \gamma^k P^k$ by $I - \gamma P$ and watch it telescope. Every power $P^k$ is also row-stochastic.</Hint>
+<Solution>
+$(I - \gamma P) S_n = I - \gamma^{n+1} P^{n+1}$. Since $P^{n+1}$ is row-stochastic, its entries lie in $[0, 1]$, so $\gamma^{n+1} P^{n+1} \to 0$ and $(I - \gamma P) \sum_{k \ge 0} \gamma^k P^k = I$.
+
+$(P^k)_{s s'}$ is the probability of being in $s'$ after $k$ steps from $s$, so $\big[(I - \gamma P)^{-1}\big]_{s s'} = \sum_k \gamma^k P(s_k = s' \mid s_0 = s)$ is the **expected discounted number of visits** to $s'$. Then $V = (I - \gamma P)^{-1} R$ says: value = discounted visits to each state times the reward earned there.
+
+Each row sums to $\sum_k \gamma^k (P^k \mathbf 1)_s = \sum_k \gamma^k = 1/(1-\gamma)$, because $P^k \mathbf 1 = \mathbf 1$. For the worked example,
+
+$$
+(I - 0.9 P_\pi)^{-1} = \begin{bmatrix} 7.1875 & 2.8125 \\ 5.625 & 4.375 \end{bmatrix},
+$$
+
+with row sums $10 = 1/(1 - 0.9)$ ✓, and $V = 7.1875 \cdot 1 + 2.8125 \cdot 0$ in state 1, matching the example.
+</Solution>
+</Problem>
+
+<Problem level="challenge">
+A two-armed bandit has a softmax policy $\pi_\theta(a) = e^{\theta_a}/(e^{\theta_1} + e^{\theta_2})$. Arm 1 always pays $1$ and arm 2 always pays $0$, so $J(\theta) = \pi_\theta(1)$. Compute $\nabla_\theta J$ directly, then via the REINFORCE identity $\nabla J = \mathbb{E}_{a \sim \pi_\theta}[r(a)\, \nabla_\theta \log \pi_\theta(a)]$, and evaluate at $\theta = (0, 0)$. Show that subtracting a constant baseline $b$ from the reward does not change the expected gradient.
+
+<Hint>For a softmax, $\nabla_\theta \log \pi_\theta(a) = e_a - \pi_\theta$, where $e_a$ is the one-hot vector of action $a$.</Hint>
+<Solution>
+**Directly.** With $\pi_1 = \pi_\theta(1)$, $\pi_2 = 1 - \pi_1$: $\partial \pi_1/\partial \theta_1 = \pi_1 \pi_2$ and $\partial \pi_1/\partial \theta_2 = -\pi_1 \pi_2$, so $\nabla J = (\pi_1\pi_2,\ -\pi_1\pi_2)$.
+
+**REINFORCE.** Only arm 1 has nonzero reward, so
+
+$$
+\mathbb{E}[r(a)\,(e_a - \pi)] = \pi_1 \cdot 1 \cdot (e_1 - \pi) = \pi_1\,(1 - \pi_1,\ -\pi_2) = (\pi_1\pi_2,\ -\pi_1\pi_2) \ ✓.
+$$
+
+At $\theta = (0, 0)$, $\pi = (0.5, 0.5)$ and $\nabla J = (0.25, -0.25)$: raise the logit of the good arm, lower the other.
+
+**Baseline.** $\mathbb{E}[b\,(e_a - \pi)] = b\,(\mathbb{E}[e_a] - \pi) = b\,(\pi - \pi) = 0$, so $\mathbb{E}[(r(a) - b)(e_a - \pi)] = \nabla J$ for every $b$. A single-sample estimate, however, does depend on $b$. At $\theta = (0, 0)$ with $b = 0$, a pull of arm 1 gives $(0.5, -0.5)$ and a pull of arm 2 gives $(0, 0)$: right on average, but noisy. With $b = 0.5$ (the average reward), arm 1 gives $0.5\,(0.5, -0.5) = (0.25, -0.25)$ and arm 2 gives $-0.5\,(-0.5, 0.5) = (0.25, -0.25)$: every pull returns the exact gradient, with zero variance. Good baselines reduce variance, which is the job of the critic in actor-critic methods.
+</Solution>
+</Problem>

@@ -1,0 +1,415 @@
+---
+title: 'Entropy, Cross-Entropy & KL Divergence'
+tier: core
+area: 'Information Theory'
+order: 30
+summary: 'Measuring surprise and the cost of using the wrong distribution: the quantities behind the cross-entropy loss, perplexity, VAEs and knowledge distillation.'
+minutes: 55
+prerequisites: [exponents-and-logarithms, random-variables-expectation-variance, mle-and-map, convexity]
+origins:
+  - term: 'Entropy $H(p) = -\sum_x p(x)\log p(x)$'
+    era: '1948'
+    name: 'Rudolf Clausius coined *Entropie* in 1865 for thermodynamics, from the Greek *tropē* (turning, transformation), chosen to sound like "energy". The often-repeated story that John von Neumann told Shannon to use the word rests on a recollection retold decades later, so treat it as an anecdote rather than established fact.'
+    story: 'Claude Shannon (1916–2001), working at Bell Labs, defined $H$ in "A Mathematical Theory of Communication" (1948) as essentially the only measure of uncertainty satisfying a few natural requirements. He proved it is the limit of lossless compression: no code can average fewer than $H$ bits per symbol. The same formula had already appeared in the statistical mechanics of Boltzmann and Gibbs, which is why the physics name fit.'
+  - term: 'Information content $-\log p$ and the bit'
+    era: '1928–1948'
+    name: '*Bit* is short for *binary digit*; Shannon''s 1948 paper credits the word to the statistician John W. Tukey (1915–2000).'
+    story: 'Ralph Hartley of Bell Labs proposed in 1928 that information be measured by the logarithm of the number of possible messages, so that it adds up when messages are combined. Shannon generalized this to outcomes with unequal probabilities, giving each outcome $-\log p$ and averaging. With base 2, the answer counts yes/no questions.'
+  - term: 'Cross-entropy and the log loss $-\log q(y)$'
+    era: '1952'
+    name: 'Called *cross*-entropy because it crosses two distributions: outcomes are drawn from $p$ but scored with $q$. Forecasters call the same quantity the logarithmic score.'
+    story: 'The statistician I. J. Good (1916–2009), who had worked with Alan Turing on wartime codebreaking at Bletchley Park, proposed in 1952 scoring probability forecasts by the logarithm of the probability given to what actually happened. The rule rewards honesty, because the expected penalty is smallest when $q = p$. In neural networks it became the standard classification loss once network outputs were read as probabilities, around 1990.'
+  - term: 'KL divergence $D_{\mathrm{KL}}(p \Vert q)$'
+    era: '1951'
+    name: 'Named after Solomon Kullback (1907–1994) and Richard Leibler (1914–2003). They called it the mean information for discrimination and used "divergence" for the symmetric sum of both directions, a quantity Harold Jeffreys had already studied; today "KL divergence" means the one-directional version.'
+    story: 'Kullback and Leibler, mathematicians working for US government codebreaking agencies, introduced it in "On Information and Sufficiency" (1951) to measure how well observations distinguish between two hypotheses. Kullback''s book *Information Theory and Statistics* (1959) made it a standard tool in statistics. It is also called relative entropy.'
+  - term: 'Mutual information $I(X; Y)$'
+    era: '1948; named in the 1950s'
+    name: 'The name, stressing that the information is shared and symmetric in $X$ and $Y$, is credited to Robert Fano (1917–2016) of MIT; Shannon had not used it.'
+    story: 'Shannon defined the quantity in 1948 as the rate at which information gets through a noisy channel, $H(X) - H(X \mid Y)$, and showed that its maximum, the channel capacity, is the highest rate of reliable communication. Fano taught information theory at MIT in the early 1950s and helped turn Shannon''s ideas into a course and a textbook (1961).'
+  - term: 'Perplexity $2^{H}$'
+    era: '1977'
+    name: 'From the everyday word for being puzzled: a perplexity of $k$ means the model is as unsure as if it were choosing among $k$ equally likely options.'
+    story: 'Frederick Jelinek, Robert Mercer, Lalit Bahl and James Baker at IBM proposed it in 1977 as a measure of how hard a speech recognition task is, arguing that vocabulary size alone was misleading. The IBM group''s statistical approach shaped modern language modelling, and perplexity is still the standard intrinsic metric for language models.'
+realLife:
+  - icon: '🗜️'
+    title: 'Why ZIP files shrink text'
+    text: 'ZIP compression gives frequent symbols short codes and rare ones long codes, close to the ideal $-\log_2 p$ bits each. Four symbols with probabilities $\tfrac12, \tfrac14, \tfrac18, \tfrac18$ get codes 0, 10, 110, 111: an average of $1.75$ bits, the entropy, instead of the $2$ bits a fixed-length code needs.'
+  - icon: '🟩'
+    title: 'Picking a strong Wordle guess'
+    text: 'Each Wordle guess returns one of $3^5 = 243$ colour patterns, so it can reveal at most $\log_2 243 \approx 7.9$ bits. Solvers pick the guess whose pattern distribution has the highest entropy: a pattern with probability $p$ shrinks the list of remaining words by a factor $1/p$, which is $-\log_2 p$ bits.'
+  - icon: '🌦️'
+    title: 'Grading weather forecasts'
+    text: 'Forecasts can be scored with the logarithmic (ignorance) score, a cross-entropy. Saying 90% rain costs $-\log_2 0.9 \approx 0.15$ bits if it rains but $-\log_2 0.1 \approx 3.3$ bits if it stays dry. Because the expected penalty exceeds the best possible by a KL divergence, a forecaster does best by reporting honest probabilities.'
+  - icon: '🔐'
+    title: 'Password strength in bits'
+    text: 'A password chosen uniformly from $n$ possibilities has the maximum entropy $\log_2 n$ bits. Four random words from a 7,776-word dice list give $4 \log_2 7776 \approx 51.7$ bits, more than eight random lowercase letters at $8 \log_2 26 \approx 37.6$ bits.'
+flashcards:
+  - front: 'Information content (surprise) of an outcome with probability $p$'
+    back: '$-\log p$. Certain events carry $0$ information; rare events carry a lot. In bits with $\log_2$, in nats with $\ln$.'
+  - front: 'Entropy $H(p)$'
+    back: '$H(p) = -\sum_x p(x)\log p(x) = \mathbb{E}_p[-\log p(X)]$: the average surprise, and the minimum average code length.'
+  - front: 'Which distribution on $n$ outcomes has maximum entropy?'
+    back: 'The uniform one, with $H = \log n$ ($\log_2 n$ bits).'
+  - front: 'Cross-entropy $H(p, q)$'
+    back: '$-\sum_x p(x)\log q(x)$: the average surprise when the data comes from $p$ but you score it with $q$.'
+  - front: 'KL divergence $D_{\mathrm{KL}}(p \Vert q)$'
+    back: '$\sum_x p(x)\log\frac{p(x)}{q(x)} = H(p, q) - H(p) \ge 0$, with equality iff $p = q$. It is not symmetric and not a distance.'
+  - front: 'Forward vs reverse KL when fitting $q$ to $p$'
+    back: 'Minimizing $D_{\mathrm{KL}}(p \Vert q)$ is **mass-covering** ($q$ spreads to cover all of $p$). Minimizing $D_{\mathrm{KL}}(q \Vert p)$ is **mode-seeking** ($q$ locks onto one mode).'
+  - front: 'Mutual information $I(X; Y)$'
+    back: '$H(X) - H(X \mid Y) = D_{\mathrm{KL}}\big(p(x,y) \Vert p(x)p(y)\big) \ge 0$. Zero iff $X$ and $Y$ are independent.'
+  - front: 'Perplexity of a language model'
+    back: '$\exp(\text{average cross-entropy in nats})$, or $2^{\text{bits per token}}$: the effective number of equally likely choices per token.'
+  - front: 'Gradient of softmax + cross-entropy with respect to the logits'
+    back: '$\nabla_z = \operatorname{softmax}(z) - y$ (predicted minus target).'
+quiz:
+  - q: 'What is the entropy, in bits, of a fair 8-sided die?'
+    numeric: 3
+    explain: 'Uniform over $8$ outcomes: $H = \log_2 8 = 3$ bits. You need exactly 3 yes/no questions to identify the outcome.'
+  - q: 'A classifier gives the true class probability $0.25$. What is its cross-entropy loss on this example, in nats?'
+    numeric: 1.3863
+    tol: 0.001
+    explain: 'With a one-hot target the loss is $-\ln q_y = -\ln 0.25 = \ln 4 \approx 1.386$ nats ($2$ bits).'
+  - q: 'You fit a single Gaussian $q$ to a well-separated bimodal $p$ by minimizing $D_{\mathrm{KL}}(q \Vert p)$. What typically happens?'
+    choices: ['$q$ spreads out to cover both modes', '$q$ locks onto one mode', '$q$ matches $p$ exactly', 'The KL is always infinite']
+    answer: 1
+    explain: 'Reverse KL weights the log-ratio by $q$, so $q$ is heavily punished for putting mass where $p$ is tiny (the gap between the modes) and barely punished for missing a mode. It is mode-seeking. Forward KL $D_{\mathrm{KL}}(p \Vert q)$ would spread $q$ over both modes.'
+  - q: 'The data distribution has entropy $H(p) = 1.5$ bits, and your model achieves cross-entropy $H(p, q) = 2.1$ bits. What is $D_{\mathrm{KL}}(p \Vert q)$ in bits?'
+    numeric: 0.6
+    explain: '$H(p, q) = H(p) + D_{\mathrm{KL}}(p \Vert q)$, so $D_{\mathrm{KL}} = 2.1 - 1.5 = 0.6$ bits. The $1.5$ bits is irreducible; only the $0.6$ can be trained away.'
+  - q: 'A language model averages $3$ bits of cross-entropy per token. What is its perplexity?'
+    numeric: 8
+    explain: 'Perplexity $= 2^{3} = 8$: as uncertain as choosing uniformly among $8$ tokens at each step.'
+  - q: 'If $X$ and $Y$ are independent, then $I(X; Y)$ equals…'
+    choices: ['$H(X) + H(Y)$', '$H(X, Y)$', '$H(X)$', '$0$']
+    answer: 3
+    explain: 'Independence means $p(x, y) = p(x)p(y)$, so $I(X;Y) = D_{\mathrm{KL}}(p(x,y) \Vert p(x)p(y)) = 0$. Knowing $Y$ tells you nothing about $X$. It is $H(X, Y)$ that equals $H(X) + H(Y)$ in that case.'
+  - q: 'How do you convert an entropy from nats to bits?'
+    choices: ['Divide by $\ln 2$', 'Multiply by $\ln 2$', 'Divide by $\log_2 e$', 'They are the same unit']
+    answer: 0
+    explain: '$\log_2 x = \ln x / \ln 2$, so bits $=$ nats $/ \ln 2 \approx$ nats $\times 1.4427$. For example, $\ln 2$ nats is exactly $1$ bit. Dividing by $\log_2 e$ would go the wrong way.'
+exercises:
+  - id: entropy-kl
+    title: 'Entropy, cross-entropy and KL'
+    prompt: 'Implement `entropy(p)`, `cross_entropy(p, q)` and `kl(p, q)` for discrete distributions given as 1-D arrays, all in **nats**. Use the convention $0 \log 0 = 0$: terms where $p_i = 0$ contribute nothing (and must not produce `nan`). You may assume $q_i > 0$ wherever $p_i > 0$.'
+    starter: |
+      import numpy as np
+
+      def entropy(p):
+          # TODO
+          pass
+
+      def cross_entropy(p, q):
+          # TODO
+          pass
+
+      def kl(p, q):
+          # TODO
+          pass
+
+      print(entropy(np.array([0.5, 0.5])))
+    solution: |
+      import numpy as np
+
+      def entropy(p):
+          p = np.asarray(p, dtype=float)
+          m = p > 0
+          return -np.sum(p[m] * np.log(p[m]))
+
+      def cross_entropy(p, q):
+          p = np.asarray(p, dtype=float)
+          q = np.asarray(q, dtype=float)
+          m = p > 0
+          return -np.sum(p[m] * np.log(q[m]))
+
+      def kl(p, q):
+          return cross_entropy(p, q) - entropy(p)
+
+      print(entropy(np.array([0.5, 0.5])))
+    test: |
+      import numpy as np
+      assert abs(entropy(np.array([0.5, 0.5])) - np.log(2)) < 1e-12, "a fair coin has entropy ln 2 nats"
+      assert abs(entropy(np.ones(8) / 8) - np.log(8)) < 1e-12, "uniform over 8 should give ln 8"
+      h0 = entropy(np.array([1.0, 0.0]))
+      assert np.isfinite(h0) and abs(h0) < 1e-12, "a certain outcome has entropy 0 (handle 0 log 0)"
+      p = np.array([0.5, 0.25, 0.25]); q = np.array([0.25, 0.25, 0.5])
+      assert abs(cross_entropy(p, q) / np.log(2) - 1.75) < 1e-9, "H(p, q) should be 1.75 bits"
+      assert abs(kl(p, q) / np.log(2) - 0.25) < 1e-9, "KL(p || q) should be 0.25 bits"
+      rng = np.random.default_rng(0)
+      for _ in range(100):
+          a = rng.dirichlet(np.ones(5)); b = rng.dirichlet(np.ones(5))
+          assert kl(a, b) >= -1e-12, "KL must be non-negative"
+          assert abs(cross_entropy(a, b) - entropy(a) - kl(a, b)) < 1e-12, "H(p,q) = H(p) + KL(p||q)"
+          assert abs(kl(a, a)) < 1e-12, "KL(p || p) must be 0"
+  - id: softmax-xent
+    title: 'Stable softmax cross-entropy and its gradient'
+    prompt: 'Implement `softmax_cross_entropy(logits, labels)` for a batch: `logits` has shape `(N, K)`, `labels` is an integer array of shape `(N,)`. Return `(loss, grad)` where `loss` is the **mean** cross-entropy over the batch and `grad` is its gradient with respect to `logits`, i.e. $(\operatorname{softmax}(z) - y_{\text{onehot}})/N$. Subtract the row max before exponentiating so that logits like $1000$ do not overflow.'
+    starter: |
+      import numpy as np
+
+      def softmax_cross_entropy(logits, labels):
+          # TODO: log-softmax via log-sum-exp, mean loss, gradient
+          pass
+
+      print(softmax_cross_entropy(np.array([[2.0, 1.0, 0.0]]), np.array([0])))
+    solution: |
+      import numpy as np
+
+      def softmax_cross_entropy(logits, labels):
+          z = np.asarray(logits, dtype=float)
+          N = z.shape[0]
+          z = z - z.max(axis=1, keepdims=True)
+          logZ = np.log(np.exp(z).sum(axis=1, keepdims=True))
+          log_probs = z - logZ
+          loss = -log_probs[np.arange(N), labels].mean()
+          grad = np.exp(log_probs)
+          grad[np.arange(N), labels] -= 1.0
+          return loss, grad / N
+
+      print(softmax_cross_entropy(np.array([[2.0, 1.0, 0.0]]), np.array([0])))
+    test: |
+      import numpy as np
+      loss, grad = softmax_cross_entropy(np.array([[2.0, 1.0, 0.0]]), np.array([0]))
+      assert abs(loss - 0.40760596) < 1e-6, f"loss for logits (2,1,0), class 0 should be about 0.4076, got {loss}"
+      assert np.allclose(grad, [[-0.33475904, 0.24472847, 0.09003057]], atol=1e-6), "gradient should be softmax minus one-hot"
+      big, g_big = softmax_cross_entropy(np.array([[1000.0, 0.0], [0.0, 1000.0]]), np.array([1, 1]))
+      assert np.isfinite(big) and abs(big - 500.0) < 1e-6, f"large logits must not overflow; expected 500, got {big}"
+      rng = np.random.default_rng(0)
+      Z = rng.normal(size=(4, 5)); y = rng.integers(0, 5, size=4)
+      L, G = softmax_cross_entropy(Z, y)
+      assert np.allclose(G.sum(axis=1), 0, atol=1e-12), "each row of the gradient should sum to 0"
+      eps = 1e-6; num = np.zeros_like(Z)
+      for i in range(4):
+          for j in range(5):
+              Zp = Z.copy(); Zp[i, j] += eps
+              Zm = Z.copy(); Zm[i, j] -= eps
+              num[i, j] = (softmax_cross_entropy(Zp, y)[0] - softmax_cross_entropy(Zm, y)[0]) / (2 * eps)
+      assert np.allclose(G, num, atol=1e-6), "analytic gradient does not match finite differences"
+---
+
+## The big picture
+
+How surprised should you be when something happens? If it was nearly certain, hardly at all; if it had a one-in-a-million chance, a lot. Information theory turns that intuition into a number, $-\log p$, and builds everything else from it. **Entropy** is the average surprise of a distribution. **Cross-entropy** is the average surprise when reality follows $p$ but you predicted with $q$. **KL divergence** is the extra surprise you pay for using the wrong model.
+
+These are not side topics for ML. The loss you minimize for nearly every classifier and language model **is** a cross-entropy. Minimizing it is maximum likelihood, and it is also minimizing a KL divergence to the data. Perplexity, VAEs, distillation, variational inference and RL policy constraints are all phrased in this language.
+
+## Recap
+
+**Information content.** An outcome with probability $p$ carries $-\log p$ units of information. With $\log_2$ the unit is **bits**, with $\ln$ it is **nats**; $1$ nat $= 1/\ln 2 \approx 1.443$ bits. ML code almost always uses nats.
+
+<KeyIdea title="Entropy, cross-entropy and KL">
+For discrete distributions $p$ and $q$ on the same outcomes:
+
+$$
+H(p) = -\sum_x p(x)\log p(x), \qquad H(p, q) = -\sum_x p(x)\log q(x),
+$$
+
+$$
+D_{\mathrm{KL}}(p \Vert q) = \sum_x p(x)\log\frac{p(x)}{q(x)} = H(p, q) - H(p) \ \ge\ 0 .
+$$
+
+So **cross-entropy = entropy + KL**. The entropy is the irreducible part; the KL is the penalty for $q \ne p$, and it is zero exactly when $q = p$.
+</KeyIdea>
+
+**Key facts about entropy.**
+
+- $0 \le H(p) \le \log n$ for $n$ outcomes. The minimum is a point mass; the maximum is the uniform distribution.
+- Convention: $0 \log 0 = 0$ (the limit of $t\log t$ as $t \to 0$), so impossible outcomes contribute nothing.
+- Entropy is the best achievable average code length: an optimal code spends about $-\log_2 p(x)$ bits on outcome $x$.
+
+**Joint, conditional and mutual information.** For two variables,
+
+$$
+H(X, Y) = -\sum_{x,y} p(x,y)\log p(x,y), \qquad H(Y \mid X) = H(X, Y) - H(X),
+$$
+
+$$
+I(X; Y) = H(X) - H(X \mid Y) = H(X) + H(Y) - H(X, Y) = D_{\mathrm{KL}}\big(p(x,y) \,\Vert\, p(x)p(y)\big).
+$$
+
+Conditioning never increases entropy on average: $H(Y \mid X) \le H(Y)$. Mutual information is the reduction in uncertainty about one variable from learning the other; it is symmetric, non-negative, and zero iff the variables are independent.
+
+**KL is not a distance.** In general $D_{\mathrm{KL}}(p \Vert q) \ne D_{\mathrm{KL}}(q \Vert p)$, and it fails the triangle inequality. It is infinite if $q(x) = 0$ somewhere $p(x) > 0$.
+
+<KeyIdea title="Forward vs reverse KL">
+When you fit a restricted family $q$ to a target $p$, which direction you minimize changes the answer:
+
+- **Forward** $D_{\mathrm{KL}}(p \Vert q)$ averages over $p$, so $q$ must put mass wherever $p$ does: **mass-covering** (also called zero-avoiding or mean-seeking). This is what maximum likelihood minimizes.
+- **Reverse** $D_{\mathrm{KL}}(q \Vert p)$ averages over $q$, so $q$ is punished for mass where $p$ is small but not for ignoring parts of $p$: **mode-seeking** (zero-forcing). This is what variational inference minimizes.
+</KeyIdea>
+
+**Facts worth memorizing**
+
+| Quantity | Value |
+|---|---|
+| Fair coin | $1$ bit $= \ln 2 \approx 0.693$ nats |
+| Uniform on $n$ outcomes | $\log_2 n$ bits |
+| Bernoulli$(0.9)$ | $\approx 0.469$ bits |
+| Identity | $H(p, q) = H(p) + D_{\mathrm{KL}}(p \Vert q)$ |
+| Chain rule | $H(X, Y) = H(X) + H(Y \mid X)$ |
+| Perplexity | $e^{\text{nats per token}} = 2^{\text{bits per token}}$ |
+| KL of Gaussians | $D_{\mathrm{KL}}(\mathcal{N}(\mu_1,\sigma_1^2) \Vert \mathcal{N}(\mu_2,\sigma_2^2)) = \ln\frac{\sigma_2}{\sigma_1} + \frac{\sigma_1^2 + (\mu_1-\mu_2)^2}{2\sigma_2^2} - \frac12$ |
+
+For continuous variables, sums become integrals and $H$ becomes **differential entropy**, which can be negative (a very narrow Gaussian has $H = \frac12\ln(2\pi e\sigma^2) < 0$). KL stays non-negative and keeps its meaning.
+
+## Worked examples
+
+<Example title="Entropy of a few distributions">
+- Fair coin: $H = -2 \cdot \tfrac12\log_2\tfrac12 = 1$ bit.
+- Coin with $P(\text{heads}) = 0.9$: $H = -(0.9\log_2 0.9 + 0.1\log_2 0.1) \approx 0.137 + 0.332 = 0.469$ bits. Much more predictable, so much less information per flip.
+- Fair six-sided die: $H = \log_2 6 \approx 2.585$ bits, or $\ln 6 \approx 1.792$ nats.
+
+A distribution's entropy is highest when it is most spread out and drops to $0$ when one outcome is certain.
+</Example>
+
+<Example title="Cross-entropy = entropy + KL, and KL's asymmetry">
+Let $p = (\tfrac12, \tfrac14, \tfrac14)$ and $q = (\tfrac14, \tfrac14, \tfrac12)$, in bits.
+
+$$
+H(p) = \tfrac12 \cdot 1 + \tfrac14 \cdot 2 + \tfrac14 \cdot 2 = 1.5, \qquad H(p, q) = \tfrac12 \cdot 2 + \tfrac14 \cdot 2 + \tfrac14 \cdot 1 = 1.75,
+$$
+
+so $D_{\mathrm{KL}}(p \Vert q) = 0.25$ bits. Coding data from $p$ with a code designed for $q$ costs a quarter of a bit per symbol extra.
+
+This pair happens to be symmetric, but that is a coincidence. With Bernoulli $p = (0.5, 0.5)$ and $q = (0.25, 0.75)$:
+
+$$
+D_{\mathrm{KL}}(p \Vert q) = 0.5\log_2\tfrac{0.5}{0.25} + 0.5\log_2\tfrac{0.5}{0.75} \approx 0.208, \qquad D_{\mathrm{KL}}(q \Vert p) = 0.25\log_2\tfrac{0.25}{0.5} + 0.75\log_2\tfrac{0.75}{0.5} \approx 0.189 \text{ bits}.
+$$
+</Example>
+
+<Example title="The cross-entropy loss on one example, and perplexity">
+A 3-class network outputs logits $z = (2, 1, 0)$. The softmax gives
+
+$$
+q = \frac{(e^2, e^1, e^0)}{e^2 + e + 1} \approx (0.665,\ 0.245,\ 0.090).
+$$
+
+The true class is $0$, so the target is the one-hot $y = (1, 0, 0)$ and the loss is $H(y, q) = -\ln 0.665 \approx 0.408$ nats. Since $H(y) = 0$ for a one-hot target, this cross-entropy **is** the KL divergence from the label to the prediction. The gradient with respect to the logits is $q - y \approx (-0.335,\ 0.245,\ 0.090)$: push the true logit up, the others down, in proportion to the mistake.
+
+For a language model, average this loss over all tokens. If a model assigns probabilities $0.5, 0.25, 0.125, 0.5$ to the four tokens of a sentence, the average is $(1 + 2 + 3 + 1)/4 = 1.75$ bits per token and the perplexity is $2^{1.75} \approx 3.36$.
+</Example>
+
+<Pitfall title="Bits or nats? And which way round is the KL?">
+Mixing $\log_2$ and $\ln$ silently scales everything by $1.443$. PyTorch, JAX and NumPy all use $\ln$, so losses and perplexities from code are in nats unless converted. Also, the order of the arguments matters: $D_{\mathrm{KL}}(p \Vert q)$ is "$p$ relative to $q$", averaged under $p$. Library functions differ in which argument they treat as the target, so check the documentation instead of guessing.
+</Pitfall>
+
+<Pitfall title="Cross-entropy cannot reach zero on noisy labels">
+The best possible cross-entropy is $H(p)$, not $0$. If $10\%$ of your labels are effectively random, even a perfect model has a positive loss floor. Pushing training loss toward $0$ on such data means memorizing noise, and it drives predicted probabilities to the extremes (overconfidence).
+</Pitfall>
+
+## Where it shows up in ML
+
+<MLConnection>
+- **Classification loss.** Softmax + cross-entropy against one-hot labels; sigmoid + binary cross-entropy for binary or multi-label tasks. With soft targets (label smoothing, mixup), $H(y)$ is no longer $0$ but the gradient is still $q - y$.
+- **Minimizing cross-entropy = MLE = minimizing KL.** The average loss over a dataset is $H(\hat p_{\text{data}}, q_\theta) = H(\hat p_{\text{data}}) + D_{\mathrm{KL}}(\hat p_{\text{data}} \Vert q_\theta)$. The first term does not depend on $\theta$, so training is forward-KL fitting to the empirical distribution, which is maximum likelihood.
+- **Perplexity** of language models is $\exp$ of the per-token cross-entropy in nats. Lower is better; a uniform model over a vocabulary of size $V$ has perplexity $V$.
+- **VAEs.** The ELBO is $\mathbb{E}_{q(z \mid x)}[\log p(x \mid z)] - D_{\mathrm{KL}}(q(z \mid x) \Vert p(z))$. With a diagonal Gaussian encoder and a standard normal prior the KL term has the closed form $-\tfrac12\sum_j \big(1 + \log\sigma_j^2 - \mu_j^2 - \sigma_j^2\big)$.
+- **Knowledge distillation.** The student is trained on the teacher's softened distribution $\operatorname{softmax}(z_{\text{teacher}}/T)$. Minimizing the cross-entropy to those soft targets equals minimizing $D_{\mathrm{KL}}(\text{teacher} \Vert \text{student})$ up to the teacher's (constant) entropy. Higher temperature $T$ exposes the "dark knowledge" in the small probabilities.
+- **Variational inference** minimizes the reverse KL $D_{\mathrm{KL}}(q \Vert p)$, which is why it tends to underestimate posterior variance. **RL fine-tuning** of language models adds a KL penalty to keep the policy close to a reference model.
+- **Mutual information** drives feature selection, the InfoNCE objective in contrastive learning (a lower bound on MI), and decision-tree splits (information gain is MI between a feature and the label).
+</MLConnection>
+
+## Going deeper
+
+<DeepDive title="Proof that KL is non-negative (Gibbs' inequality)">
+Jensen's inequality says that for a concave function such as $\log$, $\mathbb{E}[\log Z] \le \log \mathbb{E}[Z]$. Apply it with $Z = q(X)/p(X)$ and $X \sim p$, summing only over $x$ with $p(x) > 0$:
+
+$$
+-D_{\mathrm{KL}}(p \Vert q) = \sum_x p(x)\log\frac{q(x)}{p(x)} \le \log\sum_x p(x)\frac{q(x)}{p(x)} = \log\sum_{x:\,p(x) > 0} q(x) \le \log 1 = 0 .
+$$
+
+Since $\log$ is strictly concave, equality in Jensen requires $q(x)/p(x)$ to be constant on the support of $p$, and the last step requires $q$ to have no mass outside it. Together these force $q = p$.
+
+Two corollaries come for free. With $q$ uniform on $n$ outcomes, $D_{\mathrm{KL}}(p \Vert u) = \log n - H(p) \ge 0$, so **the uniform distribution maximizes entropy**. And $I(X;Y) = D_{\mathrm{KL}}(p(x,y) \Vert p(x)p(y)) \ge 0$, so **information never hurts** on average.
+</DeepDive>
+
+<DeepDive title="Why -log p? Surprise from first principles">
+Ask for a measure of surprise $s(p)$ that depends only on the probability, is decreasing (rarer means more surprising), and **adds for independent events**: seeing two independent events should be as surprising as the two surprises together. Independence multiplies probabilities, so we need $s(pq) = s(p) + s(q)$. The only continuous decreasing solutions are $s(p) = -c\log p$ with $c > 0$; choosing $c$ is choosing the unit (bits or nats).
+
+The coding view gives the same answer. To send outcomes from $p$ with a prefix-free binary code, lengths must satisfy Kraft's inequality $\sum_x 2^{-\ell(x)} \le 1$, and the average length $\sum_x p(x)\ell(x)$ is minimized (ignoring rounding to whole bits) by $\ell(x) = -\log_2 p(x)$, giving $H(p)$. Using lengths designed for $q$ costs $H(p, q)$, and the waste is exactly $D_{\mathrm{KL}}(p \Vert q)$.
+</DeepDive>
+
+<DeepDive title="Forward vs reverse KL, seen in the formulas">
+In $D_{\mathrm{KL}}(p \Vert q) = \mathbb{E}_p[\log p - \log q]$, wherever $p(x) > 0$ and $q(x) \to 0$ the term $-\log q(x)$ explodes. So $q$ must cover every region where $p$ has mass. If $q$ is a single Gaussian and $p$ has two modes, the best $q$ straddles both, putting a lot of mass in the valley between them.
+
+In $D_{\mathrm{KL}}(q \Vert p) = \mathbb{E}_q[\log q - \log p]$, the expectation is over $q$. Regions where $q \approx 0$ contribute nothing, whatever $p$ does there, but wherever $q$ puts mass and $p$ is tiny, $-\log p$ explodes. So the best $q$ sits inside one mode and ignores the other. This is why mean-field variational inference produces over-confident (too narrow) posteriors, and why maximum likelihood generative models tend to be blurry but cover the data.
+</DeepDive>
+
+## Practice problems
+
+<Problem level="warm-up">
+Compute the entropy in bits of a biased coin with $P(\text{heads}) = 1/4$. Is it more or less than a fair coin?
+
+<Hint>$\log_2(1/4) = -2$ and $\log_2(3/4) \approx -0.415$.</Hint>
+<Solution>
+$H = -\big(\tfrac14\log_2\tfrac14 + \tfrac34\log_2\tfrac34\big) = \tfrac14 \cdot 2 + \tfrac34 \cdot 0.415 \approx 0.5 + 0.311 = 0.811$ bits. Less than the fair coin's $1$ bit, because the outcome is more predictable.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Two binary variables have joint distribution $p(0,0) = p(1,1) = 0.4$ and $p(0,1) = p(1,0) = 0.1$. Compute $H(X)$, $H(X, Y)$, $H(Y \mid X)$ and $I(X; Y)$ in bits.
+
+<Hint>Both marginals are uniform. For the joint you need $\log_2 0.4 \approx -1.322$ and $\log_2 0.1 \approx -3.322$.</Hint>
+<Solution>
+The marginals are $(0.5, 0.5)$, so $H(X) = H(Y) = 1$ bit.
+
+$H(X, Y) = -(2 \cdot 0.4\log_2 0.4 + 2 \cdot 0.1\log_2 0.1) \approx 1.058 + 0.664 = 1.722$ bits.
+
+$H(Y \mid X) = H(X, Y) - H(X) \approx 0.722$ bits, and $I(X; Y) = H(X) + H(Y) - H(X, Y) \approx 0.278$ bits. Knowing $X$ removes about 28% of a bit of uncertainty about $Y$.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Use the Gaussian KL formula to compute, in nats, $D_{\mathrm{KL}}(\mathcal{N}(0, 4) \Vert \mathcal{N}(0, 1))$ and $D_{\mathrm{KL}}(\mathcal{N}(0, 1) \Vert \mathcal{N}(0, 4))$. Which is larger, and why does that make sense?
+
+<Hint>Note the variances are $4$ and $1$, so the standard deviations are $2$ and $1$.</Hint>
+<Solution>
+- $p = \mathcal{N}(0,4)$, $q = \mathcal{N}(0,1)$: $\ln\frac{1}{2} + \frac{4}{2} - \frac12 = -0.693 + 1.5 \approx 0.807$.
+- $p = \mathcal{N}(0,1)$, $q = \mathcal{N}(0,4)$: $\ln 2 + \frac{1}{8} - \frac12 \approx 0.693 - 0.375 = 0.318$.
+
+The first is larger: when the true distribution is wide and the model is narrow, the model assigns tiny probability to the many samples in $p$'s tails, which is heavily penalized. A model that is too wide only wastes some probability, which costs less.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+A language model assigns probabilities $0.5$, $0.25$, $0.125$ and $0.5$ to the four tokens of a held-out sentence. Compute the average cross-entropy in bits per token, in nats per token, and the perplexity.
+
+<Solution>
+Surprises in bits: $1, 2, 3, 1$, average $1.75$ bits per token. In nats: $1.75 \times \ln 2 \approx 1.213$. Perplexity: $2^{1.75} = e^{1.213} \approx 3.36$. Perplexity is the same whichever unit you start from, as long as the base matches.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Show that $D_{\mathrm{KL}}(p \Vert u) = \log n - H(p)$ when $u$ is uniform on $n$ outcomes, and conclude that $H(p) \le \log n$.
+
+<Solution>
+$D_{\mathrm{KL}}(p \Vert u) = \sum_x p(x)\log\frac{p(x)}{1/n} = \sum_x p(x)\log p(x) + \log n\sum_x p(x) = -H(p) + \log n$. Since KL is non-negative, $H(p) \le \log n$, with equality iff $p = u$.
+</Solution>
+</Problem>
+
+<Problem level="challenge">
+For logits $z \in \mathbb{R}^K$, $q = \operatorname{softmax}(z)$ and a target distribution $y$ (one-hot or soft, summing to $1$), show that the gradient of $L = -\sum_k y_k\log q_k$ with respect to $z$ is $q - y$. Evaluate it for $z = (2, 1, 0)$ with true class $0$.
+
+<Hint>$\log q_k = z_k - \log\sum_j e^{z_j}$, and $\partial/\partial z_i$ of the log-sum-exp is $q_i$.</Hint>
+<Solution>
+$L = -\sum_k y_k z_k + \big(\sum_k y_k\big)\log\sum_j e^{z_j} = -\sum_k y_k z_k + \log\sum_j e^{z_j}$. Differentiating, $\partial L/\partial z_i = -y_i + e^{z_i}/\sum_j e^{z_j} = q_i - y_i$.
+
+For $z = (2, 1, 0)$: $q \approx (0.665, 0.245, 0.090)$, so the gradient is about $(-0.335, 0.245, 0.090)$. Its entries sum to zero, as they must: adding a constant to all logits changes nothing. This clean gradient is why frameworks fuse softmax and cross-entropy into one numerically stable operation.
+</Solution>
+</Problem>
+
+<Problem level="challenge">
+Let $\hat p$ be the empirical distribution of a dataset $x_1, \dots, x_n$ and $q_\theta$ a model. Show that the average negative log-likelihood equals $H(\hat p) + D_{\mathrm{KL}}(\hat p \Vert q_\theta)$, and conclude that maximum likelihood, minimizing cross-entropy and minimizing forward KL to the data all pick the same $\theta$. What is the lowest achievable value, and when is it above $0$?
+
+<Solution>
+$\hat p$ puts mass $1/n$ on each observed point, so
+
+$$
+-\frac1n\sum_i \log q_\theta(x_i) = -\sum_x \hat p(x)\log q_\theta(x) = H(\hat p, q_\theta) = H(\hat p) + D_{\mathrm{KL}}(\hat p \Vert q_\theta).
+$$
+
+$H(\hat p)$ does not depend on $\theta$, so the three objectives differ by a constant and share a minimizer. The minimum possible value is $H(\hat p)$, reached when $q_\theta = \hat p$ (and only if the model family can represent it). It is above $0$ whenever the dataset contains at least two distinct values, so that $\hat p$ is not a point mass. The same argument applied to a conditional model (a classifier) puts the floor above $0$ whenever the same input appears with different labels: no model can predict a coin flip with certainty.
+</Solution>
+</Problem>

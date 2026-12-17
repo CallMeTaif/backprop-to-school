@@ -1,0 +1,407 @@
+---
+title: 'Maximum Likelihood & MAP Estimation'
+tier: core
+area: 'Statistics'
+order: 25
+summary: 'How to turn data into parameter estimates: maximize the likelihood, or add a prior and maximize the posterior. Almost every loss function you have trained with is one of these in disguise.'
+minutes: 55
+prerequisites: [probability-and-bayes, common-distributions, partial-derivatives-and-gradients]
+origins:
+  - term: 'Least squares'
+    era: '1805–1809'
+    name: 'A descriptive name, from Legendre''s French *méthode des moindres carrés*: choose the parameters that make the sum of squared errors as small as possible.'
+    story: 'Adrien-Marie Legendre published the method in 1805 in an appendix on computing comet orbits. Carl Friedrich Gauss published his own account in 1809, claimed he had used it since 1795, and justified it as the most probable answer when errors are normally distributed, which is the MLE view of this lesson. Gauss''s fame for the method rested partly on his 1801 prediction of where to find the lost dwarf planet Ceres, which astronomers then recovered close to where he said.'
+  - term: 'Likelihood $L(\theta)$'
+    era: '1921'
+    name: 'Ronald A. Fisher (1890–1962), the English statistician and geneticist, chose the everyday word "likelihood" on purpose to separate it from "probability": it scores parameter values but is not a probability distribution over them.'
+    story: 'Fisher had used the idea as a young graduate in 1912, but he called the criterion a kind of "probability" of the parameter values, which invited confusion with Bayesian inverse probability, an approach he rejected. In a 1921 paper he introduced the new word to make clear that $p(x \mid \theta)$, read as a function of $\theta$, is a different kind of object. The distinction is the one this lesson opens with.'
+  - term: 'Maximum likelihood estimation'
+    era: '1912–1922'
+    name: 'The term "maximum likelihood" comes from Fisher''s 1922 paper "On the mathematical foundations of theoretical statistics".'
+    story: 'Fisher first proposed the method in 1912 as an "absolute criterion" for fitting frequency curves, then developed it in 1922 together with the ideas of consistency, efficiency and sufficiency. Earlier writers, including Daniel Bernoulli, Johann Heinrich Lambert and Gauss, had used similar reasoning in special cases. Fisher''s contribution was to make it a general method with a theory of why it works for large samples.'
+  - term: 'Bessel''s correction $\frac{1}{n-1}$'
+    era: '1823'
+    name: 'Named after Friedrich Wilhelm Bessel (1784–1846), the German astronomer who first measured the distance to a star. The attribution is shaky: Gauss already used the $n - 1$ divisor in 1823, and it is unclear how Bessel''s name became attached.'
+    story: 'Astronomers needed honest error estimates for their measurements. Gauss showed in his 1823 work on combining observations that deviations measured from the fitted value are on average too small, and that dividing by the number of observations minus the number of fitted parameters fixes this. The single-mean case gives the $n - 1$ that NumPy calls `ddof=1`.'
+  - term: 'Conjugate prior'
+    era: '1961'
+    name: 'The term was introduced by Howard Raiffa and Robert Schlaifer of Harvard Business School in their 1961 book *Applied Statistical Decision Theory*. "Conjugate" (Latin *coniugare*, to yoke together) signals that the prior and the likelihood pair up so the posterior stays in the same family.'
+    story: 'Particular cases were old: Bayes and Laplace in effect used the beta–binomial pair in the 18th century. Raiffa and Schlaifer wanted Bayesian decision analysis to be practical for business problems in the days before fast computers. Choosing priors whose posteriors had closed forms turned updating into simple bookkeeping on a few numbers, as in Beta$(a + k, b + n - k)$.'
+  - term: 'Ridge regression'
+    era: '1943–1970'
+    name: 'Named by Arthur Hoerl and Robert Kennard (1970) after Hoerl''s earlier "ridge analysis" of response surfaces. In numerical analysis the same idea is called **Tikhonov regularization**, after the Soviet mathematician Andrey Tikhonov (1906–1993).'
+    story: 'Tikhonov studied ill-posed problems from the 1940s on, where tiny changes in the data cause huge changes in the solution, and stabilized them by adding a penalty on the size of the solution. Hoerl and Kennard faced the same instability in least squares with highly correlated predictors and proposed adding $\lambda I$ to $X^\top X$ in two 1970 papers. The Bayesian reading, MAP with a Gaussian prior on the weights, explains why the fix works.'
+realLife:
+  - icon: '🐟'
+    title: 'Counting fish in a lake'
+    text: 'Ecologists tag 100 fish, release them, and later catch 50, of which 10 are tagged. Setting the tagged fraction in the lake, $100/N$, equal to the fraction in the catch, $10/50$, gives $\hat N = 500$, which is where the likelihood of that catch peaks. This is the capture–recapture method.'
+  - icon: '🪖'
+    title: 'The German tank problem'
+    text: 'Captured tanks with serial numbers 19, 40, 42 and 60 out of $1, \dots, N$: the MLE is the largest one seen, $\hat N = 60$, which can only underestimate. The unbiased correction $m + m/k - 1 = 74$ fixes that. Allied statisticians used serial-number estimates like this in the Second World War and came far closer to true production than intelligence reports did.'
+  - icon: '⚾'
+    title: 'A hot start in baseball'
+    text: 'A batter gets 3 hits in his first 4 at-bats: the MLE batting average is $.750$, which nobody believes. A Beta$(81, 219)$ prior (centered on a typical $.270$) gives the MAP estimate $(3 + 81 - 1)/(4 + 81 + 219 - 2) \approx .275$, shrinking the tiny sample toward what is plausible.'
+flashcards:
+  - front: 'Likelihood vs probability'
+    back: 'Same formula $p(x \mid \theta)$, read two ways. As a function of the data $x$ (with $\theta$ fixed) it is a probability. As a function of $\theta$ (with the data fixed) it is the likelihood $L(\theta)$, which need not integrate to $1$.'
+  - front: 'Maximum likelihood estimate (MLE)'
+    back: '$\hat\theta_{\text{MLE}} = \arg\max_\theta \sum_i \log p(x_i \mid \theta)$ for i.i.d. data.'
+  - front: 'MLE of a Bernoulli parameter from $k$ successes in $n$ trials'
+    back: '$\hat p = k/n$, the observed frequency.'
+  - front: 'MLE of a Gaussian mean and variance'
+    back: '$\hat\mu = \bar x$ and $\hat\sigma^2 = \frac1n \sum_i (x_i - \bar x)^2$. The variance MLE is **biased**: $\mathbb{E}[\hat\sigma^2] = \frac{n-1}{n}\sigma^2$.'
+  - front: 'MAP estimate'
+    back: '$\hat\theta_{\text{MAP}} = \arg\max_\theta \big[\log p(\text{data} \mid \theta) + \log p(\theta)\big]$: the mode of the posterior. The log-prior acts as a regularizer.'
+  - front: 'Beta–Bernoulli conjugacy'
+    back: 'Prior $\mathrm{Beta}(a, b)$ plus $k$ successes and $n-k$ failures gives posterior $\mathrm{Beta}(a+k,\, b+n-k)$. MAP $= \frac{k+a-1}{n+a+b-2}$, posterior mean $= \frac{k+a}{n+a+b}$.'
+  - front: 'Which noise model makes least squares the MLE?'
+    back: 'Gaussian noise with fixed variance: $y = f_\theta(x) + \varepsilon$, $\varepsilon \sim \mathcal{N}(0, \sigma^2)$. The negative log-likelihood is MSE up to a scale and a constant.'
+  - front: 'Weight decay / L2 regularization as a prior'
+    back: 'MAP with a Gaussian prior $w \sim \mathcal{N}(0, \tau^2 I)$. An L1 penalty corresponds to a Laplace prior.'
+  - front: 'Cross-entropy loss as MLE'
+    back: 'For a classifier outputting $q_\theta(y \mid x)$, the categorical negative log-likelihood is $-\log q_\theta(y_i \mid x_i)$: exactly the cross-entropy loss with one-hot targets.'
+quiz:
+  - q: 'You flip a coin 3 times and get 3 heads. With a $\mathrm{Beta}(2, 2)$ prior on $p = P(\text{heads})$, what is the MAP estimate of $p$?'
+    numeric: 0.8
+    explain: 'MAP $= \frac{k + a - 1}{n + a + b - 2} = \frac{3 + 1}{3 + 2} = 0.8$. The MLE would be $3/3 = 1$, which claims tails is impossible. The prior pulls the estimate back toward $1/2$.'
+  - q: 'What is the maximum likelihood estimate of the variance $\sigma^2$ from the data $1, 3, 5$ under a Gaussian model?'
+    numeric: 2.6667
+    tol: 0.001
+    explain: 'The mean is $3$, the squared deviations are $4, 0, 4$, and the MLE divides by $n = 3$: $8/3 \approx 2.667$. Dividing by $n - 1$ gives the unbiased $4$, which is **not** the MLE.'
+  - q: 'Training a regression network with mean squared error is maximum likelihood under which assumption about $y \mid x$?'
+    choices: ['Laplace noise around $f_\theta(x)$', 'Gaussian noise with fixed variance around $f_\theta(x)$', 'A Bernoulli distribution with mean $f_\theta(x)$', 'A uniform prior on the weights']
+    answer: 1
+    explain: 'The Gaussian negative log-likelihood is $\frac{1}{2\sigma^2}(y - f_\theta(x))^2 + \text{const}$, so minimizing it is minimizing squared error. Laplace noise would give the absolute error (L1) loss instead.'
+  - q: 'Adding the penalty $\lambda \lVert w \rVert_2^2$ to a negative log-likelihood is equivalent to MAP estimation with which prior on $w$?'
+    choices: ['Laplace', 'Uniform', 'Beta', 'Zero-mean Gaussian']
+    answer: 3
+    explain: 'A $\mathcal{N}(0, \tau^2 I)$ prior has $-\log p(w) = \frac{1}{2\tau^2}\lVert w \rVert^2 + \text{const}$, which is an L2 penalty with $\lambda = \frac{1}{2\tau^2}$. The Laplace prior gives L1.'
+  - q: 'For i.i.d. Gaussian data, $\mathbb{E}[\hat\sigma^2_{\text{MLE}}]$ equals…'
+    choices: ['$\sigma^2$', '$\frac{n}{n-1}\sigma^2$', '$\frac{n-1}{n}\sigma^2$', '$\sigma^2 / n$']
+    answer: 2
+    explain: 'Measuring deviations from $\bar x$ instead of the true $\mu$ makes them systematically a bit too small, so the MLE underestimates by the factor $\frac{n-1}{n}$. Multiplying by $\frac{n}{n-1}$ (Bessel''s correction) removes the bias. $\sigma^2/n$ is the variance of $\bar x$, a different quantity.'
+  - q: 'A $\mathrm{Beta}(1, 1)$ prior is uniform on $[0, 1]$. With this prior, how does the MAP estimate of a Bernoulli $p$ compare with the MLE?'
+    choices: ['They are identical', 'MAP is always closer to $1/2$', 'MAP is always $1/2$', 'MAP is undefined']
+    answer: 0
+    explain: 'A flat prior adds a constant to the log-posterior, so it does not move the argmax: $\frac{k + 1 - 1}{n + 1 + 1 - 2} = k/n$. The posterior **mean** $\frac{k+1}{n+2}$ does differ, which is Laplace''s rule of succession.'
+exercises:
+  - id: gaussian-mle-bias
+    title: 'Gaussian MLE and its bias'
+    prompt: 'Implement `gaussian_mle(x)` returning `(mu_hat, var_hat)`, the maximum likelihood estimates for a 1-D array `x` (divide by $n$, not $n-1$). Then implement `average_var_mle(n, sigma2, trials, rng)` that draws `trials` independent samples of size `n` from $\mathcal{N}(0, \sigma^2)$, computes the variance MLE of each, and returns their average. It should come out close to $\frac{n-1}{n}\sigma^2$.'
+    starter: |
+      import numpy as np
+
+      def gaussian_mle(x):
+          # TODO: return (mean, MLE variance)
+          pass
+
+      def average_var_mle(n, sigma2, trials, rng):
+          # TODO: draw a (trials, n) array of N(0, sigma2) samples,
+          # compute the variance MLE of each row, return the average
+          pass
+
+      rng = np.random.default_rng(0)
+      print(gaussian_mle(np.array([2.0, 4, 4, 4, 5, 5, 7, 9])))
+      print(average_var_mle(5, 4.0, 20000, rng))
+    solution: |
+      import numpy as np
+
+      def gaussian_mle(x):
+          x = np.asarray(x, dtype=float)
+          mu = x.mean()
+          var = np.mean((x - mu) ** 2)
+          return mu, var
+
+      def average_var_mle(n, sigma2, trials, rng):
+          X = rng.normal(0.0, np.sqrt(sigma2), size=(trials, n))
+          mu = X.mean(axis=1, keepdims=True)
+          v = np.mean((X - mu) ** 2, axis=1)
+          return v.mean()
+
+      rng = np.random.default_rng(0)
+      print(gaussian_mle(np.array([2.0, 4, 4, 4, 5, 5, 7, 9])))
+      print(average_var_mle(5, 4.0, 20000, rng))
+    test: |
+      import numpy as np
+      mu, var = gaussian_mle(np.array([2.0, 4, 4, 4, 5, 5, 7, 9]))
+      assert abs(mu - 5) < 1e-9, f"mean should be 5, got {mu}"
+      assert abs(var - 4) < 1e-9, f"MLE variance should be 4 (divide by n), got {var}"
+      z = np.random.default_rng(1).normal(size=50)
+      assert np.isclose(gaussian_mle(z)[1], np.var(z)), "should match np.var with ddof=0"
+      rng = np.random.default_rng(0)
+      avg = average_var_mle(5, 4.0, 20000, rng)
+      assert abs(avg - 3.2) < 0.15, f"for n=5, sigma2=4 the average MLE should be near 0.8*4 = 3.2, got {avg}"
+  - id: map-linear-regression
+    title: 'Ridge regression is MAP'
+    prompt: 'Linear model $y = Xw + \varepsilon$ with noise $\varepsilon \sim \mathcal{N}(0, \sigma^2 I)$ and prior $w \sim \mathcal{N}(0, \tau^2 I)$. Implement `map_weights(X, y, sigma2, tau2)` returning the MAP estimate $w = (X^\top X + \frac{\sigma^2}{\tau^2} I)^{-1} X^\top y$. Use `np.linalg.solve`, not an explicit inverse.'
+    starter: |
+      import numpy as np
+
+      def map_weights(X, y, sigma2, tau2):
+          # TODO: solve (X^T X + (sigma2 / tau2) I) w = X^T y
+          pass
+    solution: |
+      import numpy as np
+
+      def map_weights(X, y, sigma2, tau2):
+          d = X.shape[1]
+          A = X.T @ X + (sigma2 / tau2) * np.eye(d)
+          return np.linalg.solve(A, X.T @ y)
+    test: |
+      import numpy as np
+      rng = np.random.default_rng(0)
+      X = rng.normal(size=(40, 3))
+      w_true = np.array([1.0, -2.0, 0.5])
+      y = X @ w_true + 0.3 * rng.normal(size=40)
+      w_map = map_weights(X, y, 0.09, 1.0)
+      lam = 0.09 / 1.0
+      grad = X.T @ (X @ w_map - y) + lam * w_map
+      assert np.allclose(grad, 0, atol=1e-8), "the MAP solution should zero the gradient of the penalized loss"
+      w_flat = map_weights(X, y, 0.09, 1e12)
+      w_ls = np.linalg.lstsq(X, y, rcond=None)[0]
+      assert np.allclose(w_flat, w_ls, atol=1e-6), "a very wide prior should recover ordinary least squares"
+      w_tight = map_weights(X, y, 0.09, 1e-6)
+      assert np.linalg.norm(w_tight) < 0.01, "a very tight prior should shrink the weights toward 0"
+---
+
+## The big picture
+
+You have data and a model family with unknown parameters $\theta$. Which $\theta$ should you pick? **Maximum likelihood** says: the one that makes the data you actually saw as probable as possible. **MAP** says: the same thing, but also account for what you believed about $\theta$ before seeing the data.
+
+This is not just classical statistics. When you minimize mean squared error you are doing maximum likelihood under Gaussian noise. When you minimize cross-entropy you are doing maximum likelihood for a categorical distribution. When you add weight decay you have switched to MAP with a Gaussian prior. Once you see this, loss functions stop being arbitrary recipes and become modelling choices you can reason about.
+
+## Recap
+
+**Likelihood is not a probability over $\theta$.** The expression $p(x \mid \theta)$ is a probability (or density) of the data for a fixed $\theta$. Freeze the data and vary $\theta$, and the same expression becomes the **likelihood** $L(\theta) = p(x \mid \theta)$. It scores how well each parameter value explains the data, but it does not integrate to $1$ over $\theta$.
+
+For i.i.d. data $x_1, \dots, x_n$ the likelihood is a product, so we take logs and get a sum. The log is increasing, so it does not move the maximizer, and sums are far kinder to calculus and to floating point than products of many small numbers:
+
+$$
+\ell(\theta) = \log L(\theta) = \sum_{i=1}^n \log p(x_i \mid \theta).
+$$
+
+<KeyIdea title="MLE and MAP">
+$$
+\hat\theta_{\text{MLE}} = \arg\max_\theta \sum_{i=1}^n \log p(x_i \mid \theta)
+$$
+
+$$
+\hat\theta_{\text{MAP}} = \arg\max_\theta \Big[ \sum_{i=1}^n \log p(x_i \mid \theta) + \log p(\theta) \Big]
+$$
+
+MAP is the mode of the posterior $p(\theta \mid x) \propto p(x \mid \theta)\,p(\theta)$. The evidence $p(x)$ does not depend on $\theta$, so it drops out of the argmax. In loss-function language: **MAP = negative log-likelihood + regularizer**, with the regularizer being $-\log p(\theta)$.
+</KeyIdea>
+
+The recipe for MLE by hand: write the log-likelihood, differentiate with respect to each parameter, set to zero, solve, and (if you are being careful) check it is a maximum.
+
+**Facts worth memorizing**
+
+| Model | MLE |
+|---|---|
+| Bernoulli, $k$ successes in $n$ | $\hat p = k/n$ |
+| Categorical, counts $n_1, \dots, n_K$ | $\hat p_j = n_j / n$ |
+| Gaussian mean | $\hat\mu = \bar x$ |
+| Gaussian variance | $\hat\sigma^2 = \frac1n \sum_i (x_i - \bar x)^2$ (biased) |
+| Poisson rate | $\hat\lambda = \bar x$ |
+| Exponential rate | $\hat\lambda = 1/\bar x$ |
+| Linear regression, Gaussian noise | least squares |
+
+**Conjugate priors.** A prior is conjugate to a likelihood if the posterior lands in the same family as the prior. Then Bayesian updating is just updating a few numbers. The classic pair is Beta–Bernoulli:
+
+$$
+p \sim \mathrm{Beta}(a, b), \quad k \text{ successes in } n \text{ trials} \;\Longrightarrow\; p \mid \text{data} \sim \mathrm{Beta}(a + k,\; b + n - k).
+$$
+
+You can read $a$ and $b$ as **pseudo-counts**: the prior behaves as if you had already seen $a - 1$ extra successes and $b - 1$ extra failures (for the MAP) before the real data arrived. Other conjugate pairs: Dirichlet–categorical, Gaussian–Gaussian (for the mean), Gamma–Poisson.
+
+**Point estimates vs the full posterior.** MLE and MAP both return a single number. The full Bayesian answer is the whole posterior $p(\theta \mid x)$, which also tells you how uncertain you are. Predictions then average over it:
+
+$$
+p(x_{\text{new}} \mid x) = \int p(x_{\text{new}} \mid \theta)\, p(\theta \mid x)\, d\theta .
+$$
+
+With lots of data the posterior concentrates and MLE, MAP and the posterior mean all agree. With little data they can differ a lot, and the posterior's spread is the honest part of the answer.
+
+## Worked examples
+
+<Example title="Bernoulli: MLE, MAP and posterior mean">
+A coin lands heads $k = 7$ times in $n = 10$ flips. The log-likelihood is
+
+$$
+\ell(p) = 7 \log p + 3 \log(1 - p).
+$$
+
+Setting $\ell'(p) = \frac{7}{p} - \frac{3}{1-p} = 0$ gives $7(1-p) = 3p$, so $\hat p_{\text{MLE}} = 0.7$.
+
+Now add a $\mathrm{Beta}(2, 2)$ prior, a gentle belief that the coin is roughly fair. The posterior is $\mathrm{Beta}(9, 5)$.
+
+- MAP (the mode of $\mathrm{Beta}(\alpha, \beta)$ is $\frac{\alpha-1}{\alpha+\beta-2}$): $\frac{8}{12} \approx 0.667$.
+- Posterior mean ($\frac{\alpha}{\alpha+\beta}$): $\frac{9}{14} \approx 0.643$.
+
+Both are pulled from $0.7$ toward $0.5$. With $70$ heads in $100$ flips the same prior would give MAP $= 71/102 \approx 0.696$: the data now dominates.
+</Example>
+
+<Example title="Gaussian: the mean and the biased variance">
+Data: $2, 4, 4, 4, 5, 5, 7, 9$ ($n = 8$). For $\mathcal{N}(\mu, \sigma^2)$,
+
+$$
+\ell(\mu, \sigma^2) = -\frac n2 \log(2\pi\sigma^2) - \frac{1}{2\sigma^2}\sum_i (x_i - \mu)^2 .
+$$
+
+- $\partial \ell / \partial \mu = \frac{1}{\sigma^2}\sum_i (x_i - \mu) = 0 \Rightarrow \hat\mu = \bar x = 40/8 = 5$.
+- $\partial \ell / \partial \sigma^2 = -\frac{n}{2\sigma^2} + \frac{1}{2\sigma^4}\sum_i (x_i - \mu)^2 = 0 \Rightarrow \hat\sigma^2 = \frac1n \sum_i (x_i - \hat\mu)^2$.
+
+The squared deviations are $9, 1, 1, 1, 0, 0, 4, 16$, summing to $32$. So $\hat\sigma^2_{\text{MLE}} = 32/8 = 4$, while the unbiased sample variance is $32/7 \approx 4.571$. NumPy's `np.var` defaults to the MLE (`ddof=0`).
+</Example>
+
+<Example title="MAP for a Gaussian mean shrinks toward the prior">
+Observations $x_i \sim \mathcal{N}(\mu, \sigma^2)$ with known $\sigma^2 = 4$; you see $n = 4$ points with $\bar x = 3$. Prior: $\mu \sim \mathcal{N}(\mu_0, \tau^2)$ with $\mu_0 = 0$ and $\tau^2 = 1$. The log-posterior is, up to constants,
+
+$$
+-\frac{1}{2\sigma^2}\sum_i (x_i - \mu)^2 - \frac{1}{2\tau^2}(\mu - \mu_0)^2 ,
+$$
+
+a quadratic in $\mu$, so the posterior is Gaussian (conjugacy again) and its mode equals its mean:
+
+$$
+\hat\mu_{\text{MAP}} = \frac{\frac{n}{\sigma^2}\bar x + \frac{1}{\tau^2}\mu_0}{\frac{n}{\sigma^2} + \frac{1}{\tau^2}} = \frac{1 \cdot 3 + 1 \cdot 0}{1 + 1} = 1.5 .
+$$
+
+It is a **precision-weighted average** of the data mean and the prior mean. Here the data ($n/\sigma^2 = 1$) and the prior ($1/\tau^2 = 1$) carry equal weight, so the estimate lands halfway. The posterior variance is $1/(1 + 1) = 0.5$, smaller than either source alone.
+</Example>
+
+<Pitfall title="The variance MLE is biased, and that is fine">
+$\hat\sigma^2_{\text{MLE}}$ divides by $n$ and underestimates $\sigma^2$ on average by the factor $\frac{n-1}{n}$. MLE does not promise unbiasedness. It promises other things (consistency, and efficiency as $n \to \infty$). For $n$ in the thousands the difference is irrelevant; for $n = 5$ it is a 20% underestimate. Know which one your library computes: `np.var` uses `ddof=0`, while many stats packages default to `ddof=1`.
+</Pitfall>
+
+<Pitfall title="MLE overfits small data">
+Three heads in three flips gives $\hat p = 1$, so the model assigns probability $0$ to tails, and the first tail produces an infinite log-loss. The same thing happens in n-gram language models with unseen word pairs. A prior (add-one smoothing is exactly MAP-style pseudo-counts) fixes it.
+</Pitfall>
+
+## Where it shows up in ML
+
+<MLConnection>
+- **MSE is Gaussian MLE.** If $y = f_\theta(x) + \varepsilon$ with $\varepsilon \sim \mathcal{N}(0, \sigma^2)$, then $-\log p(y \mid x, \theta) = \frac{1}{2\sigma^2}(y - f_\theta(x))^2 + \frac12\log(2\pi\sigma^2)$. Summing over the data and dropping constants leaves the sum of squared errors. Laplace noise gives MAE instead, which is why L1 loss is more robust to outliers.
+- **Cross-entropy is categorical MLE.** A classifier outputs $q_\theta(y \mid x)$ via a softmax. The negative log-likelihood of the labels is $-\sum_i \log q_\theta(y_i \mid x_i)$, which is precisely the cross-entropy loss with one-hot targets. Binary cross-entropy is the Bernoulli case.
+- **Weight decay is a Gaussian prior.** With $w \sim \mathcal{N}(0, \tau^2 I)$, MAP adds $\frac{1}{2\tau^2}\lVert w \rVert^2$ to the loss. A tighter prior means stronger decay. For linear regression this is ridge regression with $\lambda = \sigma^2/\tau^2$. A Laplace prior gives L1 (lasso) and encourages sparsity.
+- **Label smoothing** replaces the one-hot target with $(1 - \varepsilon)$ on the true class and $\varepsilon/K$ spread over all $K$ classes. It is not literally MAP, but it plays a similar role to pseudo-counts: it stops the model from pushing predicted probabilities to exactly $0$ or $1$, the same overconfidence that the "three heads" MLE suffers from. Algebraically it adds a term that pulls the prediction toward the uniform distribution.
+- **Generative models** (autoregressive language models, normalizing flows) are trained by straightforward maximum likelihood on the data. VAEs and diffusion models maximize a lower bound on it.
+- **Bayesian deep learning** (MC dropout, deep ensembles, Laplace approximations) tries to recover some of the posterior's uncertainty that a single point estimate throws away.
+</MLConnection>
+
+## Going deeper
+
+<DeepDive title="Why the variance MLE is biased by exactly (n−1)/n">
+Write $x_i - \bar x = (x_i - \mu) - (\bar x - \mu)$. Expanding and summing,
+
+$$
+\sum_i (x_i - \bar x)^2 = \sum_i (x_i - \mu)^2 - n(\bar x - \mu)^2 ,
+$$
+
+because the cross term is $-2(\bar x - \mu)\sum_i (x_i - \mu) = -2n(\bar x - \mu)^2$. Take expectations: $\mathbb{E}\sum_i (x_i - \mu)^2 = n\sigma^2$ and $\mathbb{E}[n(\bar x - \mu)^2] = n \operatorname{Var}(\bar x) = \sigma^2$. So
+
+$$
+\mathbb{E}\Big[\sum_i (x_i - \bar x)^2\Big] = (n - 1)\sigma^2, \qquad \mathbb{E}[\hat\sigma^2_{\text{MLE}}] = \frac{n-1}{n}\sigma^2 .
+$$
+
+Intuition: $\bar x$ is chosen to be as close to the data as possible, so deviations from it are smaller than deviations from the true $\mu$. One "degree of freedom" is used up estimating the mean.
+</DeepDive>
+
+<DeepDive title="Beta–Bernoulli conjugacy in three lines">
+The $\mathrm{Beta}(a, b)$ density is $p(\theta) \propto \theta^{a-1}(1-\theta)^{b-1}$. The likelihood of $k$ successes in $n$ trials is $\theta^{k}(1-\theta)^{n-k}$. Multiply:
+
+$$
+p(\theta \mid \text{data}) \propto \theta^{a + k - 1}(1 - \theta)^{b + n - k - 1},
+$$
+
+which is the kernel of $\mathrm{Beta}(a + k, b + n - k)$. Maximizing its log, $(a + k - 1)\log\theta + (b + n - k - 1)\log(1-\theta)$, gives the MAP $\frac{k + a - 1}{n + a + b - 2}$. The prior and the likelihood have the same functional form in $\theta$, so the prior's exponents simply add to the data counts. That is the whole trick behind conjugacy.
+</DeepDive>
+
+<DeepDive title="MAP depends on how you parameterize, MLE does not">
+If you reparameterize $\phi = g(\theta)$ with $g$ invertible, the likelihood just relabels its inputs, so $\hat\phi_{\text{MLE}} = g(\hat\theta_{\text{MLE}})$. Densities over parameters, however, pick up a Jacobian factor: $p_\phi(\phi) = p_\theta(\theta)\,\lvert d\theta/d\phi \rvert$. That factor can move the mode, so the MAP in $\phi$-space need not equal $g$ applied to the MAP in $\theta$-space. A "flat prior" is flat only in one parameterization. This is one reason a full posterior (or the posterior mean of the quantity you actually care about) is more principled than a mode.
+</DeepDive>
+
+## Practice problems
+
+<Problem level="warm-up">
+A model makes $20$ predictions and $5$ are wrong. Treating errors as Bernoulli, write the log-likelihood of the error rate $p$ and find its MLE.
+
+<Hint>Five "successes" (errors) and fifteen "failures".</Hint>
+<Solution>
+$\ell(p) = 5\log p + 15\log(1 - p)$. Then $\ell'(p) = \frac{5}{p} - \frac{15}{1-p} = 0$ gives $5(1-p) = 15p$, so $\hat p = 5/20 = 0.25$.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Counts of server errors per hour are modelled as Poisson: $p(x \mid \lambda) = e^{-\lambda}\lambda^x / x!$. You observe $2, 0, 3, 1, 4$. Derive the MLE of $\lambda$ and evaluate it.
+
+<Hint>The log-likelihood is $\sum_i (x_i \log\lambda - \lambda - \log x_i!)$.</Hint>
+<Solution>
+$\ell'(\lambda) = \frac{1}{\lambda}\sum_i x_i - n = 0 \Rightarrow \hat\lambda = \bar x$. Here $\hat\lambda = 10/5 = 2$. The second derivative $-\sum_i x_i/\lambda^2$ is negative, so it is a maximum.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Waiting times are exponential with density $\lambda e^{-\lambda x}$ for $x \ge 0$. Show that $\hat\lambda_{\text{MLE}} = 1/\bar x$. If the mean observed wait is $4$ minutes, what is $\hat\lambda$?
+
+<Solution>
+$\ell(\lambda) = n\log\lambda - \lambda\sum_i x_i$, so $\ell'(\lambda) = \frac{n}{\lambda} - \sum_i x_i = 0 \Rightarrow \hat\lambda = n / \sum_i x_i = 1/\bar x$. With $\bar x = 4$, $\hat\lambda = 0.25$ per minute.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+A click-through rate has prior $\mathrm{Beta}(3, 27)$ (roughly "about 10%, worth about 30 observations"). An ad gets $2$ clicks in $10$ impressions. Give the posterior, the MLE, the MAP and the posterior mean.
+
+<Hint>Add the clicks to $a$ and the non-clicks to $b$.</Hint>
+<Solution>
+Posterior: $\mathrm{Beta}(3 + 2, 27 + 8) = \mathrm{Beta}(5, 35)$.
+
+- MLE: $2/10 = 0.2$.
+- MAP: $\frac{5 - 1}{5 + 35 - 2} = \frac{4}{38} \approx 0.105$.
+- Posterior mean: $\frac{5}{40} = 0.125$.
+
+With only $10$ impressions the prior (worth about $30$) dominates, which is exactly what you want for a brand-new ad.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Show that MAP estimation for linear regression $y = Xw + \varepsilon$, $\varepsilon \sim \mathcal{N}(0, \sigma^2 I)$, with prior $w \sim \mathcal{N}(0, \tau^2 I)$, is ridge regression, and find the effective penalty $\lambda$.
+
+<Solution>
+The negative log-posterior is, up to constants,
+
+$$
+\frac{1}{2\sigma^2}\lVert y - Xw \rVert^2 + \frac{1}{2\tau^2}\lVert w \rVert^2 .
+$$
+
+Multiply by $2\sigma^2$ (which does not change the minimizer): $\lVert y - Xw \rVert^2 + \frac{\sigma^2}{\tau^2}\lVert w \rVert^2$. That is ridge with $\lambda = \sigma^2/\tau^2$. Setting the gradient to zero gives $w = (X^\top X + \lambda I)^{-1}X^\top y$. Noisier data or a tighter prior both mean more shrinkage.
+</Solution>
+</Problem>
+
+<Problem level="challenge">
+For a categorical distribution with probabilities $p_1, \dots, p_K$ and observed counts $n_1, \dots, n_K$ (total $n$), show that the MLE is $\hat p_j = n_j/n$. Then explain why this means that, for a classifier that can output any distribution, minimizing average cross-entropy on a set of examples with identical inputs drives the prediction to the empirical label frequencies.
+
+<Hint>Maximize $\sum_j n_j \log p_j$ subject to $\sum_j p_j = 1$ with a Lagrange multiplier.</Hint>
+<Solution>
+The Lagrangian is $\sum_j n_j \log p_j - \nu(\sum_j p_j - 1)$. Setting $\partial/\partial p_j = n_j/p_j - \nu = 0$ gives $p_j = n_j/\nu$. The constraint forces $\nu = n$, so $\hat p_j = n_j/n$. The objective is concave, so this is the maximum.
+
+The average cross-entropy over examples sharing one input is $-\frac1n\sum_j n_j \log q_j$, which is the negative log-likelihood divided by $n$. Minimizing it is the same problem, so the optimum is $q_j = n_j/n$. A flexible classifier trained with cross-entropy therefore learns calibrated conditional frequencies, not just the most common label.
+</Solution>
+</Problem>
+
+<Problem level="challenge">
+Show that MAP with a Laplace prior $p(w_j) \propto e^{-\lvert w_j \rvert / b}$ gives L1 regularization. For a one-dimensional problem minimizing $\frac12(w - c)^2 + \lambda\lvert w \rvert$ with $\lambda > 0$, find the minimizer and explain why it produces exact zeros.
+
+<Hint>Consider $w > 0$, $w < 0$ and $w = 0$ separately.</Hint>
+<Solution>
+$-\log p(w) = \frac1b\sum_j \lvert w_j \rvert + \text{const}$, an L1 penalty with strength $1/b$ (times whatever scale the likelihood carries).
+
+For $w > 0$ the derivative is $w - c + \lambda$, zero at $w = c - \lambda$, valid if $c > \lambda$. For $w < 0$ it is zero at $w = c + \lambda$, valid if $c < -\lambda$. Otherwise ($\lvert c \rvert \le \lambda$) the minimum is at the kink $w = 0$. So the solution is the **soft threshold**
+
+$$
+w^\star = \operatorname{sign}(c)\max(\lvert c \rvert - \lambda, 0).
+$$
+
+Every coordinate whose unregularized value is within $\lambda$ of zero is set exactly to zero. The Gaussian prior's quadratic penalty only ever shrinks by a factor, so it never produces exact zeros.
+</Solution>
+</Problem>

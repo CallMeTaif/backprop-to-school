@@ -1,0 +1,389 @@
+---
+title: 'The Multivariate Gaussian'
+tier: core
+area: 'Probability'
+order: 24
+summary: 'Covariance matrices, elliptical contours, conditioning and sampling: the one distribution where every operation has a closed form, which is why GMMs, Gaussian processes, Kalman filters and VAEs are built on it.'
+minutes: 60
+prerequisites: [common-distributions, random-variables-expectation-variance, eigenvalues-and-eigenvectors]
+origins:
+  - term: 'Bivariate and multivariate normal'
+    era: '1846–1896'
+    name: 'Like the one-dimensional normal it is often called Gaussian, after Carl Friedrich Gauss, though Gauss did not develop the correlated, many-variable version.'
+    story: 'The French physicist Auguste Bravais wrote down the two-dimensional normal density with correlated coordinates in 1846, in a study of errors in locating a point. Francis Galton rediscovered it in 1886 when he noticed that lines of equal frequency in his table of parent and child heights formed ellipses; the mathematician J. D. Hamilton Dickson confirmed the theory for him. Francis Edgeworth and Karl Pearson then extended it to any number of variables in the 1890s.'
+  - term: 'Regression to the mean'
+    era: '1886'
+    name: 'From Latin *regredi*, "to go back". Galton first spoke of "reversion" and then "regression towards mediocrity", meaning toward the population average.'
+    story: 'Galton found, first in sweet-pea seeds and then in human heights, that offspring of extreme parents tend to be less extreme than their parents. In 1886 he showed this follows from the shape of the joint distribution, not from any biological force: the conditional mean $\mu_1 + \Sigma_{12}\Sigma_{22}^{-1}(x_2 - \mu_2)$ moves less than one-for-one with $x_2$. The word "regression" then stuck to the whole method of fitting such lines, which is why linear regression has its odd name.'
+  - term: 'Mahalanobis distance $d_M$'
+    era: '1936'
+    name: 'Named after Prasanta Chandra Mahalanobis (1893–1972), an Indian physicist turned statistician who founded the Indian Statistical Institute in 1931.'
+    story: 'The idea grew out of his work in the 1920s comparing populations using anthropometric (body and skull) measurements, where the measured traits are correlated and on different scales. Plain Euclidean distance between group averages was misleading, so he weighted differences by the inverse covariance matrix. He published the "generalised distance" in a 1936 paper, and it became standard in classification and anomaly detection.'
+  - term: 'Cholesky decomposition $\Sigma = LL^\top$'
+    era: 'c. 1910'
+    name: 'Named after André-Louis Cholesky (1875–1918), a French military officer and surveyor.'
+    story: 'Cholesky devised the method to solve the symmetric systems of least-squares equations that arise in geodesy, when adjusting survey measurements to make maps. He was killed in the First World War in 1918 and never published it; a fellow officer, Commandant Benoît, published it in 1924. It is now the standard way to solve, sample from and take determinants of covariance matrices.'
+  - term: 'Schur complement $\Sigma_{11} - \Sigma_{12}\Sigma_{22}^{-1}\Sigma_{21}$'
+    era: '1917 (named 1968)'
+    name: 'Named after Issai Schur (1875–1941), a German mathematician working in Berlin. The name "Schur complement" was coined by Emilie Haynsworth in 1968.'
+    story: 'In a 1917 paper Schur proved the determinant identity $\det \Sigma = \det \Sigma_{22} \cdot \det(\Sigma_{11} - \Sigma_{12}\Sigma_{22}^{-1}\Sigma_{21})$ by block elimination, the matrix version of eliminating variables from equations. In probability the same matrix turns out to be the covariance left over after conditioning on $x_2$.'
+  - term: 'Kalman filter'
+    era: '1960'
+    name: 'Named after Rudolf E. Kálmán (1930–2016), a Hungarian-born American electrical engineer and mathematician.'
+    story: 'Kálmán''s 1960 paper gave a recursive way to estimate the hidden state of a linear system from noisy measurements: predict with the dynamics, then update by Gaussian conditioning on each new measurement. Stanley Schmidt''s team at NASA Ames adapted it for spacecraft navigation, and it was used in the Apollo program. Related ideas were developed around the same time by Peter Swerling, Ruslan Stratonovich and others.'
+realLife:
+  - icon: '📍'
+    title: 'The blue dot on your map'
+    text: 'Phones and car navigation fuse GPS with motion sensors using a Kalman filter, which is Gaussian conditioning on repeat. Two independent position estimates each with standard deviation $5$ m combine into one with variance $(1/25 + 1/25)^{-1}$, a standard deviation of about $3.5$ m.'
+  - icon: '📏'
+    title: 'Tall parents, tall children'
+    text: 'Model parent and adult-child height as jointly Gaussian with equal spread and correlation, say, $\rho = 0.5$. The conditional mean $\mu_1 + \Sigma_{12}\Sigma_{22}^{-1}(x_2 - \mu_2)$ says a parent 10 cm above average predicts a child only 5 cm above average: regression to the mean.'
+  - icon: '📈'
+    title: 'Portfolio risk'
+    text: 'A portfolio''s variance is $w^\top \Sigma w$. Two assets each with 20% volatility and correlation $0.5$, held 50/50, give $\sqrt{0.03} \approx 17.3\%$ volatility; with correlation $0$ it would be about $14.1\%$, and with correlation $1$ the full $20\%$.'
+  - icon: '🏭'
+    title: 'Catching odd parts on a production line'
+    text: 'A bolt can have a length and a diameter that are each within limits yet be a strange combination given how the two usually vary together. Multivariate control charts flag parts by their Mahalanobis distance $d_M$ from the normal operating mean instead of checking each gauge separately.'
+flashcards:
+  - front: 'Covariance matrix of a random vector $x$'
+    back: '$\Sigma = \mathbb{E}[(x - \mu)(x - \mu)^\top]$, with $\Sigma_{ij} = \operatorname{Cov}(x_i, x_j)$. Always symmetric positive semidefinite.'
+  - front: 'Why is every covariance matrix PSD?'
+    back: 'For any vector $v$, $v^\top \Sigma v = \operatorname{Var}(v^\top x) \ge 0$.'
+  - front: 'Density of $\mathcal N(\mu, \Sigma)$ in $d$ dimensions'
+    back: '$p(x) = (2\pi)^{-d/2} \det(\Sigma)^{-1/2} \exp\!\big(-\tfrac12 (x - \mu)^\top \Sigma^{-1} (x - \mu)\big)$, for positive definite $\Sigma$.'
+  - front: 'Mahalanobis distance'
+    back: '$d_M(x) = \sqrt{(x - \mu)^\top \Sigma^{-1} (x - \mu)}$: distance measured in standard deviations along each direction. The density is constant where it is constant.'
+  - front: 'Shape of the Gaussian contours'
+    back: 'Ellipsoids with axes along the eigenvectors of $\Sigma$ and semi-axis lengths proportional to $\sqrt{\lambda_i}$.'
+  - front: 'Linear transform of a Gaussian'
+    back: 'If $x \sim \mathcal N(\mu, \Sigma)$ then $Ax + b \sim \mathcal N(A\mu + b,\ A \Sigma A^\top)$.'
+  - front: 'Conditional of a joint Gaussian, $x_1$ given $x_2$'
+    back: 'Mean $\mu_1 + \Sigma_{12}\Sigma_{22}^{-1}(x_2 - \mu_2)$, covariance $\Sigma_{11} - \Sigma_{12}\Sigma_{22}^{-1}\Sigma_{21}$ (which does not depend on the observed $x_2$).'
+  - front: 'Sampling from $\mathcal N(\mu, \Sigma)$'
+    back: 'Factor $\Sigma = LL^\top$ (Cholesky), draw $z \sim \mathcal N(0, I)$, return $\mu + Lz$.'
+  - front: 'Reparameterization trick'
+    back: 'Write $z = \mu + \sigma \odot \varepsilon$ with $\varepsilon \sim \mathcal N(0, I)$, so the randomness sits outside the parameters and gradients flow through $\mu$ and $\sigma$.'
+quiz:
+  - q: 'Which of these can be a covariance matrix?'
+    choices: ['$\begin{bmatrix} 1 & 2 \\ 2 & 1 \end{bmatrix}$', '$\begin{bmatrix} 2 & -1 \\ -1 & 2 \end{bmatrix}$', '$\begin{bmatrix} 1 & 0 \\ 0 & -1 \end{bmatrix}$', '$\begin{bmatrix} 1 & 1 \\ 0 & 1 \end{bmatrix}$']
+    answer: 1
+    explain: 'A covariance matrix must be symmetric PSD. The first has eigenvalues $3$ and $-1$ (equivalently, a correlation of $2$), the third has a negative variance, and the fourth is not symmetric. The second has eigenvalues $1$ and $3$.'
+  - q: 'With $\mu = 0$ and $\Sigma = \operatorname{diag}(4, 1)$, what is the Mahalanobis distance of $x = (2, 1)$ from the mean? (Round to 3 decimals.)'
+    numeric: 1.414
+    tol: 0.002
+    explain: '$x^\top \Sigma^{-1} x = 2^2/4 + 1^2/1 = 2$, so $d_M = \sqrt 2 \approx 1.414$. The Euclidean distance is $\sqrt 5 \approx 2.236$, but the first coordinate has standard deviation $2$, so moving 2 units along it is only "1 standard deviation".'
+  - q: '$(x_1, x_2)$ is bivariate normal with unit variances and correlation $0.6$. What is $\operatorname{Var}(x_1 \mid x_2)$?'
+    numeric: 0.64
+    explain: '$\Sigma_{11} - \Sigma_{12}\Sigma_{22}^{-1}\Sigma_{21} = 1 - 0.6^2 = 0.64$. Observing $x_2$ removes the fraction $\rho^2 = 0.36$ of the variance, whatever value $x_2$ takes.'
+  - q: 'With $\Sigma = \begin{bmatrix} 3 & 1 \\ 1 & 2 \end{bmatrix}$, what is $\operatorname{Var}(x_1 - x_2)$?'
+    numeric: 3
+    explain: 'With $a = (1, -1)$: $a^\top \Sigma a = 3 + 2 - 2 \cdot 1 = 3$. The positive covariance reduces the variance of the difference.'
+  - q: 'You have a routine for $z \sim \mathcal N(0, I)$ and the Cholesky factor $L$ of $\Sigma$ (so $\Sigma = LL^\top$). How do you draw $x \sim \mathcal N(\mu, \Sigma)$?'
+    choices: ['$x = \mu + \Sigma z$', '$x = \mu + L^\top L z$', '$x = \mu + \Sigma^{-1} z$', '$x = \mu + L z$']
+    answer: 3
+    explain: '$\operatorname{Cov}(\mu + Lz) = L I L^\top = \Sigma$. Using $\Sigma z$ would give covariance $\Sigma^2$: the matrix analogue of multiplying by the variance instead of the standard deviation.'
+  - q: 'For $\Sigma$ with eigenpairs $(\lambda_i, q_i)$, the density contours of $\mathcal N(\mu, \Sigma)$ are ellipses whose axes…'
+    choices: ['point along the $q_i$, with semi-axes proportional to $\sqrt{\lambda_i}$', 'point along the $q_i$, with semi-axes proportional to $1/\lambda_i$', 'are always aligned with the coordinate axes', 'point along the rows of $\Sigma$, with semi-axes $\Sigma_{ii}$']
+    answer: 0
+    explain: 'In the eigenbasis the quadratic form is $\sum_i y_i^2/\lambda_i$, so the level set $\sum_i y_i^2/\lambda_i = c^2$ has semi-axes $c\sqrt{\lambda_i}$ along $q_i$. Axes align with the coordinates only when $\Sigma$ is diagonal.'
+  - q: 'Why does a VAE sample its latent as $z = \mu + \sigma \odot \varepsilon$ with $\varepsilon \sim \mathcal N(0, I)$ instead of calling a sampler for $\mathcal N(\mu, \operatorname{diag}\sigma^2)$ directly?'
+    choices: ['It produces samples from a different, better distribution', 'It is the only way to sample from a Gaussian', 'It makes $z$ a differentiable function of $\mu$ and $\sigma$, so gradients can flow to the encoder', 'It removes the randomness from training']
+    answer: 2
+    explain: 'Both approaches give exactly the same distribution. The point is that, with the noise $\varepsilon$ drawn independently of the parameters, $z$ is a deterministic, differentiable function of $\mu, \sigma$ and backprop works. Randomness is still there, in $\varepsilon$.'
+exercises:
+  - id: sample-mvn
+    title: 'Sampling with a Cholesky factor'
+    prompt: 'Implement `sample_mvn(mu, Sigma, n, rng)` that returns an `(n, d)` array of samples from $\mathcal N(\mu, \Sigma)$. Use `np.linalg.cholesky(Sigma)` to get $L$, draw `Z = rng.standard_normal((n, d))`, and map each row $z$ to $\mu + Lz$ (for the whole matrix: `mu + Z @ L.T`).'
+    starter: |
+      import numpy as np
+
+      def sample_mvn(mu, Sigma, n, rng):
+          mu = np.asarray(mu, dtype=float)
+          Sigma = np.asarray(Sigma, dtype=float)
+          # TODO: Cholesky factor, standard normals, then mu + Z @ L.T
+          pass
+
+      rng = np.random.default_rng(0)
+      X = sample_mvn([1.0, -2.0], [[4.0, 2.0], [2.0, 3.0]], 50_000, rng)
+      print(X.mean(axis=0), np.cov(X.T))
+    solution: |
+      import numpy as np
+
+      def sample_mvn(mu, Sigma, n, rng):
+          mu = np.asarray(mu, dtype=float)
+          Sigma = np.asarray(Sigma, dtype=float)
+          L = np.linalg.cholesky(Sigma)
+          Z = rng.standard_normal((n, len(mu)))
+          return mu + Z @ L.T
+
+      rng = np.random.default_rng(0)
+      X = sample_mvn([1.0, -2.0], [[4.0, 2.0], [2.0, 3.0]], 50_000, rng)
+      print(X.mean(axis=0), np.cov(X.T))
+    test: |
+      import numpy as np
+      rng = np.random.default_rng(0)
+      mu = np.array([1.0, -2.0])
+      S = np.array([[4.0, 2.0], [2.0, 3.0]])
+      X = sample_mvn(mu, S, 200_000, rng)
+      assert X is not None, "sample_mvn returned None"
+      assert X.shape == (200_000, 2), f"expected shape (200000, 2), got {X.shape}"
+      assert np.allclose(X.mean(axis=0), mu, atol=0.03), f"sample mean {X.mean(axis=0)} should be close to {mu}"
+      assert np.allclose(np.cov(X.T), S, atol=0.08), f"sample covariance {np.cov(X.T)} should be close to {S}"
+      S3 = np.array([[2.0, 0.5, 0.0], [0.5, 1.0, -0.3], [0.0, -0.3, 0.5]])
+      Y = sample_mvn(np.zeros(3), S3, 200_000, rng)
+      assert np.allclose(np.cov(Y.T), S3, atol=0.05), "3-D covariance is off; did you use L (not Sigma) and L.T on the right?"
+  - id: mvn-logpdf
+    title: 'A stable Gaussian log-density'
+    prompt: 'Implement `mvn_logpdf(x, mu, Sigma)` returning $\log \mathcal N(x \mid \mu, \Sigma)$ for a single point `x`. Avoid explicit inverses and determinants: with $\Sigma = LL^\top$, solve $L y = x - \mu$ (`np.linalg.solve`), so the Mahalanobis term is $y^\top y$, and use $\log\det\Sigma = 2\sum_i \log L_{ii}$. The answer is $-\tfrac12\big(d \log 2\pi + \log\det\Sigma + y^\top y\big)$.'
+    starter: |
+      import numpy as np
+
+      def mvn_logpdf(x, mu, Sigma):
+          x = np.asarray(x, dtype=float)
+          mu = np.asarray(mu, dtype=float)
+          Sigma = np.asarray(Sigma, dtype=float)
+          # TODO: Cholesky, triangular solve, log-det from the diagonal of L
+          pass
+
+      print(mvn_logpdf([0.0, 0.0], [0.0, 0.0], np.eye(2)))  # should be -log(2*pi)
+    solution: |
+      import numpy as np
+
+      def mvn_logpdf(x, mu, Sigma):
+          x = np.asarray(x, dtype=float)
+          mu = np.asarray(mu, dtype=float)
+          Sigma = np.asarray(Sigma, dtype=float)
+          d = len(mu)
+          L = np.linalg.cholesky(Sigma)
+          y = np.linalg.solve(L, x - mu)
+          logdet = 2 * np.sum(np.log(np.diag(L)))
+          return -0.5 * (d * np.log(2 * np.pi) + logdet + y @ y)
+
+      print(mvn_logpdf([0.0, 0.0], [0.0, 0.0], np.eye(2)))
+    test: |
+      import numpy as np
+      v = mvn_logpdf([0.0, 0.0], [0.0, 0.0], np.eye(2))
+      assert v is not None, "mvn_logpdf returned None"
+      assert abs(v + np.log(2 * np.pi)) < 1e-10, f"standard 2-D normal at 0 should give -log(2 pi), got {v}"
+      v1 = mvn_logpdf([1.5], [0.5], [[4.0]])
+      ref1 = -0.5 * np.log(2 * np.pi * 4.0) - (1.0)**2 / (2 * 4.0)
+      assert abs(v1 - ref1) < 1e-10, "1-D case should match the scalar normal log-density"
+      S = np.array([[4.0, 2.0, 0.5], [2.0, 3.0, 1.0], [0.5, 1.0, 2.0]])
+      mu = np.array([1.0, 0.0, -1.0])
+      x = np.array([2.0, -1.0, 0.5])
+      r = x - mu
+      ref = -0.5 * (3 * np.log(2 * np.pi) + np.log(np.linalg.det(S)) + r @ np.linalg.inv(S) @ r)
+      assert abs(mvn_logpdf(x, mu, S) - ref) < 1e-10, "3-D log-density does not match the textbook formula"
+---
+
+## The big picture
+
+The multivariate Gaussian is the workhorse of probabilistic ML for one reason: **it is closed under everything you want to do.** Marginalize some variables, condition on others, apply a linear map, add independent Gaussian noise: the answer is always another Gaussian, with a mean and covariance you can write down. That closure is what makes Kalman filters, Gaussian processes and the analytic parts of VAEs possible.
+
+Geometrically, a Gaussian is a cloud shaped like an ellipsoid. The mean says where the cloud sits, and the covariance matrix says how it is stretched and rotated. Everything you learned about eigenvalues of symmetric matrices pays off here: the eigenvectors of $\Sigma$ are the axes of the cloud and the eigenvalues are the variances along those axes, which is also exactly what PCA computes.
+
+## Recap
+
+**Covariance matrix.** For a random vector $x \in \mathbb{R}^d$ with mean $\mu$,
+
+$$
+\Sigma = \mathbb{E}\big[(x - \mu)(x - \mu)^\top\big] = \mathbb{E}[x x^\top] - \mu\mu^\top, \qquad \Sigma_{ij} = \operatorname{Cov}(x_i, x_j).
+$$
+
+It is **symmetric**, and **positive semidefinite** because $v^\top \Sigma v = \operatorname{Var}(v^\top x) \ge 0$. It is positive definite (invertible) unless some linear combination of the coordinates is constant. The variance of any linear combination is $\operatorname{Var}(a^\top x) = a^\top \Sigma a$.
+
+<KeyIdea title="The multivariate normal density">
+For $\mu \in \mathbb{R}^d$ and a positive definite $\Sigma$,
+
+$$
+\mathcal N(x \mid \mu, \Sigma) = \frac{1}{(2\pi)^{d/2} \det(\Sigma)^{1/2}} \exp\!\Big(-\tfrac12 \underbrace{(x - \mu)^\top \Sigma^{-1} (x - \mu)}_{d_M(x)^2}\Big).
+$$
+
+The density depends on $x$ only through the squared **Mahalanobis distance** $d_M(x)^2$, so its contours are the ellipsoids $d_M(x) = c$. With $\Sigma = Q \Lambda Q^\top$, the ellipsoid axes point along the eigenvectors $q_i$ with semi-axis lengths $c\sqrt{\lambda_i}$.
+</KeyIdea>
+
+The factor $\det(\Sigma)^{1/2} = \prod_i \sqrt{\lambda_i}$ is the volume scaling of the ellipsoid, which keeps the total probability at 1. With $\Sigma = \sigma^2 I$ the Mahalanobis distance is just Euclidean distance divided by $\sigma$, and the contours are spheres.
+
+<KeyIdea title="Everything stays Gaussian">
+Partition $x = (x_1, x_2)$ with $\mu = (\mu_1, \mu_2)$ and $\Sigma = \begin{bmatrix} \Sigma_{11} & \Sigma_{12} \\ \Sigma_{21} & \Sigma_{22} \end{bmatrix}$.
+
+- **Marginal:** $x_1 \sim \mathcal N(\mu_1, \Sigma_{11})$. Just read off the block.
+- **Conditional:** $x_1 \mid x_2 \sim \mathcal N(\mu_{1 \mid 2}, \Sigma_{1 \mid 2})$ with
+
+$$
+\mu_{1 \mid 2} = \mu_1 + \Sigma_{12}\Sigma_{22}^{-1}(x_2 - \mu_2), \qquad \Sigma_{1 \mid 2} = \Sigma_{11} - \Sigma_{12}\Sigma_{22}^{-1}\Sigma_{21}.
+$$
+
+- **Linear maps:** $Ax + b \sim \mathcal N(A\mu + b,\ A\Sigma A^\top)$.
+- **Independent sums:** if $x \sim \mathcal N(\mu_x, \Sigma_x)$ and $y \sim \mathcal N(\mu_y, \Sigma_y)$ are independent, $x + y \sim \mathcal N(\mu_x + \mu_y,\ \Sigma_x + \Sigma_y)$.
+</KeyIdea>
+
+Two things to notice about the conditional. The mean shifts **linearly** in the observed $x_2$ (this is linear regression of $x_1$ on $x_2$). And the covariance **does not depend on the observed value**: it always shrinks by the same amount (a PSD matrix is subtracted).
+
+**Uncorrelated means independent, for jointly Gaussian vectors.** If $\Sigma_{12} = 0$ the density factorizes into a $x_1$ part times a $x_2$ part. This is special to the Gaussian; in general zero covariance does not imply independence.
+
+**Sampling.** Factor $\Sigma = L L^\top$ with the Cholesky decomposition ($L$ lower triangular), draw $z \sim \mathcal N(0, I)$ and set
+
+$$
+x = \mu + L z \quad\Rightarrow\quad \operatorname{Cov}(x) = L\,I\,L^\top = \Sigma .
+$$
+
+Any square root works ($Q\Lambda^{1/2}$ from the eigendecomposition too); Cholesky is the cheapest and most stable. Running the map backwards, $z = L^{-1}(x - \mu)$ **whitens** the data: it turns the ellipsoid into a sphere.
+
+**The reparameterization trick** is this sampling formula used for gradients. Instead of "sample $z \sim \mathcal N(\mu_\phi, \operatorname{diag}\sigma_\phi^2)$", write
+
+$$
+z = \mu_\phi + \sigma_\phi \odot \varepsilon, \qquad \varepsilon \sim \mathcal N(0, I).
+$$
+
+Now $z$ is a differentiable function of the parameters $\phi$, and $\nabla_\phi\,\mathbb{E}[f(z)] = \mathbb{E}_\varepsilon\big[\nabla_\phi f(\mu_\phi + \sigma_\phi \odot \varepsilon)\big]$ can be estimated by Monte Carlo with ordinary backprop.
+
+<Pitfall title="Gaussian marginals do not make a joint Gaussian">
+Let $x \sim \mathcal N(0, 1)$ and $s = \pm 1$ with equal probability, independent of $x$, and set $y = s x$. Then $y \sim \mathcal N(0, 1)$ and $\operatorname{Cov}(x, y) = \mathbb{E}[s]\,\mathbb{E}[x^2] = 0$, yet $\lvert y \rvert = \lvert x \rvert$, so they are strongly dependent, and $x + y$ equals $0$ half the time, so it is not Gaussian. The closure properties and "uncorrelated implies independent" need the vector to be **jointly** Gaussian.
+</Pitfall>
+
+<Pitfall title="Never invert the covariance explicitly">
+Computing $\Sigma^{-1}$ and $\det\Sigma$ directly is slow and numerically fragile: determinants under- or overflow in high dimensions, and nearly singular covariances give garbage inverses. Use a Cholesky factor: $\log\det\Sigma = 2\sum_i \log L_{ii}$ and $d_M^2 = \lVert L^{-1}(x - \mu) \rVert^2$ via a triangular solve. Add a small "jitter" $\epsilon I$ to $\Sigma$ if Cholesky fails.
+</Pitfall>
+
+## Worked examples
+
+<Example title="Ellipses and Mahalanobis distance">
+Let $\mu = 0$ and $\Sigma = \begin{bmatrix} 2 & 1 \\ 1 & 2 \end{bmatrix}$. Its eigenvalues are $3$ and $1$ with eigenvectors $\tfrac{1}{\sqrt2}(1, 1)$ and $\tfrac{1}{\sqrt2}(1, -1)$. So the unit Mahalanobis contour is an ellipse tilted at $45^\circ$, with semi-axis $\sqrt3 \approx 1.73$ along the diagonal $(1,1)$ and $1$ along $(1, -1)$.
+
+With $\Sigma^{-1} = \tfrac13 \begin{bmatrix} 2 & -1 \\ -1 & 2 \end{bmatrix}$, compare two points at the same Euclidean distance $\sqrt2$:
+
+$$
+(1, 1):\ \ d_M^2 = \tfrac13(2 - 1 - 1 + 2) = \tfrac23, \qquad (1, -1):\ \ d_M^2 = \tfrac13(2 + 1 + 1 + 2) = 2 .
+$$
+
+So $d_M(1,1) \approx 0.816$ and $d_M(1,-1) = \sqrt2 \approx 1.414$. The point along the stretched direction is "closer" in the statistical sense: positively correlated coordinates make $(1, 1)$ an unremarkable observation and $(1, -1)$ an unusual one. This is why Mahalanobis distance is used for anomaly detection.
+</Example>
+
+<Example title="Conditioning a bivariate normal">
+$(x_1, x_2)$ has zero mean, unit variances and correlation $0.8$: $\Sigma = \begin{bmatrix} 1 & 0.8 \\ 0.8 & 1 \end{bmatrix}$. You observe $x_2 = 1.5$. Then
+
+$$
+\mu_{1 \mid 2} = 0 + 0.8 \cdot 1^{-1} \cdot (1.5 - 0) = 1.2, \qquad \Sigma_{1 \mid 2} = 1 - 0.8 \cdot 1^{-1} \cdot 0.8 = 0.36 .
+$$
+
+So $x_1 \mid x_2 = 1.5 \sim \mathcal N(1.2,\ 0.36)$: the prediction regresses toward the mean ($1.2$ rather than $1.5$), and the standard deviation drops from $1$ to $0.6$. The same $0.36$ would hold for any observed $x_2$.
+</Example>
+
+<Example title="Sampling with a Cholesky factor">
+Target: $\mathcal N(\mu, \Sigma)$ with $\Sigma = \begin{bmatrix} 4 & 2 \\ 2 & 3 \end{bmatrix}$. Solve $LL^\top = \Sigma$ for lower-triangular $L$ entry by entry:
+
+$$
+L_{11} = \sqrt4 = 2, \quad L_{21} = 2 / L_{11} = 1, \quad L_{22} = \sqrt{3 - L_{21}^2} = \sqrt2, \qquad L = \begin{bmatrix} 2 & 0 \\ 1 & \sqrt2 \end{bmatrix}.
+$$
+
+Check: $LL^\top = \begin{bmatrix} 4 & 2 \\ 2 & 1 + 2 \end{bmatrix}$ ✓. A sample is $x = \mu + (2 z_1,\ z_1 + \sqrt2 z_2)$: the first coordinate uses $z_1$ alone, the second mixes in $z_1$ to create the covariance $2$ and adds fresh noise $z_2$ to reach variance $3$.
+</Example>
+
+## Where it shows up in ML
+
+<MLConnection>
+- **Gaussian mixture models.** $p(x) = \sum_k \pi_k\,\mathcal N(x \mid \mu_k, \Sigma_k)$ models clusters as ellipsoids. EM alternates Bayes' rule for responsibilities, $r_{ik} \propto \pi_k \mathcal N(x_i \mid \mu_k, \Sigma_k)$, with weighted mean and covariance updates. k-means is the limit with $\Sigma_k = \sigma^2 I$ and $\sigma \to 0$.
+- **Gaussian processes.** A GP says any finite set of function values is jointly Gaussian with covariance given by a kernel. Prediction is literally the conditioning formula: with training kernel matrix $K$, noise $\sigma_n^2$ and test covariances $k_*$, the posterior mean is $k_*^\top (K + \sigma_n^2 I)^{-1} y$ and the variance is $k(x_*, x_*) - k_*^\top (K + \sigma_n^2 I)^{-1} k_*$.
+- **Variational autoencoders.** The encoder outputs $\mu_\phi(x)$ and $\log\sigma_\phi^2(x)$, the latent is sampled with the reparameterization trick, and the KL term to the $\mathcal N(0, I)$ prior has the closed form $\tfrac12 \sum_j \big(\sigma_j^2 + \mu_j^2 - 1 - \log \sigma_j^2\big)$. Diffusion models likewise use $x_t = \sqrt{\bar\alpha_t}\,x_0 + \sqrt{1 - \bar\alpha_t}\,\varepsilon$, a linear-Gaussian map.
+- **Kalman filters.** In a linear-Gaussian state-space model, the predict step is a linear transform plus independent noise ($A\Sigma A^\top + Q$), and the update step is Gaussian conditioning on the new measurement. The same math powers tracking, sensor fusion and robot localization.
+- **Linear and quadratic discriminant analysis** model each class as a Gaussian; with a shared covariance the decision boundary is linear, otherwise quadratic. **Anomaly detection** flags points with large Mahalanobis distance, and **whitening** (multiplying by $L^{-1}$ or $\Lambda^{-1/2}Q^\top$) decorrelates features before training.
+- **Weight decay as a prior.** An isotropic Gaussian prior $\mathcal N(0, \tau^2 I)$ on the weights turns MAP estimation into $L_2$-regularized training; the Laplace approximation fits a Gaussian to the posterior around the optimum using the Hessian.
+</MLConnection>
+
+## Going deeper
+
+<DeepDive title="Why the contours are ellipsoids">
+Write $\Sigma = Q\Lambda Q^\top$ with orthonormal eigenvectors and positive eigenvalues, so $\Sigma^{-1} = Q\Lambda^{-1}Q^\top$. Rotate into the eigenbasis with $y = Q^\top(x - \mu)$:
+
+$$
+(x - \mu)^\top \Sigma^{-1} (x - \mu) = y^\top \Lambda^{-1} y = \sum_{i=1}^d \frac{y_i^2}{\lambda_i}.
+$$
+
+The level set $\sum_i y_i^2/\lambda_i = c^2$ is an axis-aligned ellipsoid in $y$-coordinates with semi-axes $c\sqrt{\lambda_i}$; rotating back by $Q$ tilts it so the axes lie along the eigenvectors $q_i$. In these coordinates the density also **factorizes**: $y_1, \dots, y_d$ are independent $\mathcal N(0, \lambda_i)$. That is exactly the statement that PCA decorrelates Gaussian data, and $\det\Sigma = \prod_i \lambda_i$ falls out of the change of variables.
+</DeepDive>
+
+<DeepDive title="Deriving the conditional with one trick">
+Define the "residual" $r = x_1 - \Sigma_{12}\Sigma_{22}^{-1} x_2$. As a linear function of a Gaussian vector, $(r, x_2)$ is jointly Gaussian, and
+
+$$
+\operatorname{Cov}(r, x_2) = \Sigma_{12} - \Sigma_{12}\Sigma_{22}^{-1}\Sigma_{22} = 0 .
+$$
+
+Jointly Gaussian and uncorrelated means **independent**, so conditioning on $x_2$ does not change the distribution of $r$. Its mean is $\mu_1 - \Sigma_{12}\Sigma_{22}^{-1}\mu_2$ and its covariance is
+
+$$
+\operatorname{Cov}(r) = \Sigma_{11} - 2\,\Sigma_{12}\Sigma_{22}^{-1}\Sigma_{21} + \Sigma_{12}\Sigma_{22}^{-1}\Sigma_{22}\Sigma_{22}^{-1}\Sigma_{21} = \Sigma_{11} - \Sigma_{12}\Sigma_{22}^{-1}\Sigma_{21}.
+$$
+
+Now $x_1 = r + \Sigma_{12}\Sigma_{22}^{-1}x_2$. Given $x_2$, the second term is a constant, so $x_1 \mid x_2$ is Gaussian with mean $\mu_1 + \Sigma_{12}\Sigma_{22}^{-1}(x_2 - \mu_2)$ and covariance $\Sigma_{11} - \Sigma_{12}\Sigma_{22}^{-1}\Sigma_{21}$ (the **Schur complement** of $\Sigma_{22}$). No completing the square required.
+</DeepDive>
+
+<DeepDive title="Why the reparameterization trick lowers gradient variance">
+To differentiate $J(\phi) = \mathbb{E}_{z \sim q_\phi}[f(z)]$ you have two options. The **score-function** (REINFORCE) estimator uses $\nabla_\phi J = \mathbb{E}\big[f(z)\,\nabla_\phi \log q_\phi(z)\big]$; it works for any distribution and any $f$, even non-differentiable, but it only sees the *value* of $f$, so its variance is typically large. The **reparameterized** estimator writes $z = g_\phi(\varepsilon)$ with parameter-free noise and uses $\nabla_\phi J = \mathbb{E}_\varepsilon\big[\nabla_z f(z)\,\nabla_\phi g_\phi(\varepsilon)\big]$, which uses the *gradient* of $f$ and usually has far lower variance.
+
+For a Gaussian, $g_\phi(\varepsilon) = \mu + L\varepsilon$, so $\nabla_\mu J = \mathbb{E}[\nabla_z f(z)]$. Example: for $f(z) = z^2$ and $z \sim \mathcal N(\mu, 1)$, the reparameterized single-sample gradient with respect to $\mu$ is $2(\mu + \varepsilon)$, with variance $4$, independent of $\mu$; the score-function single-sample estimate $z^2 (z - \mu)$ has a variance that grows rapidly with $\lvert\mu\rvert$.
+</DeepDive>
+
+## Practice problems
+
+<Problem level="warm-up">
+$x \sim \mathcal N(\mu, \Sigma)$ with $\mu = (1, 2)$ and $\Sigma = \begin{bmatrix} 2 & 0.5 \\ 0.5 & 1 \end{bmatrix}$. What is the distribution of $x_2$ alone? What is the distribution of $x_1 + x_2$?
+
+<Hint>Marginals: read off the block. Sums: use $a = (1, 1)$ and $a^\top \Sigma a$.</Hint>
+<Solution>
+$x_2 \sim \mathcal N(2, 1)$. With $a = (1, 1)$: mean $a^\top\mu = 3$ and variance $a^\top \Sigma a = 2 + 1 + 2 \cdot 0.5 = 4$, so $x_1 + x_2 \sim \mathcal N(3, 4)$.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Is $\begin{bmatrix} 1 & 2 \\ 2 & 1 \end{bmatrix}$ a valid covariance matrix? Find a vector $a$ that proves your answer.
+
+<Hint>Look at the eigenvalues, or find $a$ with $a^\top \Sigma a$ negative.</Hint>
+<Solution>
+No. Its eigenvalues are $3$ and $-1$. With $a = (1, -1)$, $a^\top \Sigma a = 1 + 1 - 2 \cdot 2 = -2$, which would be $\operatorname{Var}(x_1 - x_2) = -2$, impossible. (The implied correlation $2/\sqrt{1 \cdot 1} = 2$ exceeds $1$.)
+</Solution>
+</Problem>
+
+<Problem level="standard">
+$x \sim \mathcal N(0, \Sigma)$ with $\Sigma = \begin{bmatrix} 2 & 1 \\ 1 & 2 \end{bmatrix}$. Let $u = x_1 + x_2$ and $v = x_1 - x_2$. Find the joint distribution of $(u, v)$. Are $u$ and $v$ independent?
+
+<Hint>Write $(u, v) = Ax$ with $A = \begin{bmatrix} 1 & 1 \\ 1 & -1 \end{bmatrix}$ and compute $A\Sigma A^\top$.</Hint>
+<Solution>
+$A\Sigma A^\top = \begin{bmatrix} 6 & 0 \\ 0 & 2 \end{bmatrix}$, so $(u, v) \sim \mathcal N\big(0, \operatorname{diag}(6, 2)\big)$. The off-diagonal is zero and $(u, v)$ is jointly Gaussian, so $u$ and $v$ are independent. This works because the rows of $A$ are (unnormalized) eigenvectors of $\Sigma$: projecting onto the eigenvectors decorrelates, and the variances $6 = 2 \cdot 3$ and $2 = 2 \cdot 1$ are the eigenvalues times $\lVert (1, \pm 1) \rVert^2 = 2$.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+$x \sim \mathcal N(\mu, \Sigma)$ with $\mu = (1, 0)$ and $\Sigma = \begin{bmatrix} 2 & 1 \\ 1 & 1 \end{bmatrix}$. Find the distribution of $x_1$ given $x_2 = 2$.
+
+<Solution>
+$\mu_{1 \mid 2} = 1 + \tfrac{1}{1}(2 - 0) = 3$ and $\Sigma_{1 \mid 2} = 2 - \tfrac{1 \cdot 1}{1} = 1$. So $x_1 \mid x_2 = 2 \sim \mathcal N(3, 1)$. Observing $x_2$ halved the variance of $x_1$.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Compute the Cholesky factor of $\Sigma = \begin{bmatrix} 9 & 3 \\ 3 & 5 \end{bmatrix}$ by hand and use it to write a sampler for $\mathcal N(0, \Sigma)$.
+
+<Hint>$L_{11} = \sqrt{\Sigma_{11}}$, $L_{21} = \Sigma_{21}/L_{11}$, $L_{22} = \sqrt{\Sigma_{22} - L_{21}^2}$.</Hint>
+<Solution>
+$L_{11} = 3$, $L_{21} = 3/3 = 1$, $L_{22} = \sqrt{5 - 1} = 2$, so $L = \begin{bmatrix} 3 & 0 \\ 1 & 2 \end{bmatrix}$. Check: $LL^\top = \begin{bmatrix} 9 & 3 \\ 3 & 1 + 4 \end{bmatrix}$ ✓. Sampler: draw $z_1, z_2 \sim \mathcal N(0,1)$ independently and return $(3 z_1,\ z_1 + 2 z_2)$.
+</Solution>
+</Problem>
+
+<Problem level="challenge">
+Let $x \sim \mathcal N(\mu, \Sigma)$ in $d$ dimensions with $\Sigma$ positive definite. Show that $\mathbb{E}\big[(x - \mu)^\top \Sigma^{-1} (x - \mu)\big] = d$. Then argue that the squared Mahalanobis distance has a chi-squared distribution with $d$ degrees of freedom. Why does this matter for anomaly detection in high dimensions?
+
+<Hint>A scalar equals its own trace, and $\operatorname{tr}(AB) = \operatorname{tr}(BA)$. For the distribution, whiten with $z = L^{-1}(x - \mu)$.</Hint>
+<Solution>
+Using the trace trick and linearity of expectation:
+
+$$
+\mathbb{E}\big[(x - \mu)^\top \Sigma^{-1} (x - \mu)\big] = \mathbb{E}\big[\operatorname{tr}\big(\Sigma^{-1}(x - \mu)(x - \mu)^\top\big)\big] = \operatorname{tr}\big(\Sigma^{-1}\Sigma\big) = \operatorname{tr}(I_d) = d .
+$$
+
+For the distribution, with $\Sigma = LL^\top$ let $z = L^{-1}(x - \mu)$. Then $z \sim \mathcal N(0, L^{-1}\Sigma L^{-\top}) = \mathcal N(0, I)$ and $(x - \mu)^\top \Sigma^{-1}(x - \mu) = z^\top z = \sum_{i=1}^d z_i^2$, a sum of $d$ independent squared standard normals, which is $\chi^2_d$ by definition.
+
+Consequence: in high dimensions, typical points are **not** near the mean. Their squared distance concentrates around $d$ (with standard deviation $\sqrt{2d}$), so the density's peak is almost never sampled, and anomaly thresholds must come from $\chi^2_d$ quantiles rather than "distance at most 2 or 3".
+</Solution>
+</Problem>

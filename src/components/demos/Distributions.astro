@@ -1,0 +1,114 @@
+<div class="demo" data-demo="dist">
+  <div class="demo-title">🎲 Distribution explorer</div>
+  <div class="muted small">Pick a distribution, move its parameters, and draw samples to watch the histogram converge to the true density (the law of large numbers in action).</div>
+  <canvas></canvas>
+  <div class="controls">
+    <label>Distribution<select data-d>
+      <option value="normal">Normal(μ, σ)</option>
+      <option value="binomial">Binomial(n, p)</option>
+      <option value="poisson">Poisson(λ)</option>
+      <option value="exponential">Exponential(λ)</option>
+      <option value="uniform">Uniform(a, b)</option>
+      <option value="beta">Beta(α, β)</option>
+    </select></label>
+    <label><span data-pl="0"></span> = <span data-o="0"></span><input type="range" data-p="0" /></label>
+    <label><span data-pl="1"></span> = <span data-o="1"></span><input type="range" data-p="1" /></label>
+    <label>Samples<span class="row"><button type="button" class="btn small" data-s="100">+100</button><button type="button" class="btn small" data-s="1000">+1000</button><button type="button" class="btn small ghost" data-clear>Clear</button></span></label>
+  </div>
+  <div class="readout" data-readout></div>
+</div>
+<script>
+  import { setupCanvas, view, css, onResize } from '../../scripts/canvas';
+  const lgamma = (z: number): number => {
+    const g = 7, cf = [0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313, -176.61502916214059, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7];
+    if (z < 0.5) return Math.log(Math.PI / Math.abs(Math.sin(Math.PI * z))) - lgamma(1 - z);
+    z -= 1; let x = cf[0]; for (let i = 1; i < g + 2; i++) x += cf[i] / (z + i);
+    const t = z + g + 0.5; return 0.5 * Math.log(2 * Math.PI) + (z + 0.5) * Math.log(t) - t + Math.log(x);
+  };
+  const randn = () => { let u = 0; while (!u) u = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * Math.random()); };
+  const randGamma = (k: number): number => { if (k < 1) return randGamma(k + 1) * Math.random() ** (1 / k); const d = k - 1 / 3, c = 1 / Math.sqrt(9 * d);
+    for (;;) { let x, v; do { x = randn(); v = 1 + c * x; } while (v <= 0); v = v * v * v; const u = Math.random(); if (Math.log(u) < 0.5 * x * x + d - d * v + d * Math.log(v)) return d * v; } };
+  type D = { names: [string, string]; ranges: [number, number, number, number][]; discrete: boolean; pdf: (x: number, a: number, b: number) => number; sample: (a: number, b: number) => number; win: (a: number, b: number) => [number, number]; stats: (a: number, b: number) => [number, number] };
+  const DISTS: Record<string, D> = {
+    normal: { names: ['μ', 'σ'], ranges: [[-3, 3, 0.1, 0], [0.2, 3, 0.05, 1]], discrete: false,
+      pdf: (x, m, s) => Math.exp(-((x - m) ** 2) / (2 * s * s)) / (s * Math.sqrt(2 * Math.PI)), sample: (m, s) => m + s * randn(), win: () => [-8, 8], stats: (m, s) => [m, s * s] },
+    binomial: { names: ['n', 'p'], ranges: [[1, 60, 1, 20], [0, 1, 0.01, 0.3]], discrete: true,
+      pdf: (k, n, p) => (k < 0 || k > n ? 0 : Math.exp(lgamma(n + 1) - lgamma(k + 1) - lgamma(n - k + 1) + k * Math.log(p || 1e-300) + (n - k) * Math.log(1 - p || 1e-300))),
+      sample: (n, p) => { let s = 0; for (let i = 0; i < n; i++) s += Math.random() < p ? 1 : 0; return s; }, win: (n) => [-0.5, n + 0.5], stats: (n, p) => [n * p, n * p * (1 - p)] },
+    poisson: { names: ['λ', '—'], ranges: [[0.2, 25, 0.1, 4], [0, 0, 1, 0]], discrete: true,
+      pdf: (k, l) => (k < 0 ? 0 : Math.exp(k * Math.log(l) - l - lgamma(k + 1))), sample: (l) => { const L = Math.exp(-l); let k = 0, p = 1; do { k++; p *= Math.random(); } while (p > L); return k - 1; },
+      win: (l) => [-0.5, Math.ceil(l + 5 * Math.sqrt(l) + 3) + 0.5], stats: (l) => [l, l] },
+    exponential: { names: ['λ', '—'], ranges: [[0.2, 4, 0.05, 1], [0, 0, 1, 0]], discrete: false,
+      pdf: (x, l) => (x < 0 ? 0 : l * Math.exp(-l * x)), sample: (l) => -Math.log(1 - Math.random()) / l, win: (l) => [-0.2, 6 / l], stats: (l) => [1 / l, 1 / (l * l)] },
+    uniform: { names: ['a', 'b'], ranges: [[-3, 0, 0.1, -1], [0.1, 4, 0.1, 2]], discrete: false,
+      pdf: (x, a, b) => (x >= a && x <= b ? 1 / (b - a) : 0), sample: (a, b) => a + (b - a) * Math.random(), win: () => [-4, 5], stats: (a, b) => [(a + b) / 2, (b - a) ** 2 / 12] },
+    beta: { names: ['α', 'β'], ranges: [[0.3, 10, 0.1, 2], [0.3, 10, 0.1, 5]], discrete: false,
+      pdf: (x, a, b) => (x <= 0 || x >= 1 ? 0 : Math.exp((a - 1) * Math.log(x) + (b - 1) * Math.log(1 - x) + lgamma(a + b) - lgamma(a) - lgamma(b))),
+      sample: (a, b) => { const x = randGamma(a), y = randGamma(b); return x / (x + y); }, win: () => [0, 1], stats: (a, b) => [a / (a + b), (a * b) / ((a + b) ** 2 * (a + b + 1))] },
+  };
+  for (const root of document.querySelectorAll<HTMLElement>('[data-demo="dist"]')) {
+    const c = root.querySelector('canvas')!;
+    const sel = root.querySelector<HTMLSelectElement>('[data-d]')!;
+    const ps = [...root.querySelectorAll<HTMLInputElement>('[data-p]')];
+    let samples: number[] = [];
+    function configure() {
+      const D = DISTS[sel.value];
+      ps.forEach((inp, i) => {
+        const [lo, hi, st, val] = D.ranges[i];
+        Object.assign(inp, { min: lo, max: hi, step: st }); inp.value = String(val);
+        (inp.parentElement as HTMLElement).style.visibility = D.names[i] === '—' ? 'hidden' : 'visible';
+        root.querySelector(`[data-pl="${i}"]`)!.textContent = D.names[i];
+      });
+      samples = []; draw();
+    }
+    function draw() {
+      const D = DISTS[sel.value];
+      const [a, b] = ps.map((p) => Number(p.value));
+      ps.forEach((p, i) => (root.querySelector(`[data-o="${i}"]`)!.textContent = p.value));
+      const { ctx, w, h } = setupCanvas(c, 0.5);
+      const [x0, x1] = D.win(a, b);
+      let ymax = 0; const N = 400;
+      const xs = D.discrete ? Array.from({ length: Math.round(x1 - x0) }, (_, i) => Math.round(x0 + 0.5) + i) : Array.from({ length: N + 1 }, (_, i) => x0 + ((x1 - x0) * i) / N);
+      const ys = xs.map((x) => D.pdf(x, a, b)); ymax = Math.max(...ys.filter(isFinite));
+      // histogram
+      let bins: number[] = [], bw = 1, bx0 = x0;
+      if (samples.length) {
+        const nb = D.discrete ? xs.length : 40; bw = D.discrete ? 1 : (x1 - x0) / nb; bins = new Array(nb).fill(0);
+        for (const s of samples) { const k = Math.floor((s - bx0) / bw); if (k >= 0 && k < nb) bins[k]++; }
+        bins = bins.map((n) => n / (samples.length * bw)); ymax = Math.max(ymax, ...bins);
+      }
+      ymax = Math.min(ymax * 1.15 || 1, 6);
+      const v = view(w, h, x0, x1, -ymax * 0.04, ymax);
+      ctx.clearRect(0, 0, w, h);
+      ctx.strokeStyle = css('--muted'); ctx.beginPath(); ctx.moveTo(0, v.Y(0)); ctx.lineTo(w, v.Y(0)); ctx.stroke();
+      ctx.fillStyle = css('--muted'); ctx.font = '11px system-ui'; ctx.textAlign = 'center';
+      const tick = (x1 - x0) > 20 ? 5 : (x1 - x0) > 6 ? 1 : (x1 - x0) > 2 ? 0.5 : 0.1;
+      for (let t = Math.ceil(x0 / tick) * tick; t <= x1; t += tick) ctx.fillText(String(+t.toFixed(2)), v.X(t), h - 3);
+      if (bins.length) {
+        ctx.fillStyle = css('--t-core'); ctx.globalAlpha = 0.35;
+        bins.forEach((d, k) => { const L = bx0 + k * bw; ctx.fillRect(v.X(L) + 1, v.Y(d), v.X(L + bw) - v.X(L) - 2, v.Y(0) - v.Y(d)); });
+        ctx.globalAlpha = 1;
+      }
+      ctx.strokeStyle = css('--accent'); ctx.fillStyle = css('--accent'); ctx.lineWidth = 2.5;
+      if (D.discrete) xs.forEach((x, i) => { ctx.beginPath(); ctx.moveTo(v.X(x), v.Y(0)); ctx.lineTo(v.X(x), v.Y(ys[i])); ctx.stroke(); ctx.beginPath(); ctx.arc(v.X(x), v.Y(ys[i]), 3.5, 0, 7); ctx.fill(); });
+      else { ctx.beginPath(); xs.forEach((x, i) => { const y = Math.min(ys[i], ymax * 1.5); i ? ctx.lineTo(v.X(x), v.Y(y)) : ctx.moveTo(v.X(x), v.Y(y)); }); ctx.stroke(); }
+      const [m, varr] = D.stats(a, b);
+      let txt = `${D.discrete ? 'PMF' : 'PDF'}   mean = ${m.toFixed(3)}   variance = ${varr.toFixed(3)}`;
+      if (samples.length) {
+        const sm = samples.reduce((s, x) => s + x, 0) / samples.length;
+        const sv = samples.reduce((s, x) => s + (x - sm) ** 2, 0) / Math.max(1, samples.length - 1);
+        txt += `   |   ${samples.length} samples: mean ≈ ${sm.toFixed(3)}, variance ≈ ${sv.toFixed(3)}`;
+      }
+      root.querySelector('[data-readout]')!.textContent = txt;
+    }
+    sel.addEventListener('change', configure);
+    ps.forEach((p) => p.addEventListener('input', () => { samples = []; draw(); }));
+    root.querySelectorAll<HTMLButtonElement>('[data-s]').forEach((btn) => btn.addEventListener('click', () => {
+      const D = DISTS[sel.value]; const [a, b] = ps.map((p) => Number(p.value));
+      for (let i = 0; i < Number(btn.dataset.s); i++) samples.push(D.sample(a, b)); draw();
+    }));
+    root.querySelector('[data-clear]')!.addEventListener('click', () => { samples = []; draw(); });
+    configure();
+    onResize(c, draw);
+  }
+</script>

@@ -1,0 +1,453 @@
+---
+title: 'Algebra & Functions'
+tier: foundations
+area: 'Algebra'
+order: 1
+summary: 'Functions, inverses, polynomials and inequalities: the vocabulary that every layer, activation and loss function is written in.'
+minutes: 35
+prerequisites: []
+origins:
+  - term: 'Algebra'
+    era: 'c. 820'
+    name: 'From the Arabic *al-jabr*, "restoring": moving a subtracted term to the other side of an equation, paired with *al-muqābala*, "balancing" (cancelling like terms on both sides). The word comes from the title of al-Khwārizmī''s book, and his own name, Latinized as *Algoritmi*, gave us "algorithm".'
+    story: 'Muḥammad ibn Mūsā al-Khwārizmī, a scholar at the House of Wisdom in Baghdad, wrote *The Compendious Book on Calculation by Completion and Balancing* around 820. It gave systematic rules for solving linear and quadratic equations, written entirely in words and justified with geometric pictures, for practical problems such as inheritance and trade. Robert of Chester''s Latin translation of 1145 carried the subject, and its name, into Europe.'
+  - term: 'Quadratic formula $x = \frac{-b \pm \sqrt{b^2-4ac}}{2a}$'
+    era: 'c. 1800 BCE – 17th century'
+    name: 'From Latin *quadratus*, "made square": the unknown appears squared, and early solutions literally completed a geometric square.'
+    story: 'Old Babylonian clay tablets (around 1800 BCE) already solve problems equivalent to quadratics with step-by-step recipes that amount to completing the square. In 628 the Indian mathematician Brahmagupta stated a general rule in words that is essentially the formula, and al-Khwārizmī sorted equations into six standard forms, solving the quadratic ones with geometric completing-the-square arguments. The compact symbolic version, with letters for the coefficients and negative roots accepted, only became possible with the symbolic algebra of Viète and Descartes in the 16th and 17th centuries.'
+  - term: 'Roots and the factor theorem'
+    era: '9th century; 1637'
+    name: '"Root" translates al-Khwārizmī''s Arabic *jidhr* ("root", as of a plant) for the unknown whose square is sought; Latin translators wrote *radix*, which survives in "radical". The factor theorem carries no person''s name.'
+    story: 'In *La Géométrie* (1637) René Descartes stated that if $a$ is a root of a polynomial, the polynomial is divisible by $x - a$, and that an equation can have as many roots as its degree. The same book fixed the habit of using $x, y, z$ for unknowns and $a, b, c$ for known quantities, which is why textbook equations still look the way they do.'
+  - term: 'Function and the notation $f(x)$'
+    era: '1673–1837'
+    name: 'From Latin *functio*, "performance, execution", from *fungi*, "to perform". Gottfried Wilhelm Leibniz (1646–1716), co-inventor of calculus, was the first to use the word in a mathematical sense.'
+    story: 'Leibniz used "function" in 1673 for quantities tied to a curve, such as its slope at a point. Johann Bernoulli recast it in 1718 as an expression built from a variable, and Leonhard Euler introduced the notation $f(x)$ in 1734. In 1837 Peter Gustav Lejeune Dirichlet argued for the modern idea: any rule that assigns one output to each input counts, whether or not there is a formula for it.'
+  - term: 'Cartesian coordinates and graphs'
+    era: '1630s'
+    name: 'Named after René Descartes (1596–1650), French philosopher and mathematician, whose Latinized name was *Cartesius*. Pierre de Fermat developed the same idea independently at the same time, but his name did not stick.'
+    story: 'Descartes (in *La Géométrie*, 1637) and Fermat (in a manuscript circulated from the mid-1630s) showed that a curve can be described by an equation linking two coordinates, so geometry problems become algebra problems and vice versa. That is what makes "the graph of $f$" and "shift the graph right by $h$" meaningful. The familiar picture of two perpendicular axes with negative values on both became standard only later.'
+  - term: 'Absolute value $\lvert x \rvert$'
+    era: '1806–1841'
+    name: 'Also called the *modulus*, from the French *module* ("unit of measure") that Jean-Robert Argand used in 1806 for the length of a complex number. The vertical-bar notation is credited to Karl Weierstrass (1815–1897), the German analyst.'
+    story: 'The idea of a size that ignores sign grew out of work on complex numbers, where Argand, and then Cauchy, needed a word for the length of a number viewed as a point in the plane. Weierstrass is usually credited with writing $\lvert x \rvert$ in an essay of 1841, although that essay was only published, possibly revised, in his collected works in 1894. The notation spread because $\lvert x - a \rvert$ reads so naturally as "the distance from $x$ to $a$", the language of the epsilon-delta definitions Weierstrass championed.'
+realLife:
+  - icon: '🌡️'
+    title: 'Converting temperatures both ways'
+    text: 'Celsius to Fahrenheit is the linear function $F = \tfrac{9}{5}C + 32$. It is one-to-one, so it has an inverse, $C = \tfrac{5}{9}(F - 32)$: water boils at $212^\circ$F, and a body temperature of $98.6^\circ$F is exactly $37^\circ$C.'
+  - icon: '🏀'
+    title: 'When the ball lands'
+    text: 'A ball tossed upward at 10 m/s from 2 m high has height $h(t) = 2 + 10t - 4.9t^2$ metres (ignoring air resistance). The vertex at $t = 10/9.8 \approx 1.02$ s gives its peak of about 7.1 m, and the quadratic formula says it hits the ground at $t \approx 2.22$ s.'
+  - icon: '🛒'
+    title: 'Stacking discounts in order'
+    text: 'A 20% sale $f(x) = 0.8x$ and a 10-euro coupon $g(x) = x - 10$ do not commute. On a 100-euro item, coupon first gives $f(g(100)) = 72$ euros, sale first gives $g(f(100)) = 70$: composition order matters at the till too.'
+  - icon: '🔩'
+    title: 'Machining tolerances'
+    text: 'A shaft specified as $10 \pm 0.05$ mm passes inspection when $\lvert d - 10 \rvert \le 0.05$, which unpacks to $9.95 \le d \le 10.05$. Engineering drawings are full of absolute-value inequalities like this one.'
+flashcards:
+  - front: 'What makes a rule $f: X \to Y$ a function?'
+    back: 'Every input in the domain $X$ gets **exactly one** output in $Y$. The **range** is the set of outputs actually hit, which can be smaller than $Y$.'
+  - front: 'Composition $(f \circ g)(x)$'
+    back: '$f(g(x))$: apply $g$ first, then $f$. In general $f \circ g \ne g \circ f$.'
+  - front: 'When does $f$ have an inverse, and what does it satisfy?'
+    back: 'When $f$ is one-to-one (no two inputs share an output). Then $f^{-1}(f(x)) = x$ on the domain and $f(f^{-1}(y)) = y$ on the range. A strictly increasing or decreasing function always qualifies.'
+  - front: 'Inverse of a composition'
+    back: '$(f \circ g)^{-1} = g^{-1} \circ f^{-1}$: undo the last step first.'
+  - front: 'Quadratic formula for $ax^2 + bx + c = 0$'
+    back: '$x = \dfrac{-b \pm \sqrt{b^2 - 4ac}}{2a}$. The discriminant $b^2 - 4ac$ tells you: two real roots if positive, one double root if zero, none (two complex) if negative.'
+  - front: 'Vertex of the parabola $ax^2 + bx + c$'
+    back: 'At $x = -\dfrac{b}{2a}$. It is the minimum if $a > 0$ and the maximum if $a < 0$.'
+  - front: 'Factor theorem'
+    back: '$p(r) = 0$ if and only if $(x - r)$ divides the polynomial $p(x)$.'
+  - front: 'Unpack $\lvert x - a \rvert < r$'
+    back: '$a - r < x < a + r$: the points within distance $r$ of $a$. And $\lvert x - a \rvert > r$ means $x < a - r$ **or** $x > a + r$.'
+  - front: 'How does $y = c\,f(x - h) + k$ move the graph of $f$?'
+    back: 'Right by $h$, up by $k$, vertical stretch by $c$ (and a flip across the $x$-axis if $c < 0$).'
+  - front: 'ReLU written with absolute values'
+    back: '$\operatorname{ReLU}(x) = \max(0, x) = \dfrac{x + \lvert x \rvert}{2}$.'
+quiz:
+  - q: 'Let $f(x) = 2x + 1$ and $g(x) = x^2$. What is $(f \circ g)(3)$?'
+    numeric: 19
+    explain: '$g(3) = 9$ first, then $f(9) = 19$. Doing it in the other order gives $(g \circ f)(3) = 7^2 = 49$.'
+  - q: 'What is the inverse of $f(x) = 3x - 6$?'
+    choices: ['$\frac{x}{3} - 6$', '$\frac{1}{3x - 6}$', '$\frac{x}{3} + 2$', '$3x + 6$']
+    answer: 2
+    explain: 'Solve $y = 3x - 6$ for $x$: $x = (y + 6)/3 = y/3 + 2$. Note that $\frac{1}{3x-6}$ is the reciprocal $1/f$, which is not the inverse.'
+  - q: 'What is the domain of $h(x) = \sqrt{4 - x^2}$ over the reals?'
+    choices: ['$x \ge 2$', '$-2 \le x \le 2$', 'All real numbers', '$x \le 4$']
+    answer: 1
+    explain: 'You need $4 - x^2 \ge 0$, i.e. $x^2 \le 4$, i.e. $\lvert x \rvert \le 2$.'
+  - q: 'Which set solves $\lvert 2x - 3 \rvert \le 5$?'
+    choices: ['$x \le 4$', '$x \le -1$ or $x \ge 4$', '$[-4, 1]$', '$[-1, 4]$']
+    answer: 3
+    explain: '$-5 \le 2x - 3 \le 5 \Rightarrow -2 \le 2x \le 8 \Rightarrow -1 \le x \le 4$. The "or" version is the solution of the opposite inequality.'
+  - q: 'What is the larger root of $x^2 - 5x - 14 = 0$?'
+    numeric: 7
+    explain: 'It factors as $(x - 7)(x + 2)$, so the roots are $7$ and $-2$. Check with the quadratic formula: $\frac{5 \pm \sqrt{25 + 56}}{2} = \frac{5 \pm 9}{2}$.'
+  - q: 'Which activation function is **not** invertible on all of $\mathbb{R}$?'
+    choices: ['ReLU', '$\tanh$', 'Sigmoid', 'Leaky ReLU with slope $0.01$']
+    answer: 0
+    explain: 'ReLU sends every negative input to $0$, so it is not one-to-one. The other three are strictly increasing, so each input has its own output.'
+  - q: 'Compared with the graph of $y = f(x)$, the graph of $y = f(x - 2) + 3$ is shifted…'
+    choices: ['left 2, up 3', 'right 2, up 3', 'right 2, down 3', 'left 2, down 3']
+    answer: 1
+    explain: 'The new graph at $x$ shows what $f$ had at $x - 2$, so every feature appears 2 units further right. The $+3$ outside lifts it up.'
+exercises:
+  - id: stable-quadratic
+    title: 'A quadratic solver that does not lose digits'
+    prompt: 'Write `quadratic_roots(a, b, c)` returning a sorted NumPy array of the **real** roots of $ax^2 + bx + c = 0$ (length 0, 1 or 2; a double root may be returned once or twice; assume $a \ne 0$). Avoid cancellation: compute $q = -\tfrac12\big(b + \operatorname{sign}(b)\sqrt{b^2 - 4ac}\big)$ (use sign $+1$ when $b = 0$), then the roots are $q/a$ and $c/q$. Handle $q = 0$ (then $b = c = 0$ and the only root is $0$).'
+    starter: |
+      import numpy as np
+
+      def quadratic_roots(a, b, c):
+          # TODO: discriminant, then the stable formula
+          pass
+
+      print(quadratic_roots(1, -5, -14))  # expect [-2. 7.]
+    solution: |
+      import numpy as np
+
+      def quadratic_roots(a, b, c):
+          disc = b * b - 4 * a * c
+          if disc < 0:
+              return np.array([])
+          sgn = 1.0 if b >= 0 else -1.0
+          q = -0.5 * (b + sgn * np.sqrt(disc))
+          if q == 0:
+              return np.array([0.0])
+          if disc == 0:
+              return np.array([q / a])
+          return np.sort(np.array([q / a, c / q]))
+
+      print(quadratic_roots(1, -5, -14))  # expect [-2. 7.]
+    test: |
+      import numpy as np
+      r = quadratic_roots(1, -5, -14)
+      assert r is not None and np.allclose(r, [-2, 7]), f"roots of x^2-5x-14 should be [-2, 7], got {r}"
+      assert len(quadratic_roots(1, 0, 1)) == 0, "x^2+1 has no real roots"
+      r = quadratic_roots(1, -6, 9)
+      assert len(r) in (1, 2) and np.allclose(r, 3), f"x^2-6x+9 has the double root 3, got {r}"
+      r = quadratic_roots(2, 3, -2)
+      assert np.allclose(r, [-2, 0.5]), f"2x^2+3x-2 has roots -2 and 0.5, got {r}"
+      r = quadratic_roots(1, 1e8, 1)
+      small = r[np.argmin(np.abs(r))]
+      assert abs(small - (-1e-8)) / 1e-8 < 1e-9, f"small root should be -1e-8 to full precision, got {small}"
+  - id: leaky-relu-inverse
+    title: 'An invertible activation'
+    prompt: 'Normalizing flows need activations they can undo. Implement `leaky_relu(x, alpha=0.1)` (returns $x$ where $x \ge 0$ and $\alpha x$ elsewhere) and its inverse `leaky_relu_inv(y, alpha=0.1)`. Both must work elementwise on NumPy arrays.'
+    starter: |
+      import numpy as np
+
+      def leaky_relu(x, alpha=0.1):
+          # TODO
+          pass
+
+      def leaky_relu_inv(y, alpha=0.1):
+          # TODO
+          pass
+    solution: |
+      import numpy as np
+
+      def leaky_relu(x, alpha=0.1):
+          x = np.asarray(x, dtype=float)
+          return np.where(x >= 0, x, alpha * x)
+
+      def leaky_relu_inv(y, alpha=0.1):
+          y = np.asarray(y, dtype=float)
+          return np.where(y >= 0, y, y / alpha)
+    test: |
+      import numpy as np
+      x = np.array([-3.0, -0.5, 0.0, 0.2, 4.0])
+      y = leaky_relu(x)
+      assert y is not None and np.allclose(y, [-0.3, -0.05, 0.0, 0.2, 4.0]), f"leaky_relu is wrong: {y}"
+      assert np.allclose(leaky_relu_inv(y), x), "leaky_relu_inv(leaky_relu(x)) should give x back"
+      rng = np.random.default_rng(0)
+      z = rng.normal(size=1000) * 5
+      assert np.allclose(leaky_relu(leaky_relu_inv(z, 0.2), 0.2), z), "f(f_inv(y)) should give y back"
+---
+
+## The big picture
+
+A neural network is a function. So is every layer inside it, every activation, every loss and every learning-rate schedule. Most "I'm stuck on this derivation" moments are really algebra moments: composing two maps in the wrong order, forgetting where a function is defined, or flipping an inequality sign.
+
+This topic is a fast refresh of that toolkit: what a function is, how to compose and invert functions, how to handle polynomials and absolute values, and how graphs move when you tweak a formula. Each of these maps onto something you already use, from piecewise-linear ReLU networks to invertible layers in normalizing flows.
+
+## Recap
+
+### Functions, domain and range
+
+A **function** $f: X \to Y$ assigns to every input $x$ in the **domain** $X$ exactly one output $f(x)$ in the **codomain** $Y$. The **range** (or image) is the set of outputs actually produced. For $f(x) = x^2$ on $\mathbb{R}$, the codomain is $\mathbb{R}$ but the range is $[0, \infty)$.
+
+When a formula is given without a domain, the domain is "everywhere the formula makes sense": no division by zero, no square roots of negatives, no logs of non-positive numbers.
+
+### Composition
+
+$$
+(f \circ g)(x) = f(g(x)).
+$$
+
+Read it right to left: $g$ acts first. A deep network is a long composition, $f_L \circ \dots \circ f_2 \circ f_1$. Order matters: with $f(x) = x + 1$ and $g(x) = 2x$, $f(g(x)) = 2x + 1$ but $g(f(x)) = 2x + 2$.
+
+### Inverses
+
+<KeyIdea title="Inverse functions">
+$f$ has an inverse $f^{-1}$ exactly when it is **one-to-one**: different inputs always give different outputs. Then
+
+$$
+f^{-1}(f(x)) = x \quad \text{and} \quad f(f^{-1}(y)) = y,
+$$
+
+and the domain of $f^{-1}$ is the range of $f$. To find it, solve $y = f(x)$ for $x$.
+</KeyIdea>
+
+Graphically, $f^{-1}$ is $f$ reflected across the line $y = x$. A quick test for one-to-one on an interval: if $f$ is strictly increasing (or strictly decreasing) there, it is invertible there. Inverting a composition reverses the order: $(f \circ g)^{-1} = g^{-1} \circ f^{-1}$, just like taking off shoes before socks.
+
+### Polynomials and factoring
+
+A polynomial $p(x) = a_n x^n + \dots + a_1 x + a_0$ of degree $n$ has at most $n$ real roots. The **factor theorem** says $p(r) = 0$ exactly when $(x - r)$ is a factor, so finding one root lets you divide it out and shrink the problem.
+
+<KeyIdea title="The quadratic formula">
+The roots of $ax^2 + bx + c = 0$ (with $a \ne 0$) are
+
+$$
+x = \frac{-b \pm \sqrt{b^2 - 4ac}}{2a}.
+$$
+
+The **discriminant** $\Delta = b^2 - 4ac$ decides the count: two real roots if $\Delta > 0$, a double root if $\Delta = 0$, no real roots if $\Delta < 0$. The parabola's vertex sits at $x = -b/(2a)$.
+</KeyIdea>
+
+**Factoring patterns worth memorizing**
+
+| Pattern | Factored form |
+|---|---|
+| Difference of squares | $a^2 - b^2 = (a - b)(a + b)$ |
+| Perfect square | $a^2 \pm 2ab + b^2 = (a \pm b)^2$ |
+| Sum and product of roots | $x^2 - (r_1 + r_2)x + r_1 r_2 = (x - r_1)(x - r_2)$ |
+| Difference of cubes | $a^3 - b^3 = (a - b)(a^2 + ab + b^2)$ |
+| Completing the square | $ax^2 + bx + c = a\big(x + \tfrac{b}{2a}\big)^2 + c - \tfrac{b^2}{4a}$ |
+
+### Absolute value and inequalities
+
+$\lvert x \rvert$ is the distance from $x$ to $0$, so $\lvert x - a \rvert$ is the distance from $x$ to $a$. That turns absolute-value inequalities into interval statements:
+
+$$
+\lvert x - a \rvert < r \iff a - r < x < a + r, \qquad \lvert x - a \rvert > r \iff x < a - r \ \text{ or } \ x > a + r.
+$$
+
+Two rules for any inequality: you may add the same thing to both sides freely, but **multiplying or dividing by a negative number flips the direction**. For polynomial inequalities, factor, find the roots, and check the sign on each interval between them.
+
+### Transformations of graphs
+
+| Formula | Effect on the graph of $f$ |
+|---|---|
+| $f(x) + k$ | shift up by $k$ |
+| $f(x - h)$ | shift **right** by $h$ |
+| $c\,f(x)$ | vertical stretch by $c$ (flip if $c < 0$) |
+| $f(bx)$ | horizontal squeeze by $b$ (for $b > 1$) |
+| $-f(x)$ | reflect across the $x$-axis |
+| $f(-x)$ | reflect across the $y$-axis |
+
+A neuron $\sigma(wx + b)$ is exactly this: the weight $w$ squeezes or stretches the activation horizontally and the bias shifts it, which is how a network places its "kinks" and "steps" where it needs them.
+
+<Pitfall title="Classic algebra slips">
+- $f^{-1}(x)$ is the inverse function, **not** $1/f(x)$.
+- $\sqrt{x^2} = \lvert x \rvert$, not $x$. Forgetting this loses the negative solutions.
+- Dividing an inequality by a negative number (or by a variable that might be negative) flips its direction.
+- $f(x - 2)$ moves the graph **right**, not left. The minus sign is counterintuitive.
+</Pitfall>
+
+## Worked examples
+
+<Example title="Finding an inverse, with its domain">
+Invert $f(x) = \dfrac{2x + 1}{x - 3}$ on its domain $x \ne 3$.
+
+Set $y = \frac{2x + 1}{x - 3}$ and solve for $x$:
+
+$$
+y(x - 3) = 2x + 1 \;\Rightarrow\; yx - 2x = 3y + 1 \;\Rightarrow\; x = \frac{3y + 1}{y - 2}.
+$$
+
+So $f^{-1}(y) = \frac{3y + 1}{y - 2}$, defined for $y \ne 2$. That tells you the range of $f$ is all reals except $2$: as $x \to \pm\infty$, $f(x) \to 2$ but never reaches it.
+
+Check with $x = 0$: $f(0) = -\tfrac13$ and $f^{-1}(-\tfrac13) = \frac{-1 + 1}{-\tfrac13 - 2} = 0$ ✓.
+</Example>
+
+<Example title="Solving inequalities by sign analysis">
+**(a)** Solve $x^2 - x - 6 < 0$. Factor: $(x - 3)(x + 2) < 0$. The roots $-2$ and $3$ split the line into three intervals. The product is negative only when the two factors have opposite signs, which happens between the roots: $-2 < x < 3$.
+
+**(b)** Solve $\lvert x - 1 \rvert \ge 2$. The points at distance at least $2$ from $1$ are $x \le -1$ or $x \ge 3$.
+</Example>
+
+<Example title="Why networks need a nonlinearity">
+Take two "layers" $f(x) = 2x + 1$ and $g(x) = -3x + 4$. Composing them gives
+
+$$
+g(f(x)) = -3(2x + 1) + 4 = -6x + 1,
+$$
+
+which is just another affine function. Stacking affine maps never buys you anything new. Now put a ReLU in between:
+
+$$
+g(\operatorname{ReLU}(f(x))) = \begin{cases} -6x + 1 & \text{if } x \ge -\tfrac12, \\ 4 & \text{if } x < -\tfrac12. \end{cases}
+$$
+
+The kink sits where $f(x) = 0$, at $x = -\tfrac12$. One ReLU created a piecewise-linear function with a bend, and many ReLUs can bend a function as often as needed.
+</Example>
+
+## Where it shows up in ML
+
+<MLConnection>
+- **Layers are compositions.** A network computes $f_L \circ \dots \circ f_1$, and backpropagation is the chain rule applied to that composition in reverse order.
+- **Activation functions are just functions.** Sigmoid has range $(0, 1)$, so it fits probabilities. $\tanh$ has range $(-1, 1)$. ReLU, $\max(0, x)$, is piecewise linear, so every ReLU network computes a **piecewise-linear** function of its input.
+- **Invertibility matters in normalizing flows.** A flow pushes simple noise through a chain of invertible layers $z \mapsto x$. Sampling runs the chain forward; computing the likelihood of data runs it backward, so each layer must have an inverse (plus a tractable Jacobian determinant). Leaky ReLU is invertible; plain ReLU is not.
+- **Absolute values and kinks in losses.** The L1 loss $\lvert y - \hat y \rvert$, the hinge loss $\max(0, 1 - y\,\hat y)$ of SVMs and the Huber loss are all piecewise functions built from these pieces.
+- **Quadratics are everywhere.** Squared error is a quadratic in the prediction, and the vertex formula is why the mean minimizes it (see the practice problems).
+</MLConnection>
+
+## Going deeper
+
+<DeepDive title="Deriving the quadratic formula by completing the square">
+Divide $ax^2 + bx + c = 0$ by $a$ and move the constant over:
+
+$$
+x^2 + \frac{b}{a}x = -\frac{c}{a}.
+$$
+
+Add $\big(\tfrac{b}{2a}\big)^2$ to both sides so the left side becomes a perfect square:
+
+$$
+\Big(x + \frac{b}{2a}\Big)^2 = \frac{b^2}{4a^2} - \frac{c}{a} = \frac{b^2 - 4ac}{4a^2}.
+$$
+
+Take square roots (both signs) and subtract $\tfrac{b}{2a}$:
+
+$$
+x = -\frac{b}{2a} \pm \frac{\sqrt{b^2 - 4ac}}{2a}.
+$$
+
+The same trick shows the vertex is at $x = -b/(2a)$: the squared term is smallest (zero) there. Completing the square reappears later when you manipulate Gaussian exponents.
+</DeepDive>
+
+<DeepDive title="Every ReLU network is piecewise linear">
+Claim: a network built from affine maps and ReLUs computes a continuous piecewise-linear function.
+
+- An affine map $x \mapsto Wx + b$ is linear on one piece (everything).
+- ReLU applied coordinatewise is linear on each region where the sign pattern of its inputs is fixed.
+- Composing two piecewise-linear functions is again piecewise linear: on each region where both are linear, the composition is a composition of affine maps, which is affine.
+
+By induction over the layers, the whole network is piecewise linear, and continuous because every piece is. Each new ReLU can add more "bends", which is why depth lets networks carve the input space into a huge number of linear regions.
+</DeepDive>
+
+<DeepDive title="The textbook quadratic formula can lose all its digits">
+For $x^2 + 10^8 x + 1 = 0$ the roots are about $-10^8$ and $-10^{-8}$. The formula computes the small root as $\frac{-b + \sqrt{b^2 - 4ac}}{2a}$, which subtracts two numbers that agree in almost every digit. In 64-bit floating point this gives about $-7.45 \times 10^{-9}$: a 25% error.
+
+The fix uses the fact that the product of the roots is $c/a$. Compute the "safe" root, where the signs add instead of cancel, with
+
+$$
+q = -\tfrac12\big(b + \operatorname{sign}(b)\sqrt{b^2 - 4ac}\big),
+$$
+
+and then the roots are $q/a$ and $c/q$. Algebraically identical, numerically far better. This is your first taste of numerical stability, which matters a lot in ML (log-sum-exp, softmax, variance computations).
+</DeepDive>
+
+## Practice problems
+
+<Problem level="warm-up">
+Let $f(x) = x^2 + 1$ and $g(x) = 3x - 2$. Find $(f \circ g)(x)$ and $(g \circ f)(x)$.
+
+<Solution>
+$(f \circ g)(x) = (3x - 2)^2 + 1 = 9x^2 - 12x + 5$.
+
+$(g \circ f)(x) = 3(x^2 + 1) - 2 = 3x^2 + 1$.
+
+They differ, as composition usually does.
+</Solution>
+</Problem>
+
+<Problem level="warm-up">
+Find the domain and range of $h(x) = \sqrt{x - 1} + 2$, and its inverse.
+
+<Hint>A square root is defined for non-negative inputs and returns non-negative outputs.</Hint>
+<Solution>
+Domain: $x \ge 1$. Since $\sqrt{x - 1} \ge 0$, the range is $y \ge 2$.
+
+Solve $y = \sqrt{x - 1} + 2$: $y - 2 = \sqrt{x - 1}$, so $x = (y - 2)^2 + 1$. Thus $h^{-1}(y) = (y - 2)^2 + 1$ with domain $y \ge 2$. The domain restriction matters: without it, $(y-2)^2 + 1$ would not be one-to-one.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Factor $p(x) = x^3 - 6x^2 + 11x - 6$ completely.
+
+<Hint>Try small integers that divide the constant term $6$. Is $p(1) = 0$?</Hint>
+<Solution>
+$p(1) = 1 - 6 + 11 - 6 = 0$, so $(x - 1)$ is a factor. Dividing gives $p(x) = (x - 1)(x^2 - 5x + 6)$, and the quadratic factors as $(x - 2)(x - 3)$. So
+
+$$
+p(x) = (x - 1)(x - 2)(x - 3).
+$$
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Solve $\lvert 3x + 1 \rvert > 5$.
+
+<Solution>
+Either $3x + 1 > 5$, giving $x > \tfrac43$, or $3x + 1 < -5$, giving $x < -2$. The solution is $x < -2$ or $x > \tfrac43$.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+The **softsign** activation is $f(x) = \dfrac{x}{1 + \lvert x \rvert}$. Find its range and its inverse.
+
+<Hint>Handle $x \ge 0$ and $x < 0$ separately, then look for one formula that covers both.</Hint>
+<Solution>
+For $x \ge 0$: $y = \frac{x}{1 + x}$ takes values in $[0, 1)$, and solving gives $x = \frac{y}{1 - y}$.
+
+For $x < 0$: $y = \frac{x}{1 - x}$ takes values in $(-1, 0)$, and solving gives $x = \frac{y}{1 + y}$.
+
+The range is $(-1, 1)$, and both cases combine into
+
+$$
+f^{-1}(y) = \frac{y}{1 - \lvert y \rvert}, \qquad -1 < y < 1.
+$$
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Given data points $a_1, \dots, a_n$, find the $w$ that minimizes the squared error $L(w) = \sum_{i=1}^n (w - a_i)^2$.
+
+<Hint>Expand: $L(w)$ is a quadratic $Aw^2 + Bw + C$. Where is its vertex?</Hint>
+<Solution>
+Expanding, $L(w) = n w^2 - 2\big(\sum_i a_i\big) w + \sum_i a_i^2$. This is an upward parabola ($n > 0$), minimized at its vertex:
+
+$$
+w^\star = -\frac{B}{2A} = \frac{2\sum_i a_i}{2n} = \frac{1}{n}\sum_{i=1}^n a_i.
+$$
+
+The mean minimizes squared error. (The median minimizes the sum of absolute errors, which is why L1 losses are more robust to outliers.)
+</Solution>
+</Problem>
+
+<Problem level="challenge">
+Show that $\operatorname{ReLU}(x) - \operatorname{ReLU}(-x) = x$ and $\operatorname{ReLU}(x) + \operatorname{ReLU}(-x) = \lvert x \rvert$. Then show that the one-hidden-layer ReLU network
+
+$$
+T(x) = \operatorname{ReLU}(x) - 2\,\operatorname{ReLU}(x - 1) + \operatorname{ReLU}(x - 2)
+$$
+
+is a "tent": $0$ for $x \le 0$, rising linearly to $1$ at $x = 1$, falling back to $0$ at $x = 2$, and $0$ after that.
+
+<Hint>Check each formula on the intervals cut out by the kinks at $0$, $1$ and $2$.</Hint>
+<Solution>
+For $x \ge 0$: $\operatorname{ReLU}(x) = x$ and $\operatorname{ReLU}(-x) = 0$, so the difference is $x$ and the sum is $x = \lvert x \rvert$. For $x < 0$: the values are $0$ and $-x$, so the difference is $x$ and the sum is $-x = \lvert x \rvert$.
+
+For the tent, check each interval:
+
+- $x \le 0$: all three ReLUs are $0$, so $T = 0$.
+- $0 \le x \le 1$: only the first is active, $T = x$, rising from $0$ to $1$.
+- $1 \le x \le 2$: $T = x - 2(x - 1) = 2 - x$, falling from $1$ to $0$.
+- $x \ge 2$: $T = x - 2(x - 1) + (x - 2) = 0$.
+
+Sums of shifted tents like this can approximate any continuous function on an interval, which is the idea behind the universal approximation theorem for ReLU networks.
+</Solution>
+</Problem>

@@ -1,0 +1,513 @@
+---
+title: 'Probabilistic Graphical Models'
+tier: next
+area: 'Probability'
+order: 37
+summary: 'Draw a joint distribution as a graph: Bayesian networks and why they save parameters, conditional independence and explaining away, Markov random fields, variable elimination, and hidden Markov models with the forward algorithm.'
+minutes: 70
+prerequisites: [probability-and-bayes, random-variables-expectation-variance]
+origins:
+  - term: 'Bayesian network $p(x) = \prod_i p(x_i \mid \mathrm{pa}_i)$'
+    era: '1921; 1985–1988'
+    name: 'Named after Thomas Bayes (c. 1701–1761) because evidence is propagated through the network with Bayes'' rule. Judea Pearl stressed that the probabilities need not be given a subjective, "Bayesian" reading. Other names are *belief network* and *directed graphical model*.'
+    story: 'The geneticist Sewall Wright drew arrow diagrams of causes and effects ("path analysis") around 1920–1921, studying how heredity and environment shape the coat patterns of guinea pigs. Pearl, at UCLA, showed in 1982 how beliefs can be updated by passing local messages along a tree, introduced the name "Bayesian networks" in a 1985 paper, and set out the whole theory in his 1988 book *Probabilistic Reasoning in Intelligent Systems*. He received the 2011 Turing Award partly for this work.'
+  - term: 'd-separation and explaining away'
+    era: '1986–1990'
+    name: 'The *d* connotes "directional": whether a path is blocked depends on the directions of the arrows at each node, unlike plain separation in an undirected graph. *Explaining away* describes how confirming one cause "explains away" the evidence for a competing cause.'
+    story: 'Pearl and his students Thomas Verma and Dan Geiger developed d-separation in the late 1980s and proved that it finds exactly the conditional independences that a graph guarantees for every distribution that factorizes over it (published together in 1990). Pearl''s 1988 book made explaining away famous with the story of a burglar alarm that can be set off either by a burglary or by an earthquake.'
+  - term: 'Markov random field $p(x) = \frac{1}{Z} \prod_C \psi_C(x_C)$'
+    era: '1925; 1971–1974'
+    name: '*Markov* because each variable depends on all the others only through its neighbours, a spatial version of Markov''s one-step memory. A *random field* is a collection of random variables indexed by points in space, such as pixels. The normalizer $Z$ comes from the German *Zustandssumme*, "sum over states", in statistical physics.'
+    story: 'The prototype is the Ising model of magnetism, proposed by Wilhelm Lenz in 1920 and analysed in one dimension by his student Ernst Ising in his 1924 thesis (published 1925): a grid of $\pm 1$ spins that prefer to agree with their neighbours. John Hammersley and Peter Clifford proved in an unpublished 1971 manuscript that positive distributions with these local Markov properties are exactly those that factorize over the cliques of the graph; Julian Besag published a proof and statistical methods for such fields in 1974.'
+  - term: 'Hidden Markov model and the forward algorithm'
+    era: '1966–1970'
+    name: 'The states form a Markov chain that is *hidden*: you only see noisy observations they emit. The *forward* algorithm sweeps through time from the first observation to the last; a matching backward sweep gives the forward–backward algorithm.'
+    story: 'Leonard Baum and colleagues at the Institute for Defense Analyses in Princeton developed the theory in a series of papers starting with Baum and Ted Petrie in 1966, culminating in a 1970 re-estimation procedure now called the Baum–Welch algorithm, after Baum and Lloyd Welch. In the 1970s James Baker at Carnegie Mellon and Frederick Jelinek''s group at IBM applied HMMs to speech recognition, and Lawrence Rabiner''s 1989 tutorial made them a standard tool.'
+  - term: 'Naive Bayes'
+    era: '1961'
+    name: '*Naive* (also *simple* or, less kindly, *idiot''s* Bayes) because it assumes that the features are independent given the class, which is almost never literally true.'
+    story: 'Two papers from 1961 used it early on: Melvin Maron at RAND classified documents into subject categories from the words they contained, and Homer Warner and colleagues diagnosed congenital heart disease from a patient''s findings. It kept working far better than its assumption deserves; Pedro Domingos and Michael Pazzani showed in 1997 that it can pick the right class even when its probability estimates are badly off.'
+realLife:
+  - icon: '🌱'
+    title: 'Who turned on the sprinkler?'
+    text: 'The lawn is wet exactly when it rained (probability $0.2$) or the sprinkler ran (probability $0.3$, independent of rain). Seeing the wet lawn raises $P(\text{sprinkler})$ from $0.3$ to $0.3/0.44 \approx 0.68$, but learning that it rained drops it straight back to $0.3$: the rain explains the wet lawn away.'
+  - icon: '🩺'
+    title: 'Diagnosis networks'
+    text: 'Medical decision-support systems such as Pathfinder for lymph-node pathology (developed around 1990) were built as Bayesian networks linking diseases to findings. A doctor enters the observed findings, and the network returns the posterior probability of each disease, along with which test would be most informative next.'
+  - icon: '🧬'
+    title: 'Finding genes in DNA'
+    text: 'Gene-finding programs such as GENSCAN (1997) treat a DNA sequence as the output of an HMM whose hidden states are regions like exons, introns and intergenic DNA, each with its own letter statistics. The most likely hidden path labels where the genes are. Profile HMMs are also how protein families are catalogued in databases like Pfam.'
+  - icon: '🗺️'
+    title: 'Snapping GPS to roads'
+    text: 'Raw GPS fixes are off by several metres, so navigation and fleet software "map-matches" them with an HMM: the hidden state is the road segment you are on, the observation is the noisy fix, and transitions favour plausible driving routes. The most likely path through the HMM is taken as the route you drove.'
+flashcards:
+  - front: 'Bayesian network factorization'
+    back: 'For a DAG, $p(x_1, \dots, x_n) = \prod_i p(x_i \mid \mathrm{pa}(x_i))$: one conditional table per node, given only its parents.'
+  - front: 'Free parameters: full joint over $n$ binary variables vs a Bayesian network'
+    back: 'Full joint: $2^n - 1$. Bayesian network: $\sum_i 2^{\lvert \mathrm{pa}(i) \rvert}$, one Bernoulli parameter per parent configuration. A chain of 10 binary variables needs $19$ instead of $1023$.'
+  - front: 'Chain $A \to B \to C$ and fork $A \leftarrow B \to C$'
+    back: '$A$ and $C$ are dependent in general, but $A \perp C \mid B$: observing the middle node blocks the path.'
+  - front: 'Collider $A \to B \leftarrow C$'
+    back: '$A \perp C$ marginally, but they become dependent once $B$ (or a descendant of $B$) is observed. This is **explaining away**.'
+  - front: 'Markov blanket of a node in a Bayesian network'
+    back: 'Its parents, its children, and its children''s other parents. Given its Markov blanket, a node is independent of everything else.'
+  - front: 'Markov random field (undirected model)'
+    back: '$p(x) = \frac1Z \prod_C \psi_C(x_C)$ with nonnegative potentials on cliques and partition function $Z = \sum_x \prod_C \psi_C(x_C)$. Separation in the graph implies conditional independence.'
+  - front: 'Variable elimination in one sentence'
+    back: 'Push each sum as far inside the product as possible and sum variables out one at a time. The cost is exponential only in the size of the largest intermediate factor, which depends on the elimination order.'
+  - front: 'HMM forward recursion'
+    back: '$\alpha_t(j) = p(x_{1:t}, z_t = j) = B_j(x_t) \sum_i \alpha_{t-1}(i) A_{ij}$, and $p(x_{1:T}) = \sum_j \alpha_T(j)$. Cost $O(TK^2)$ instead of $O(K^T)$.'
+  - front: 'Naive Bayes as a graphical model'
+    back: 'The class $Y$ is the only parent of every feature: $p(y, x) = p(y) \prod_j p(x_j \mid y)$. The features are conditionally independent given $Y$.'
+quiz:
+  - q: 'How many free parameters does an unrestricted joint distribution over $5$ binary variables have?'
+    numeric: 31
+    explain: 'There are $2^5 = 32$ outcomes, and their probabilities must sum to $1$, so $32 - 1 = 31$ are free.'
+  - q: 'A Bayesian network on binary variables has edges $A \to B$, $A \to C$, $B \to D$, $C \to D$. How many free parameters does it need?'
+    numeric: 9
+    explain: '$A$ has no parents ($1$), $B$ and $C$ each have one binary parent ($2$ each), and $D$ has two binary parents ($4$): $1 + 2 + 2 + 4 = 9$, compared with $2^4 - 1 = 15$ for the full joint.'
+  - q: 'In the collider $A \to C \leftarrow B$, which statement holds for every distribution that factorizes over the graph?'
+    choices: ['$A \perp B \mid C$', '$A \perp B$', '$A \perp C$', '$A \perp B$ both marginally and given $C$']
+    answer: 1
+    explain: 'Summing out $C$ gives $p(a, b) = p(a)p(b)$, so $A \perp B$. Conditioning on the collider couples the causes (explaining away), so $A \perp B \mid C$ fails in general.'
+  - q: 'An HMM has $K$ hidden states and a sequence of length $T$. What is the cost of computing $p(x_{1:T})$ with the forward algorithm?'
+    choices: ['$O(K^T)$', '$O(TK)$', '$O(T^2 K)$', '$O(TK^2)$']
+    answer: 3
+    explain: 'Each of the $T$ steps updates $K$ values, each a sum over $K$ previous states. Summing over all $K^T$ hidden paths directly is exponential.'
+  - q: 'An HMM has initial distribution $\pi = (0.6, 0.4)$ and emission probabilities $p(x_1 = \text{yes} \mid z_1) = 0.8$ for state 1 and $0.3$ for state 2. What is $p(x_1 = \text{yes})$?'
+    numeric: 0.6
+    explain: 'Sum the first forward vector: $\alpha_1 = (0.6 \cdot 0.8,\ 0.4 \cdot 0.3) = (0.48,\ 0.12)$, so $p(x_1) = 0.6$.'
+  - q: 'In a Bayesian network, which set makes a node independent of all other nodes?'
+    choices: ['Its parents', 'Its parents and children', 'Its parents, children and the children''s other parents', 'Its ancestors']
+    answer: 2
+    explain: 'That set is the Markov blanket. The co-parents are needed because each child is a collider between the node and its co-parents, and the children are observed.'
+  - q: 'An autoregressive language model computes $p(x_1, \dots, x_T) = \prod_t p(x_t \mid x_{\lt t})$. As a Bayesian network, what does this assume about conditional independence?'
+    choices: ['Nothing: it is the chain rule, a fully connected DAG', 'Each token depends only on the previous one', 'Tokens are independent given the prompt', 'Tokens are independent']
+    answer: 0
+    explain: 'The chain rule holds for every joint distribution, so the fully connected DAG makes no independence assumptions. The savings come from sharing one network across all the conditionals instead of from missing edges. A first-order Markov assumption would be the bigram model.'
+exercises:
+  - id: hmm-forward
+    title: 'The forward algorithm'
+    prompt: 'Implement `hmm_forward(pi, A, B, obs)` for an HMM with $K$ states. `pi[i]` is $p(z_1 = i)$, `A[i, j]` is $p(z_t = j \mid z_{t-1} = i)$, `B[j, m]` is $p(x_t = m \mid z_t = j)$ and `obs` is a list of observation indices. Return the array `alpha` of shape `(T, K)` with `alpha[t, j]` $= p(x_{1:t}, z_t = j)$. The likelihood of the sequence is then `alpha[-1].sum()`.'
+    starter: |
+      import numpy as np
+
+      def hmm_forward(pi, A, B, obs):
+          T, K = len(obs), len(pi)
+          alpha = np.zeros((T, K))
+          # TODO: alpha[0] = pi * B[:, obs[0]]
+          #       alpha[t] = B[:, obs[t]] * (alpha[t-1] @ A)
+          pass
+
+      pi = np.array([0.5, 0.5])
+      A = np.array([[0.7, 0.3], [0.3, 0.7]])
+      B = np.array([[0.1, 0.9], [0.8, 0.2]])  # state 0 = rain, state 1 = dry; obs 1 = umbrella
+      print(hmm_forward(pi, A, B, [1, 1, 0]))
+    solution: |
+      import numpy as np
+
+      def hmm_forward(pi, A, B, obs):
+          T, K = len(obs), len(pi)
+          alpha = np.zeros((T, K))
+          alpha[0] = pi * B[:, obs[0]]
+          for t in range(1, T):
+              alpha[t] = B[:, obs[t]] * (alpha[t - 1] @ A)
+          return alpha
+
+      pi = np.array([0.5, 0.5])
+      A = np.array([[0.7, 0.3], [0.3, 0.7]])
+      B = np.array([[0.1, 0.9], [0.8, 0.2]])  # state 0 = rain, state 1 = dry; obs 1 = umbrella
+      print(hmm_forward(pi, A, B, [1, 1, 0]))
+    test: |
+      import numpy as np
+      import itertools
+      pi = np.array([0.5, 0.5])
+      A = np.array([[0.7, 0.3], [0.3, 0.7]])
+      B = np.array([[0.1, 0.9], [0.8, 0.2]])
+      al = hmm_forward(pi, A, B, [1, 1, 0])
+      assert al is not None and np.shape(al) == (3, 2), "return an array of shape (T, K)"
+      assert np.allclose(al, [[0.45, 0.10], [0.3105, 0.041], [0.022965, 0.09748]]), f"umbrella example is wrong: {al}"
+      assert abs(al[-1].sum() - 0.120445) < 1e-9, "p(x) for the umbrella example should be 0.120445"
+      rng = np.random.default_rng(0)
+      K, M, T = 3, 4, 6
+      pi2 = rng.dirichlet(np.ones(K))
+      A2 = rng.dirichlet(np.ones(K), size=K)
+      B2 = rng.dirichlet(np.ones(M), size=K)
+      obs = list(rng.integers(0, M, size=T))
+      brute = 0.0
+      for z in itertools.product(range(K), repeat=T):
+          p = pi2[z[0]] * B2[z[0], obs[0]]
+          for t in range(1, T):
+              p *= A2[z[t - 1], z[t]] * B2[z[t], obs[t]]
+          brute += p
+      lik = hmm_forward(pi2, A2, B2, obs)[-1].sum()
+      assert abs(lik - brute) < 1e-12, f"likelihood {lik} does not match brute-force enumeration {brute}"
+  - id: explaining-away
+    title: 'Conditioning a joint table (and explaining away)'
+    prompt: 'Write `conditional(joint, query, evidence)`. `joint` is an $n$-dimensional array with `joint[x0, x1, ...]` $= p(x_0, x_1, \dots)$, `query` is an axis index, and `evidence` is a dict mapping axis indices to observed values. Return the 1-D array $p(X_{\text{query}} \mid \text{evidence})$: fix the evidence axes, sum out every other axis except the query, and normalize. The test uses it to watch explaining away happen in the burglar-alarm network.'
+    starter: |
+      import numpy as np
+
+      def conditional(joint, query, evidence):
+          # TODO: slice the evidence axes, sum out the rest, normalize
+          pass
+    solution: |
+      import numpy as np
+
+      def conditional(joint, query, evidence):
+          idx = [slice(None)] * joint.ndim
+          for ax, val in evidence.items():
+              idx[ax] = val
+          sub = joint[tuple(idx)]
+          remaining = [ax for ax in range(joint.ndim) if ax not in evidence]
+          q = remaining.index(query)
+          others = tuple(i for i in range(sub.ndim) if i != q)
+          m = sub.sum(axis=others) if others else sub
+          return m / m.sum()
+    test: |
+      import numpy as np
+      pB = np.array([0.99, 0.01])
+      pE = np.array([0.98, 0.02])
+      a1 = np.array([[0.01, 0.30], [0.90, 0.95]])  # p(A = 1 | B = b, E = e)
+      pA = np.stack([1 - a1, a1], axis=-1)
+      joint = np.einsum('b,e,bea->bea', pB, pE, pA)  # axes: B, E, A
+      r = conditional(joint, 0, {})
+      assert r is not None and np.allclose(r, pB), "with no evidence you should get the marginal p(B)"
+      assert np.allclose(conditional(joint, 0, {1: 1}), pB), "B and E are independent before the alarm is observed"
+      b_a = conditional(joint, 0, {2: 1})[1]
+      assert abs(b_a - 0.36549) < 1e-4, f"P(B=1 | A=1) should be about 0.3655, got {b_a}"
+      b_ae = conditional(joint, 0, {2: 1, 1: 1})[1]
+      assert abs(b_ae - 0.030995) < 1e-5, f"P(B=1 | A=1, E=1) should be about 0.0310, got {b_ae}"
+      rng = np.random.default_rng(0)
+      J = rng.random((2, 3, 2, 4)); J /= J.sum()
+      expect = J[:, 2, :, 1].sum(axis=1); expect = expect / expect.sum()
+      assert np.allclose(conditional(J, 0, {1: 2, 3: 1}), expect), "general 4-variable case is wrong"
+      expect2 = J[1].sum(axis=(1, 2)); expect2 = expect2 / expect2.sum()
+      assert np.allclose(conditional(J, 1, {0: 1}), expect2), "query on a middle axis is wrong"
+---
+
+## The big picture
+
+A joint distribution over $n$ variables is a huge table: with binary variables it has $2^n$ entries, which is hopeless to store, learn or sum over once $n$ reaches a few dozen. But real variables are rarely all tangled together. Rain affects the lawn, the lawn doesn't affect the rain, and your neighbour's sprinkler has nothing to do with either until you look at the grass. A **probabilistic graphical model** writes those facts down as a graph, and the graph turns into a factorization of the joint into small local pieces.
+
+That factorization pays off three times. It needs far fewer parameters, so it can be learned from less data. You can read conditional independences straight off the graph, including the surprising ones like *explaining away*. And it makes inference efficient: sums over exponentially many configurations become a sequence of small local sums, which is exactly what the forward algorithm for hidden Markov models does. Naive Bayes, HMMs, VAEs, diffusion models and autoregressive language models are all graphical models, even when nobody draws the graph.
+
+## Recap
+
+### Factorizing a joint distribution
+
+The chain rule holds for any joint distribution and any ordering of the variables:
+
+$$
+p(x_1, \dots, x_n) = p(x_1)\, p(x_2 \mid x_1)\, p(x_3 \mid x_1, x_2) \cdots p(x_n \mid x_1, \dots, x_{n-1}).
+$$
+
+On its own this saves nothing: the last factor is still a table over all $n$ variables. The savings come from **dropping conditioning variables** that don't matter.
+
+<KeyIdea title="Bayesian network">
+A **Bayesian network** is a directed acyclic graph (DAG) with one node per variable. It represents every distribution of the form
+
+$$
+p(x_1, \dots, x_n) = \prod_{i=1}^n p\big(x_i \mid \mathrm{pa}(x_i)\big),
+$$
+
+where $\mathrm{pa}(x_i)$ are the parents of node $i$. You specify one small **conditional probability table** (CPT) per node, and the product is automatically a valid joint distribution.
+</KeyIdea>
+
+**Parameter counting.** A variable with $K$ states and parents with $m$ joint configurations needs $m(K - 1)$ free numbers. For binary variables:
+
+| Model | Free parameters |
+|---|---|
+| Full joint over $n$ variables | $2^n - 1$ |
+| Bayesian network | $\sum_i 2^{\lvert \mathrm{pa}(i) \rvert}$ |
+| Chain $x_1 \to x_2 \to \dots \to x_n$ | $1 + 2(n-1)$ |
+| Fully independent | $n$ |
+
+For $n = 10$ the full joint needs $1023$ numbers and the chain $19$. If every node has at most $k$ parents, the count is at most $n\,2^k$: linear in $n$ instead of exponential.
+
+### Conditional independence and the three building blocks
+
+Recall that $A \perp C \mid B$ means $p(a, c \mid b) = p(a \mid b)\, p(c \mid b)$: once you know $B$, learning $C$ tells you nothing more about $A$. Every path in a DAG is built from three kinds of three-node junctions, and each behaves differently.
+
+| Structure | Picture | $A \perp C$? | $A \perp C \mid B$? |
+|---|---|---|---|
+| Chain | $A \to B \to C$ | no | **yes** |
+| Fork (common cause) | $A \leftarrow B \to C$ | no | **yes** |
+| Collider (common effect) | $A \to B \leftarrow C$ | **yes** | no |
+
+- **Chain**: smoking $\to$ tar in the lungs $\to$ cancer. If you already know the tar level, smoking adds nothing.
+- **Fork**: ice-cream sales $\leftarrow$ temperature $\to$ drownings. The two are correlated, but not once you condition on the temperature. The common cause is a **confounder**.
+- **Collider**: burglary $\to$ alarm $\leftarrow$ earthquake. Burglaries and earthquakes are independent, but once the alarm rings, learning there was an earthquake makes a burglary *less* likely. One cause **explains away** the evidence for the other. Observing a *descendant* of the collider (a neighbour phoning about the alarm) opens the path too.
+
+<KeyIdea title="d-separation (the intuitive version)">
+A path between $X$ and $Y$ is **blocked** by an observed set $Z$ if it passes through some node $m$ where either
+
+- the path goes through $m$ as a chain or fork, and $m$ is observed, or
+- $m$ is a collider on the path, and neither $m$ nor any of its descendants is observed.
+
+If **every** path between $X$ and $Y$ is blocked, they are *d-separated* by $Z$, and then $X \perp Y \mid Z$ in every distribution that factorizes over the graph. Observing a chain or fork node closes a path; observing a collider opens it.
+</KeyIdea>
+
+A useful consequence: given its **Markov blanket** (parents, children and the children's other parents), a node is independent of everything else in the network. Gibbs sampling in a Bayesian network only ever needs the Markov blanket.
+
+### Markov random fields and factor graphs
+
+Some dependencies have no natural direction: neighbouring pixels in an image, or atoms in a crystal. A **Markov random field** (undirected graphical model) uses nonnegative **potentials** on the cliques $C$ of an undirected graph:
+
+$$
+p(x) = \frac{1}{Z} \prod_{C} \psi_C(x_C), \qquad Z = \sum_{x} \prod_{C} \psi_C(x_C).
+$$
+
+Potentials are not probabilities; often $\psi_C = e^{-E_C(x_C)}$ for an energy $E_C$. The independence rule is simpler than d-separation: if every path from $X$ to $Y$ passes through an observed node, then $X \perp Y$ given those nodes. The price is the **partition function** $Z$, a sum over all configurations, which is usually intractable and is the main headache of energy-based models.
+
+A **factor graph** makes the factorization explicit: a bipartite graph with one node per variable and one node per factor, each factor connected to the variables it depends on. Both directed and undirected models can be written this way, and message-passing algorithms (sum-product, belief propagation) are most naturally stated on factor graphs.
+
+### Inference by variable elimination
+
+Inference means computing marginals or conditionals such as $p(x_q \mid \text{evidence})$. Conditioning is easy: fix the observed values. Marginalizing is the hard part. The trick is to **push sums inside the product**. For the chain $A \to B \to C \to D$:
+
+$$
+p(d) = \sum_{a,b,c} p(a)\,p(b \mid a)\,p(c \mid b)\,p(d \mid c) = \sum_c p(d \mid c) \sum_b p(c \mid b) \underbrace{\sum_a p(a)\,p(b \mid a)}_{\tau_1(b)} .
+$$
+
+Each inner sum produces a small new factor (a "message") over the remaining variables. For a chain of $n$ variables with $K$ states this costs $O(nK^2)$ instead of $O(K^n)$.
+
+<Pitfall title="Exact inference is not always cheap">
+Eliminating a variable multiplies together every factor that mentions it, and the result is a factor over all of their other variables. A bad elimination order (or a densely connected graph) creates huge intermediate tables. The cost is exponential in the size of the largest one, which for the best order is governed by the graph's **treewidth**. Trees and chains are easy; grids and densely connected networks are not, and exact inference in general Bayesian networks is NP-hard (Cooper, 1990). That is why approximate methods exist: loopy belief propagation, sampling (see the Markov chains and sampling topic) and variational inference.
+</Pitfall>
+
+### Hidden Markov models and the forward algorithm
+
+An **HMM** has hidden states $z_t \in \lbrace 1, \dots, K \rbrace$ that form a Markov chain, and each state emits an observation $x_t$:
+
+$$
+p(z_{1:T}, x_{1:T}) = p(z_1) \prod_{t=2}^T p(z_t \mid z_{t-1}) \prod_{t=1}^T p(x_t \mid z_t).
+$$
+
+It is specified by an initial distribution $\pi$, a transition matrix $A_{ij} = p(z_t = j \mid z_{t-1} = i)$ and emission probabilities $B_j(x) = p(x_t = x \mid z_t = j)$. The likelihood $p(x_{1:T})$ is a sum over $K^T$ hidden paths, but variable elimination along the chain reduces it to the **forward algorithm**:
+
+$$
+\alpha_1(j) = \pi_j B_j(x_1), \qquad \alpha_t(j) = B_j(x_t) \sum_i \alpha_{t-1}(i)\, A_{ij}, \qquad p(x_{1:T}) = \sum_j \alpha_T(j),
+$$
+
+with $\alpha_t(j) = p(x_{1:t}, z_t = j)$. In vector form, $\alpha_t = B(x_t) \odot (\alpha_{t-1} A)$. Normalizing $\alpha_t$ gives the **filtering** distribution $p(z_t \mid x_{1:t})$. Related algorithms: the backward pass gives smoothed posteriors $p(z_t \mid x_{1:T})$, **Viterbi** replaces the sum by a max to find the most likely path, and **Baum–Welch** is EM for learning $\pi, A, B$.
+
+<Pitfall title="Underflow in long sequences">
+$\alpha_t$ is a product of $t$ probabilities, so it underflows to $0$ for sequences of a few hundred steps. Rescale $\alpha_t$ to sum to $1$ at every step and add up the logs of the scaling constants to get $\log p(x_{1:T})$, or work in log space with log-sum-exp.
+</Pitfall>
+
+### Naive Bayes: the simplest Bayesian network
+
+Naive Bayes is the DAG in which the class $Y$ is the only parent of every feature:
+
+$$
+p(y, x_1, \dots, x_d) = p(y) \prod_{j=1}^d p(x_j \mid y).
+$$
+
+It is a fork with many prongs, so the features are independent *given* the class but correlated overall. The posterior $p(y \mid x) \propto p(y) \prod_j p(x_j \mid y)$ is the spam filter from the probability and Bayes topic.
+
+## Worked examples
+
+<Example title="Explaining away in numbers">
+Burglary $B$ and earthquake $E$ are independent with $P(B) = 0.01$ and $P(E) = 0.02$. The alarm $A$ has
+
+| $B$ | $E$ | $P(A = 1 \mid B, E)$ |
+|---|---|---|
+| 1 | 1 | 0.95 |
+| 1 | 0 | 0.90 |
+| 0 | 1 | 0.30 |
+| 0 | 0 | 0.01 |
+
+The joint factorizes as $p(b)\,p(e)\,p(a \mid b, e)$: $1 + 1 + 4 = 6$ parameters instead of $7$ (a small saving here, a big one in large networks). The four joint terms with the alarm on are
+
+$$
+\begin{aligned}
+P(B, E, A) &= 0.01 \cdot 0.02 \cdot 0.95 = 0.00019, & P(B, \neg E, A) &= 0.01 \cdot 0.98 \cdot 0.90 = 0.00882, \\
+P(\neg B, E, A) &= 0.99 \cdot 0.02 \cdot 0.30 = 0.00594, & P(\neg B, \neg E, A) &= 0.99 \cdot 0.98 \cdot 0.01 = 0.009702 .
+\end{aligned}
+$$
+
+They sum to $P(A) = 0.024652$.
+
+- **Alarm only**: $P(B \mid A) = (0.00019 + 0.00882)/0.024652 \approx 0.365$, up from $0.01$.
+- **Alarm and earthquake**: $P(B \mid A, E) = 0.00019/(0.00019 + 0.00594) \approx 0.031$.
+
+The earthquake doesn't make burglaries rarer in general (they are independent), yet once the alarm is observed it drags the burglary probability from $36.5\%$ down to about $3\%$. Observing the collider made its causes dependent.
+</Example>
+
+<Example title="The forward algorithm by hand">
+Each day is rainy (state 1) or dry (state 2), and you only see whether your colleague brings an umbrella. Take $\pi = (0.5, 0.5)$,
+
+$$
+A = \begin{bmatrix} 0.7 & 0.3 \\ 0.3 & 0.7 \end{bmatrix}, \qquad P(\text{umbrella} \mid \text{rain}) = 0.9, \quad P(\text{umbrella} \mid \text{dry}) = 0.2,
+$$
+
+and observations umbrella, umbrella, no umbrella.
+
+- $t = 1$: $\alpha_1 = (0.5 \cdot 0.9,\ 0.5 \cdot 0.2) = (0.45,\ 0.10)$.
+- $t = 2$: $\alpha_1 A = (0.45 \cdot 0.7 + 0.10 \cdot 0.3,\ 0.45 \cdot 0.3 + 0.10 \cdot 0.7) = (0.345,\ 0.205)$, so $\alpha_2 = (0.9 \cdot 0.345,\ 0.2 \cdot 0.205) = (0.3105,\ 0.041)$.
+- $t = 3$: $\alpha_2 A = (0.22965,\ 0.12185)$, and the no-umbrella emissions are $0.1$ and $0.8$, so $\alpha_3 = (0.022965,\ 0.09748)$.
+
+The likelihood is $p(x_{1:3}) = 0.022965 + 0.09748 = 0.120445$, which you can confirm by summing all $2^3 = 8$ hidden paths. Normalizing each $\alpha_t$ gives the filtered probability of rain: $0.818$, $0.883$, then $0.191$ after the umbrella-free day. Three steps of $K^2 = 4$ products replaced $8$ paths; with $T = 100$ it is $400$ products instead of $2^{100} \approx 10^{30}$ paths.
+</Example>
+
+<Example title="Variable elimination on a chain is matrix multiplication">
+For a chain $X_1 \to X_2 \to \dots \to X_n$ with $K$ states, write each CPT as a row-stochastic matrix $T_k$ with $(T_k)_{ij} = p(x_{k+1} = j \mid x_k = i)$. Eliminating $x_1$ gives $\tau_1 = p_1^\top T_1$, the distribution of $X_2$. Eliminating $x_2$ gives $\tau_2 = \tau_1 T_2$, and so on:
+
+$$
+p(x_n) = p_1^\top\, T_1 T_2 \cdots T_{n-1}.
+$$
+
+That is $n - 1$ vector–matrix products, $O(nK^2)$ work. Summing the full joint would touch all $K^n$ configurations. For a time-homogeneous chain this is the familiar $\mu_t = \mu_0 P^t$ of Markov chains. Eliminating in the opposite order, starting with $x_{n-1}$, multiplies $p(x_{n-1} \mid x_{n-2})$ by $p(x_n \mid x_{n-1})$ and leaves a factor over the two variables $x_{n-2}, x_n$; every later step does the same, so the work grows to $O(nK^3)$. Same answer, more work: the order matters.
+</Example>
+
+<Pitfall title="Arrows are not automatically causes">
+A Bayesian network encodes conditional independences, not causation. $A \to B \to C$, $A \leftarrow B \leftarrow C$ and $A \leftarrow B \to C$ encode exactly the same independence ($A \perp C \mid B$), so data alone cannot tell them apart. Only the collider $A \to B \leftarrow C$ is distinguishable. Reading arrows as causes needs extra assumptions or interventions, which is the subject of causal inference.
+</Pitfall>
+
+<Pitfall title="Conditioning on a collider creates fake correlations">
+If a college admits students who are strong in *either* academics or sport, then among admitted students the two talents look negatively correlated, even if they are independent in the population (Berkson's paradox). Filtering a dataset on a common effect, such as "users who churned" or "patients admitted to hospital", is conditioning on a collider and can manufacture correlations that do not exist.
+</Pitfall>
+
+## Where it shows up in ML
+
+<MLConnection>
+- **Naive Bayes** is the one-layer Bayesian network $Y \to X_j$. Its parameter count is linear in the number of features, so it trains from very little data by simple counting, and it remains a solid baseline for text classification.
+- **HMMs for sequences**: speech recognizers were built from HMMs over phone states from the 1980s until deep networks took over in the 2010s (first as hybrid DNN–HMM systems). The forward recursion lives on in the **CTC loss** used in speech and handwriting recognition, which sums over all alignments of a label sequence with a forward–backward dynamic program. Part-of-speech tagging and gene finding used the same machinery, and linear-chain CRFs (an undirected cousin) were the standard for named-entity recognition.
+- **Causal reasoning and confounders**: a confounder is a fork $X \leftarrow Z \to Y$. To estimate the effect of $X$ on $Y$ you adjust for $Z$, $p(y \mid \mathrm{do}(x)) = \sum_z p(y \mid x, z)\, p(z)$ (the backdoor adjustment), but you must *not* condition on colliders or you open a spurious path. These graph rules decide which features to control for in A/B tests, observational studies and fairness analyses.
+- **Latent-variable generative models**: a VAE is the two-node network $z \to x$ with $p(x, z) = p(z)\, p_\theta(x \mid z)$, and a diffusion model is the chain $x_T \to x_{T-1} \to \dots \to x_0$ with learned Gaussian conditionals. Because $p_\theta(x \mid z)$ is a neural network, the posterior $p(z \mid x)$ is intractable and is approximated with variational inference (its own topic).
+- **Autoregressive language models** factorize text with the chain rule, $p(x_{1:T}) = \prod_t p(x_t \mid x_{\lt t})$: a fully connected DAG with no independence assumptions at all. They avoid the exponential parameter count by *sharing* one transformer across all the conditionals instead of by deleting edges. An n-gram model is the same factorization with the edges pruned to the last $n - 1$ tokens.
+- **Energy-based models and MRFs**: Boltzmann machines, classical image denoising and segmentation with pairwise MRFs, and modern energy-based models all have the form $p(x) \propto e^{-E(x)}$, and all pay for the intractable partition function $Z$.
+</MLConnection>
+
+## Going deeper
+
+<DeepDive title="Why the three structures behave as they do">
+Each proof is one line of the factorization.
+
+**Chain** $p(a, b, c) = p(a)\,p(b \mid a)\,p(c \mid b)$. Then
+
+$$
+p(c \mid a, b) = \frac{p(a)\,p(b \mid a)\,p(c \mid b)}{p(a)\,p(b \mid a)} = p(c \mid b),
+$$
+
+so $C \perp A \mid B$.
+
+**Fork** $p(a, b, c) = p(b)\,p(a \mid b)\,p(c \mid b)$. Dividing by $p(b)$ gives $p(a, c \mid b) = p(a \mid b)\,p(c \mid b)$, so $A \perp C \mid B$.
+
+**Collider** $p(a, b, c) = p(a)\,p(c)\,p(b \mid a, c)$. Summing out $b$:
+
+$$
+p(a, c) = p(a)\,p(c) \sum_b p(b \mid a, c) = p(a)\,p(c),
+$$
+
+so $A \perp C$. But $p(a, c \mid b) = p(a)\,p(c)\,p(b \mid a, c)/p(b)$, which factorizes into a function of $a$ times a function of $c$ only if $p(b \mid a, c)$ does. For an OR gate it does not, and the alarm example shows the dependence numerically.
+
+In the chain and the fork, dependence flows *through* $B$, so observing $B$ cuts it. In the collider, $A$ and $C$ only meet *at* $B$, so they are independent until $B$ is observed. The same logic, applied junction by junction along every path, is d-separation.
+</DeepDive>
+
+<DeepDive title="Why the product of CPTs is a valid distribution">
+Order the nodes so that every parent comes before its children (a topological order exists because the graph is acyclic). The last node $x_n$ is nobody's parent, so it appears in only one factor, and summing it out gives $\sum_{x_n} p(x_n \mid \mathrm{pa}(x_n)) = 1$. What is left is the same product over the first $n - 1$ nodes, which again has a node that is nobody's parent. Repeating, the whole sum collapses to $1$.
+
+The same argument shows something useful: summing out a **leaf** of a Bayesian network leaves a Bayesian network on the remaining nodes with the same CPTs. So you can delete any variable that is neither observed nor queried nor an ancestor of one, which is often the cheapest step of inference.
+</DeepDive>
+
+<DeepDive title="Deriving the forward recursion">
+By definition $\alpha_t(j) = p(x_{1:t}, z_t = j)$. Sum over the previous state and use the HMM factorization:
+
+$$
+\begin{aligned}
+\alpha_t(j) &= \sum_i p(x_{1:t-1}, z_{t-1} = i,\ z_t = j,\ x_t) \\
+&= \sum_i p(x_{1:t-1}, z_{t-1} = i)\; p(z_t = j \mid z_{t-1} = i)\; p(x_t \mid z_t = j) \\
+&= B_j(x_t) \sum_i \alpha_{t-1}(i)\, A_{ij}.
+\end{aligned}
+$$
+
+The second line uses two conditional independences that d-separation reads off the graph: $z_t$ depends on the past only through $z_{t-1}$ (a chain), and $x_t$ depends on everything else only through $z_t$. This is variable elimination with the order $z_1, z_2, \dots, z_{T}$: eliminating $z_{t-1}$ produces the message $\alpha_t$.
+
+Replacing $\sum_i$ by $\max_i$ (and remembering the argmax) gives Viterbi, because max distributes over products just like sum does. Running the analogous recursion backwards gives $\beta_t(i) = p(x_{t+1:T} \mid z_t = i)$, and then $p(z_t = i \mid x_{1:T}) = \alpha_t(i)\beta_t(i)/p(x_{1:T})$.
+</DeepDive>
+
+## Practice problems
+
+<Problem level="warm-up">
+Write down the factorization of the joint for the DAG with edges $A \to C$, $B \to C$, $C \to D$, $B \to E$, and count its free parameters if all variables are binary. Compare with the full joint.
+
+<Hint>One factor per node, conditioned on its parents. A binary node with $k$ binary parents needs $2^k$ numbers.</Hint>
+<Solution>
+$p(a, b, c, d, e) = p(a)\,p(b)\,p(c \mid a, b)\,p(d \mid c)\,p(e \mid b)$. Parameters: $1 + 1 + 4 + 2 + 2 = 10$, versus $2^5 - 1 = 31$ for the full joint.
+</Solution>
+</Problem>
+
+<Problem level="warm-up">
+Name the structure (chain, fork or collider) and say whether the two outer variables become independent when you observe the middle one:
+
+1. Rain $\to$ wet road $\to$ accidents.
+2. Talent $\to$ hired $\leftarrow$ connections.
+3. Hot day $\to$ ice-cream sales and hot day $\to$ sunburn.
+
+<Solution>
+1. Chain. Observing the road condition makes rain and accidents independent (in this model).
+2. Collider. Talent and connections start out independent, but among people who were hired they become dependent: a hire with weak connections probably has strong talent.
+3. Fork with the hot day as the common cause. Ice-cream sales and sunburn are correlated, but independent given the weather.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Use the DAG from the first problem ($A \to C$, $B \to C$, $C \to D$, $B \to E$). Decide each statement with d-separation:
+
+1. $A \perp B$
+2. $A \perp B \mid D$
+3. $A \perp E \mid B$
+4. $A \perp E \mid D$
+
+<Hint>The only path between $A$ and $E$ is $A \to C \leftarrow B \to E$. Check each middle node: is it a collider, and is it (or a descendant) observed?</Hint>
+<Solution>
+1. **True.** The only path $A \to C \leftarrow B$ has the collider $C$, and neither $C$ nor its descendant $D$ is observed.
+2. **False.** $D$ is a descendant of the collider $C$, so observing it opens the path.
+3. **True.** On $A \to C \leftarrow B \to E$, the collider $C$ is unobserved (blocked), and $B$ is an observed fork (blocked as well).
+4. **False.** Observing $D$ opens the collider $C$, and the fork $B$ is unobserved, so the whole path is open.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Two fair coins are tossed independently, and a bell rings if at least one shows heads. Compute $P(\text{coin 1 heads})$, then $P(\text{coin 1 heads} \mid \text{bell})$, then $P(\text{coin 1 heads} \mid \text{bell, coin 2 heads})$ and $P(\text{coin 1 heads} \mid \text{bell, coin 2 tails})$. Which structure is this, and what do the numbers show?
+
+<Solution>
+Unconditionally $1/2$. The bell rings in $3$ of $4$ equally likely outcomes (HH, HT, TH), and coin 1 is heads in $2$ of them, so $P(H_1 \mid \text{bell}) = 2/3$. Given the bell and $H_2$, the outcomes HH and TH remain, so $P = 1/2$: coin 2 fully explains the bell, and coin 1 drops back to its prior. Given the bell and $T_2$, only HT remains, so $P = 1$. It is a collider (coin 1 $\to$ bell $\leftarrow$ coin 2): the coins are independent, but given the bell, coin 2 changes what you believe about coin 1.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+For the umbrella HMM of the worked example ($\pi = (0.5, 0.5)$, $A$ with $0.7$ on the diagonal, $P(\text{umbrella} \mid \text{rain}) = 0.9$, $P(\text{umbrella} \mid \text{dry}) = 0.2$), the observations are no umbrella, then umbrella. Compute $\alpha_1$, $\alpha_2$, the likelihood, and the filtered probability that day 2 is rainy.
+
+<Hint>The no-umbrella emissions are $0.1$ (rain) and $0.8$ (dry).</Hint>
+<Solution>
+$\alpha_1 = (0.5 \cdot 0.1,\ 0.5 \cdot 0.8) = (0.05,\ 0.4)$. Then $\alpha_1 A = (0.05 \cdot 0.7 + 0.4 \cdot 0.3,\ 0.05 \cdot 0.3 + 0.4 \cdot 0.7) = (0.155,\ 0.295)$, so $\alpha_2 = (0.9 \cdot 0.155,\ 0.2 \cdot 0.295) = (0.1395,\ 0.059)$. The likelihood is $0.1985$, and $P(\text{rain on day 2} \mid x_{1:2}) = 0.1395/0.1985 \approx 0.703$. The dry first day pulls this below the $0.818$ you would get from a single umbrella observation on its own.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+A naive Bayes classifier has a binary class and $d = 30$ binary features. How many free parameters does it have? How many would a full joint distribution over the class and features need? What does the gap tell you about the data each model needs?
+
+<Solution>
+Naive Bayes: $1$ for $p(y)$ plus $2$ per feature (one Bernoulli for each class), so $1 + 2 \cdot 30 = 61$. The full joint over $31$ binary variables needs $2^{31} - 1 = 2{,}147{,}483{,}647$. With a realistic dataset most of the $2^{31}$ cells would never be observed, so the full table cannot be estimated, while $61$ counts can be estimated well from a few hundred examples. The independence assumption trades some bias for an enormous reduction in variance.
+</Solution>
+</Problem>
+
+<Problem level="challenge">
+A pairwise Markov random field has a hub variable $H$ connected to $n$ leaves $X_1, \dots, X_n$, all with $K$ states: $p(h, x) \propto \prod_{i=1}^n \psi_i(h, x_i)$. Compare two elimination orders for computing the partition function $Z$: (a) eliminate the leaves first, then $H$; (b) eliminate $H$ first. How big are the intermediate factors, and how much work does each take for $K = 2$, $n = 30$?
+
+<Hint>Eliminating a variable multiplies every factor that mentions it, and the result depends on all of their other variables.</Hint>
+<Solution>
+(a) Leaf $X_i$ appears only in $\psi_i$, so eliminating it gives a message $m_i(h) = \sum_{x_i} \psi_i(h, x_i)$, a table of size $K$ that costs $K^2$ operations. After all leaves, $Z = \sum_h \prod_i m_i(h)$. Total work $O(nK^2)$: about $30 \cdot 4 = 120$ multiply-adds for $K = 2$, $n = 30$.
+
+(b) $H$ appears in every factor, so eliminating it first produces
+
+$$
+\tau(x_1, \dots, x_n) = \sum_h \prod_i \psi_i(h, x_i),
+$$
+
+a table over all $n$ leaves with $K^n$ entries: $2^{30} \approx 1.07 \times 10^9$ for $K = 2$. The graph is a tree, and the good order never creates a factor with more than one variable, but a bad order destroys the structure. Choosing an elimination order that keeps factors small is the central practical problem of exact inference (and finding the optimal order is itself NP-hard in general).
+</Solution>
+</Problem>

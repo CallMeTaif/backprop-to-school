@@ -1,0 +1,304 @@
+---
+title: 'Eigenvalues & Eigenvectors'
+tier: core
+area: 'Linear Algebra'
+order: 16
+summary: 'The special directions a matrix only stretches, and why they explain PCA, PageRank, stability and the conditioning of every optimization problem.'
+minutes: 50
+prerequisites: [matrices-and-transformations, determinants]
+origins:
+  - term: 'Eigenvalue and eigenvector $Av = \lambda v$'
+    era: '1904'
+    name: 'From the German *eigen*, "own" or "characteristic": an eigenvector is one of the matrix''s own directions. The *eigen* terms are associated with David Hilbert (1862–1943); English also used "proper", "characteristic" and Sylvester''s "latent" values before the half-German "eigenvalue" won out in the mid-20th century.'
+    story: 'The idea is much older than the name: Leonhard Euler found the principal axes of a rotating rigid body in the 18th century, and vibrating systems were analysed in terms of independent modes. Hilbert used *Eigenwert* ("own value") and *Eigenfunktion* in his work on integral equations from 1904, and the vocabulary spread with the eigenvalue problems of quantum mechanics in the 1920s.'
+  - term: 'Characteristic equation $\det(A - \lambda I) = 0$'
+    era: '1770s–1820s'
+    name: 'Augustin-Louis Cauchy called it *l''équation caractéristique*, the characteristic equation, because its roots characterize the matrix. It was also called the *secular equation*, from the Latin *saeculum*, "age" or "century", because it arose in the study of slow, long-term ("secular") changes in planetary orbits.'
+    story: 'Joseph-Louis Lagrange and Pierre-Simon Laplace, asking whether the solar system is stable over very long times, reduced the slow drift of planetary orbits to systems of linear differential equations whose behaviour is governed by the roots of exactly this kind of determinant equation. Cauchy treated it in general in the late 1820s; the title of his 1829 paper still refers to the secular inequalities of the planets.'
+  - term: 'Spectral theorem $A = Q \Lambda Q^\top$'
+    era: '1820s; 1904–1910'
+    name: '*Spectrum* is Latin for "appearance" or "image"; its use for the set of eigenvalues goes back to David Hilbert''s 1904–1910 work on integral equations. The name fits well: in quantum mechanics, eigenvalues of the energy operator determine the frequencies of atomic spectral lines.'
+    story: 'In the late 1820s Cauchy proved that a real symmetric matrix has only real eigenvalues and can be brought to diagonal form by a rotation, generalizing the principal axes of ellipses, ellipsoids and rotating bodies. Hilbert and his school extended the result to infinite-dimensional symmetric operators, and by the 1930s "the spectral theorem" was a central result of functional analysis and of the mathematics of quantum mechanics.'
+  - term: 'Power iteration'
+    era: '1929'
+    name: 'Named for applying ever higher powers $A^k$ of the matrix to a vector. It is also called the von Mises iteration, after the Austrian-born applied mathematician Richard von Mises (1883–1953).'
+    story: 'Von Mises and Hilda Pollaczek-Geiringer described the method in 1929 in a paper on practical methods for solving equations. Its appeal is that it needs nothing but matrix–vector products, so it works for matrices far too large to factor, which is why it reappears in PageRank and in the spectral-norm estimates used inside neural network training.'
+  - term: 'PageRank'
+    era: '1998'
+    name: 'Named after Larry Page, who co-founded Google with Sergey Brin; the name also suits a method that ranks web pages.'
+    story: 'Brin and Page, then graduate students at Stanford, described in 1998 a ranking in which a page is important if important pages link to it, which makes the scores the dominant eigenvector of a damped link matrix. The idea had precursors in sociology and citation analysis, such as Leo Katz''s 1953 status index and Gabriel Pinski and Francis Narin''s 1976 influence weights for scientific journals. Power iteration made it computable for a matrix with billions of rows.'
+realLife:
+  - icon: '🎸'
+    title: 'Harmonics of a guitar string'
+    text: 'The shapes a string vibrates in on its own (half a sine wave, a full one, one and a half, ...) are eigenvectors of its stiffness, and the eigenvalues fix their frequencies at $f, 2f, 3f, \dots$. An open A string at 110 Hz also rings at 220, 330 and 440 Hz; touching it lightly at the midpoint silences every mode that moves there, leaving the even ones, so it sounds an octave higher.'
+  - icon: '🦠'
+    title: 'When an outbreak takes off'
+    text: 'Split a population into groups and let $K_{ij}$ be the average number of people in group $i$ infected by one case in group $j$. The epidemic grows when the dominant eigenvalue of $K$, the basic reproduction number $R_0$, exceeds $1$. With $K = \begin{bmatrix} 0.8 & 0.6 \\ 0.6 & 0.8 \end{bmatrix}$ neither group sustains spread on its own, yet $R_0 = 1.4$.'
+  - icon: '📱'
+    title: 'The flipping phone trick'
+    text: 'An object''s inertia tensor is a symmetric $3 \times 3$ matrix, and its orthogonal eigenvectors are the principal axes. Toss a phone spinning about the axis with the largest or the smallest eigenvalue and it spins cleanly; spin it about the middle one and it keeps flipping over in mid-air (the intermediate axis theorem).'
+  - icon: '🎲'
+    title: 'Monopoly''s busiest square'
+    text: 'Moving around the board is a Markov chain with a matrix $P$ of move probabilities between squares. The long-run share of turns spent on each square is the eigenvector for eigenvalue $1$ (a left eigenvector, $\pi^\top P = \pi^\top$), and it shows Jail is the most occupied square, thanks to the Go to Jail square, the cards and rolling three doubles.'
+flashcards:
+  - front: 'Definition of an eigenvector $v$ of $A$'
+    back: 'A **nonzero** vector with $Av = \lambda v$ for some scalar $\lambda$ (its eigenvalue).'
+  - front: 'Characteristic equation'
+    back: '$\det(A - \lambda I) = 0$. Its roots are the eigenvalues.'
+  - front: 'Sum and product of the eigenvalues of $A$'
+    back: '$\sum_i \lambda_i = \operatorname{tr}(A)$ and $\prod_i \lambda_i = \det(A)$.'
+  - front: 'Spectral theorem (real symmetric $A$)'
+    back: '$A = Q \Lambda Q^\top$ with $Q$ orthogonal and $\Lambda$ real diagonal: real eigenvalues, orthonormal eigenvectors.'
+  - front: 'Diagonalization $A = PDP^{-1}$ makes powers easy'
+    back: '$A^k = P D^k P^{-1}$, so only the diagonal entries get raised to the $k$.'
+  - front: 'Positive definite in terms of eigenvalues'
+    back: 'Symmetric $A$ is positive definite iff all $\lambda_i > 0$ (semidefinite iff all $\lambda_i \ge 0$).'
+  - front: 'Eigenvalues of a triangular matrix'
+    back: 'The diagonal entries.'
+quiz:
+  - q: 'Which of these is an eigenvector of $A = \begin{bmatrix} 2 & 0 \\ 0 & 5 \end{bmatrix}$?'
+    choices: ['$(1, 1)$', '$(0, 3)$', '$(1, -1)$', '$(0, 0)$']
+    answer: 1
+    explain: '$A(0,3) = (0,15) = 5\,(0,3)$. The zero vector is never an eigenvector by definition, and $(1,\pm1)$ get stretched unevenly so they change direction.'
+  - q: 'A $3\times 3$ matrix has eigenvalues $2, -1, 4$. What is $\det(A)$?'
+    numeric: -8
+    explain: 'The determinant is the product of the eigenvalues: $2 \cdot (-1) \cdot 4 = -8$.'
+  - q: 'The same matrix: what is $\operatorname{tr}(A)$?'
+    numeric: 5
+    explain: 'The trace is the sum of the eigenvalues: $2 - 1 + 4 = 5$.'
+  - q: 'If $Av = 3v$, what is $A^2 v$?'
+    choices: ['$3v$', '$6v$', '$9v$', 'It depends on $A$']
+    answer: 2
+    explain: '$A^2 v = A(3v) = 3Av = 9v$. In general $A^k v = \lambda^k v$.'
+  - q: 'A $2\times 2$ rotation by $90^\circ$ has how many real eigenvalues?'
+    choices: ['0', '1', '2', 'Infinitely many']
+    answer: 0
+    explain: 'Every nonzero vector changes direction under a $90^\circ$ rotation. The characteristic polynomial $\lambda^2 + 1$ has roots $\pm i$.'
+  - q: 'The largest eigenvalue of $\begin{bmatrix} 2 & 1 \\ 1 & 2 \end{bmatrix}$ is…'
+    numeric: 3
+    explain: '$\det(A-\lambda I) = (2-\lambda)^2 - 1 = 0 \Rightarrow \lambda = 1, 3$. The eigenvector for $3$ is $(1,1)$.'
+exercises:
+  - id: power-iteration
+    title: 'Power iteration'
+    prompt: 'Implement `power_iteration(A, n_iter=200)` that returns `(lam, v)`: the dominant eigenvalue (largest in absolute value) and a **unit-norm** eigenvector. Start from a vector of ones, repeatedly multiply by $A$ and normalize, then estimate $\lambda$ with the Rayleigh quotient $v^\top A v$.'
+    starter: |
+      import numpy as np
+
+      def power_iteration(A, n_iter=200):
+          v = np.ones(A.shape[0])
+          # TODO: repeat v <- A v / ||A v||, then return (v @ A @ v, v)
+          pass
+
+      A = np.array([[2.0, 1.0], [1.0, 2.0]])
+      print(power_iteration(A))
+    solution: |
+      import numpy as np
+
+      def power_iteration(A, n_iter=200):
+          v = np.ones(A.shape[0])
+          for _ in range(n_iter):
+              w = A @ v
+              v = w / np.linalg.norm(w)
+          return v @ A @ v, v
+
+      A = np.array([[2.0, 1.0], [1.0, 2.0]])
+      print(power_iteration(A))
+    test: |
+      import numpy as np
+      A = np.array([[2.0, 1.0], [1.0, 2.0]])
+      lam, v = power_iteration(A)
+      assert abs(lam - 3) < 1e-6, f"expected eigenvalue 3, got {lam}"
+      assert abs(np.linalg.norm(v) - 1) < 1e-6, "v must have unit norm"
+      assert np.allclose(A @ v, lam * v, atol=1e-6), "v is not an eigenvector"
+      B = np.array([[4.0, 1.0, 0.0], [1.0, 3.0, 1.0], [0.0, 1.0, 2.0]])
+      lam_b, v_b = power_iteration(B, 500)
+      assert abs(lam_b - np.linalg.eigvalsh(B).max()) < 1e-6, "wrong dominant eigenvalue for the 3x3 test"
+  - id: matrix-power
+    title: 'Fast matrix powers via diagonalization'
+    prompt: 'Write `matrix_power_eig(A, k)` that computes $A^k$ using $A = PDP^{-1}$ (`np.linalg.eig`) instead of multiplying $k$ times. Return a real array.'
+    starter: |
+      import numpy as np
+
+      def matrix_power_eig(A, k):
+          # TODO: eigendecompose, raise the eigenvalues to the k, rebuild
+          pass
+    solution: |
+      import numpy as np
+
+      def matrix_power_eig(A, k):
+          lam, P = np.linalg.eig(A)
+          Ak = P @ np.diag(lam ** k) @ np.linalg.inv(P)
+          return np.real_if_close(Ak).real
+    test: |
+      import numpy as np
+      A = np.array([[1.0, 1.0], [1.0, 0.0]])  # Fibonacci matrix
+      F = matrix_power_eig(A, 10)
+      assert np.allclose(F, np.linalg.matrix_power(A, 10)), "A^10 is wrong"
+      assert round(F[0, 1]) == 55, "the off-diagonal of the Fibonacci matrix^10 should be F_10 = 55"
+      S = np.array([[2.0, 1.0], [1.0, 2.0]])
+      assert np.allclose(matrix_power_eig(S, 5), np.linalg.matrix_power(S, 5))
+---
+
+## The big picture
+
+Most vectors change direction when you multiply them by a matrix. A few special ones don't: they only get **stretched, shrunk or flipped**. Those are the eigenvectors, and the stretch factor is the eigenvalue. If you know them, you know what the matrix *does*: a messy linear map becomes "scale by $\lambda_1$ along this axis, by $\lambda_2$ along that one".
+
+<Demo name="matrix-transform" />
+
+## Recap
+
+<KeyIdea title="Definition">
+A nonzero vector $v$ is an **eigenvector** of a square matrix $A$ with **eigenvalue** $\lambda$ if
+
+$$
+A v = \lambda v .
+$$
+</KeyIdea>
+
+Rearranging gives $(A - \lambda I)v = 0$. A *nonzero* solution exists only when $A - \lambda I$ is singular, so
+
+$$
+\det(A - \lambda I) = 0 \qquad \text{(the characteristic equation)}.
+$$
+
+For an $n \times n$ matrix this is a degree-$n$ polynomial in $\lambda$, so there are $n$ eigenvalues counted with multiplicity, possibly complex.
+
+**Facts worth memorizing**
+
+| Fact | Formula |
+|---|---|
+| Trace | $\operatorname{tr}(A) = \sum_i \lambda_i$ |
+| Determinant | $\det(A) = \prod_i \lambda_i$ |
+| Powers | $A^k v = \lambda^k v$ |
+| Inverse | $A^{-1} v = \tfrac{1}{\lambda} v$ (if $A$ is invertible) |
+| Shift | $(A + cI)v = (\lambda + c)v$ |
+| Triangular $A$ | eigenvalues = diagonal entries |
+
+**Diagonalization.** If $A$ has $n$ linearly independent eigenvectors, stack them as the columns of $P$ and the eigenvalues in $D$:
+
+$$
+A = P D P^{-1}, \qquad A^k = P D^k P^{-1}.
+$$
+
+**Symmetric matrices are the nice case** (the spectral theorem): if $A = A^\top$ then all eigenvalues are real, the eigenvectors can be chosen orthonormal, and
+
+$$
+A = Q \Lambda Q^\top, \qquad Q^\top Q = I .
+$$
+
+Covariance matrices, Hessians and Gram matrices are all symmetric, which is why this case shows up everywhere in ML.
+
+## Worked examples
+
+<Example title="A 2×2 by hand">
+Find the eigenvalues and eigenvectors of $A = \begin{bmatrix} 4 & 1 \\ 2 & 3 \end{bmatrix}$.
+
+$$
+\det(A - \lambda I) = (4-\lambda)(3-\lambda) - 2 = \lambda^2 - 7\lambda + 10 = (\lambda - 5)(\lambda - 2).
+$$
+
+- $\lambda = 5$: $(A - 5I)v = \begin{bmatrix} -1 & 1 \\ 2 & -2 \end{bmatrix} v = 0 \Rightarrow v = (1, 1)$.
+- $\lambda = 2$: $(A - 2I)v = \begin{bmatrix} 2 & 1 \\ 2 & 1 \end{bmatrix} v = 0 \Rightarrow v = (1, -2)$.
+
+Check: trace $= 7 = 5 + 2$ ✓ and determinant $= 10 = 5 \cdot 2$ ✓.
+</Example>
+
+<Example title="Why the Fibonacci numbers grow like the golden ratio">
+$\begin{bmatrix} F_{n+1} \\ F_n \end{bmatrix} = \begin{bmatrix} 1 & 1 \\ 1 & 0 \end{bmatrix}^n \begin{bmatrix} 1 \\ 0 \end{bmatrix}$. The eigenvalues are the roots of $\lambda^2 - \lambda - 1 = 0$, namely $\varphi = \tfrac{1+\sqrt5}{2} \approx 1.618$ and $\psi = \tfrac{1-\sqrt5}{2} \approx -0.618$. Since $|\psi| < 1$, the $\psi^n$ part dies out and $F_n \approx \varphi^n / \sqrt5$. **The dominant eigenvalue sets the long-run growth rate.** The same idea underlies power iteration and PageRank.
+</Example>
+
+<Pitfall>
+Not every matrix is diagonalizable. The shear $\begin{bmatrix} 1 & 1 \\ 0 & 1 \end{bmatrix}$ has the double eigenvalue $1$ but only **one** eigenvector direction, $(1, 0)$. Repeated eigenvalues are the warning sign. Symmetric matrices never have this problem.
+</Pitfall>
+
+## Where it shows up in ML
+
+<MLConnection>
+- **PCA**: the principal components are the eigenvectors of the covariance matrix $\Sigma$, and each eigenvalue is the variance captured along its direction.
+- **Optimization**: near a minimum the loss looks like $\tfrac12 x^\top H x$. The Hessian's eigenvalues are the curvatures, and the **condition number** $\lambda_{\max}/\lambda_{\min}$ decides how slowly gradient descent zig-zags. Gradient descent is stable only if the learning rate satisfies $\eta < 2/\lambda_{\max}$.
+- **RNNs**: backpropagating through time multiplies by $W^\top$ (times activation derivatives) over and over. For a linear RNN, gradients blow up when the spectral radius $\max_i |\lambda_i|$ exceeds $1$ and vanish when it is below $1$. That is the classic exploding/vanishing gradient problem.
+- **Graphs**: PageRank is the dominant eigenvector of a transition matrix. Spectral clustering uses eigenvectors of the graph Laplacian.
+</MLConnection>
+
+<DeepDive title="Proof: symmetric matrices have real eigenvalues and orthogonal eigenvectors">
+Let $A = A^\top$ be real and $Av = \lambda v$ with $v \ne 0$, possibly complex. Take the conjugate transpose: $\bar v^\top A = \bar\lambda \bar v^\top$. Then
+
+$$
+\lambda\, \bar v^\top v = \bar v^\top A v = \bar\lambda\, \bar v^\top v .
+$$
+
+Since $\bar v^\top v = \|v\|^2 > 0$, we get $\lambda = \bar\lambda$, so $\lambda$ is real.
+
+For orthogonality, let $Av_1 = \lambda_1 v_1$ and $Av_2 = \lambda_2 v_2$ with $\lambda_1 \ne \lambda_2$. Then
+
+$$
+\lambda_1 v_1^\top v_2 = (Av_1)^\top v_2 = v_1^\top A v_2 = \lambda_2 v_1^\top v_2 ,
+$$
+
+so $(\lambda_1 - \lambda_2)\, v_1^\top v_2 = 0$, which forces $v_1^\top v_2 = 0$. (For repeated eigenvalues you can still pick an orthonormal basis of the eigenspace; that is the full spectral theorem.)
+</DeepDive>
+
+<DeepDive title="Why power iteration converges">
+Write the start vector in the eigenbasis: $x_0 = c_1 v_1 + \dots + c_n v_n$ with $|\lambda_1| > |\lambda_2| \ge \dots$. Then
+
+$$
+A^k x_0 = \lambda_1^k \Big( c_1 v_1 + \sum_{i \ge 2} c_i (\lambda_i/\lambda_1)^k v_i \Big).
+$$
+
+Every ratio $|\lambda_i/\lambda_1| < 1$, so after normalizing, the iterate converges to $\pm v_1$ at the rate $|\lambda_2/\lambda_1|^k$, provided $c_1 \neq 0$. A small eigen-gap means slow convergence.
+</DeepDive>
+
+## Practice problems
+
+<Problem level="warm-up">
+Find the eigenvalues of $\begin{bmatrix} 3 & 7 \\ 0 & -2 \end{bmatrix}$ without computing a determinant.
+
+<Hint>What kind of matrix is it?</Hint>
+<Solution>It is upper triangular, so the eigenvalues are the diagonal entries: $3$ and $-2$.</Solution>
+</Problem>
+
+<Problem level="standard">
+Find all eigenvalues and eigenvectors of $A = \begin{bmatrix} 2 & 2 \\ 1 & 3 \end{bmatrix}$.
+
+<Hint>The trace is $5$ and the determinant is $4$, so $\lambda^2 - 5\lambda + 4 = 0$.</Hint>
+<Solution>
+$\lambda^2 - 5\lambda + 4 = (\lambda - 1)(\lambda - 4)$.
+
+- $\lambda = 4$: $\begin{bmatrix} -2 & 2 \\ 1 & -1 \end{bmatrix} v = 0 \Rightarrow v = (1, 1)$.
+- $\lambda = 1$: $\begin{bmatrix} 1 & 2 \\ 1 & 2 \end{bmatrix} v = 0 \Rightarrow v = (2, -1)$.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Show that if $\lambda$ is an eigenvalue of an invertible $A$, then $1/\lambda$ is an eigenvalue of $A^{-1}$. Why can't $\lambda$ be $0$?
+
+<Solution>
+From $Av = \lambda v$, multiply both sides by $A^{-1}$: $v = \lambda A^{-1} v$. If $\lambda = 0$ then $Av = 0$ for a nonzero $v$, so $A$ has a nontrivial null space and is not invertible. Contradiction. So $\lambda \ne 0$, and dividing gives $A^{-1}v = \tfrac{1}{\lambda} v$.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Gradient descent on $f(x) = \tfrac12 x^\top H x$ with $H = \begin{bmatrix} 10 & 0 \\ 0 & 1 \end{bmatrix}$ uses the update $x_{k+1} = (I - \eta H)x_k$. For which learning rates $\eta$ does it converge? Which $\eta$ is fastest?
+
+<Hint>The update matrix $I - \eta H$ has eigenvalues $1 - 10\eta$ and $1 - \eta$. You need both to have absolute value below $1$.</Hint>
+<Solution>
+You need $|1 - 10\eta| < 1$ and $|1 - \eta| < 1$, which gives $0 < \eta < 0.2 = 2/\lambda_{\max}$.
+
+The convergence rate is $\max(|1 - 10\eta|, |1 - \eta|)$. It is minimized when $1 - \eta = -(1 - 10\eta)$, i.e. $\eta = 2/11$, giving the rate $9/11 \approx 0.82$. That equals $(\kappa - 1)/(\kappa + 1)$ with condition number $\kappa = 10$: **ill-conditioning slows gradient descent down.**
+</Solution>
+</Problem>
+
+<Problem level="challenge">
+Let $A$ be a real symmetric matrix. Prove that $\max_{\|x\| = 1} x^\top A x = \lambda_{\max}(A)$. (This is the Rayleigh quotient, and it is exactly why the first principal component maximizes variance.)
+
+<Hint>Write $A = Q\Lambda Q^\top$ and substitute $y = Q^\top x$. What is $\|y\|$?</Hint>
+<Solution>
+With $y = Q^\top x$ we have $\|y\| = \|x\| = 1$ because $Q$ is orthogonal. Then
+
+$$
+x^\top A x = y^\top \Lambda y = \sum_i \lambda_i y_i^2 \le \lambda_{\max} \sum_i y_i^2 = \lambda_{\max}.
+$$
+
+Equality holds when $y$ puts all its weight on the largest eigenvalue, i.e. $x$ is the corresponding eigenvector.
+</Solution>
+</Problem>

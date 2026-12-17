@@ -1,0 +1,392 @@
+---
+title: 'Numerical Stability & Floating Point'
+tier: next
+area: 'Numerical Methods'
+order: 32
+summary: 'Why correct formulas give NaN: floating-point formats, rounding, cancellation, overflow, the log-sum-exp trick, condition numbers and mixed-precision training.'
+minutes: 55
+prerequisites: [exponents-and-logarithms, linear-systems-rank-inverse, svd-and-pca]
+origins:
+  - term: 'Floating point and IEEE 754'
+    era: '1941; 1985'
+    name: 'The binary point *floats*: its position is set by the exponent, as in scientific notation, instead of being fixed at one place in the number.'
+    story: 'Konrad Zuse''s relay computers, such as the Z3 (1941), already used binary floating point. By the 1970s manufacturers rounded in different ways, so the same program could give different answers on different machines. William Kahan (born 1933) led the design of the IEEE 754 standard (1985), with its formats, rounding rules, infinities and NaNs, and received the 1989 Turing Award for his work in numerical analysis.'
+  - term: 'Condition number $\kappa(A) = \lVert A\rVert\,\lVert A^{-1}\rVert$'
+    era: '1948'
+    name: 'Alan Turing (1912–1954) coined the term in 1948: a problem is *well-conditioned* or *ill-conditioned* according to how strongly its answer reacts to small changes in the data.'
+    story: 'Working at the National Physical Laboratory on solving linear systems with the new electronic computers, Turing analysed rounding errors in Gaussian elimination and defined two condition numbers of a matrix. John von Neumann and Herman Goldstine had published a closely related error analysis in 1947, and earlier authors had used similar eigenvalue ratios, so Turing''s contribution was the name and the formal definition.'
+  - term: 'Backward error analysis and backward stability'
+    era: '1950s–1960s'
+    name: '*Backward* because instead of asking how wrong the answer is, you ask how much the input would have to change for the computed answer to be exactly right.'
+    story: 'James H. Wilkinson (1919–1986), who had worked with Turing at the National Physical Laboratory, developed this viewpoint and showed that Gaussian elimination with partial pivoting is backward stable in practice. His book *Rounding Errors in Algebraic Processes* (1963) set out the method, and he received the 1970 Turing Award. Combined with the condition number, it explains why `solve` is trustworthy even when the problem itself is sensitive.'
+  - term: 'Catastrophic cancellation and the stable variance update'
+    era: '1962–1965'
+    name: '*Catastrophic* because subtracting two nearly equal rounded numbers can wipe out all the correct digits at once, leaving mostly rounding error.'
+    story: 'The textbook shortcut $\overline{x^2} - \bar x^2$ fails exactly this way on large numbers. B. P. Welford published a one-pass update of the mean and the sum of squared deviations in 1962 that avoids the subtraction, and it is still how many libraries compute running variances. In 1965 Kahan published compensated summation, which recovers the low-order bits lost when small numbers are added to a large running sum.'
+  - term: 'bfloat16 and mixed-precision training'
+    era: '2017–2018'
+    name: 'The *b* stands for *brain*, after Google Brain, where the format was designed: it keeps float32''s 8 exponent bits and cuts the fraction to 7 bits.'
+    story: 'Google adopted bfloat16 for its TPU accelerators because neural networks tolerate coarse rounding far better than overflow. In parallel, Paulius Micikevicius and colleagues at NVIDIA and Baidu described mixed-precision training with float16 in 2017: float32 master weights, float32 accumulation and loss scaling. These recipes are now the default way large models are trained.'
+realLife:
+  - icon: '💸'
+    title: 'Why 0.1 + 0.2 ≠ 0.3'
+    text: 'Binary floats cannot store $0.1$ exactly, so in Python or JavaScript `0.1 + 0.2` gives `0.30000000000000004`. That is why banking and accounting software stores money as whole cents or as decimal numbers rather than binary floats.'
+  - icon: '🚀'
+    title: 'The Ariane 5 overflow'
+    text: 'On its first flight in 1996, Ariane 5''s guidance software converted a 64-bit float related to horizontal velocity into a 16-bit signed integer, which holds at most 32,767. The code was reused from Ariane 4, whose trajectory never produced such large values; this time the conversion overflowed, the error was not handled, and the rocket broke up about 40 seconds after liftoff.'
+  - icon: '📍'
+    title: 'GPS dilution of precision'
+    text: 'When the visible satellites are bunched in one patch of sky, the linear system that turns ranges into a position is ill-conditioned, and small ranging errors become large position errors. Receivers report this amplification as the dilution of precision (DOP): with a DOP of $1.5$ a 3 m ranging error means roughly 4.5 m of position error, with a DOP of $10$ roughly 30 m.'
+  - icon: '🎮'
+    title: 'Jittery objects in huge game worlds'
+    text: 'Games often store positions in float32, whose spacing grows with distance from the origin: about 1 mm at 10 km but about 6 cm at 1,000 km. Far from the origin, objects visibly jitter, so open-world and space games periodically re-center the world on the player (a "floating origin").'
+flashcards:
+  - front: 'Machine epsilon of float32, float16, bfloat16, float64'
+    back: 'The gap between $1$ and the next float: $2^{-23} \approx 1.19 \times 10^{-7}$, $2^{-10} \approx 9.8 \times 10^{-4}$, $2^{-7} \approx 7.8 \times 10^{-3}$, $2^{-52} \approx 2.2 \times 10^{-16}$.'
+  - front: 'Largest finite float16 vs bfloat16'
+    back: 'float16: $65504$. bfloat16: about $3.4 \times 10^{38}$, the same range as float32 (same 8 exponent bits) but far less precision.'
+  - front: 'The log-sum-exp trick'
+    back: '$\log \sum_i e^{x_i} = m + \log \sum_i e^{x_i - m}$ with $m = \max_i x_i$. The largest exponent becomes $e^0 = 1$, so nothing overflows and the sum is at least $1$.'
+  - front: 'Catastrophic cancellation'
+    back: 'Subtracting two nearly equal rounded numbers: the leading digits cancel and the relative error is amplified by roughly $(\lvert x\rvert + \lvert y\rvert)/\lvert x - y\rvert$.'
+  - front: 'Condition number of a matrix'
+    back: '$\kappa(A) = \lVert A\rVert\,\lVert A^{-1}\rVert = \sigma_{\max}/\sigma_{\min}$ (2-norm). Solving $Ax = b$ can lose about $\log_{10}\kappa(A)$ significant digits.'
+  - front: 'Why use `solve(A, b)` instead of `inv(A) @ b`?'
+    back: 'It is about $3\times$ cheaper and backward stable (tiny residual $\lVert Ax - b\rVert$). Forming the inverse adds work and rounding error and usually gives a larger residual.'
+  - front: 'What are `log1p` and `expm1` for?'
+    back: 'Accurate $\log(1 + x)$ and $e^x - 1$ for tiny $x$, where forming $1 + x$ or subtracting $1$ would throw away the digits of $x$.'
+  - front: 'Loss scaling in fp16 training'
+    back: 'Multiply the loss by $S$ (e.g. $2^{16}$) so small gradients don''t underflow in fp16, then divide the gradients by $S$ in fp32 before the update. Dynamic scaling lowers $S$ and skips the step when an inf or NaN appears.'
+quiz:
+  - q: 'What is the largest finite value representable in IEEE float16?'
+    numeric: 65504
+    explain: 'float16 has 5 exponent bits (max exponent $15$) and 10 mantissa bits: $(2 - 2^{-10}) \cdot 2^{15} = 65504$. That is why fp16 activations and losses overflow easily.'
+  - q: 'Which 16-bit format has (essentially) the same dynamic range as float32?'
+    choices: ['float16', 'bfloat16', 'int16', 'None of them']
+    answer: 1
+    explain: 'bfloat16 keeps float32''s 8 exponent bits and cuts the mantissa to 7 bits. It rarely overflows or underflows (so it usually needs no loss scaling) but carries only 2 to 3 significant decimal digits.'
+  - q: 'Compute $\log(e^{1000} + e^{1000})$. (3 decimals)'
+    numeric: 1000.693
+    tol: 0.001
+    explain: 'With the log-sum-exp trick: $1000 + \log(1 + 1) = 1000 + \ln 2 \approx 1000.693$. A naive evaluation overflows to $\infty$.'
+  - q: 'For any vector $x$ and scalar $c$, $\mathrm{softmax}(x - c\mathbf 1)$ equals…'
+    choices: ['$\mathrm{softmax}(x)$', '$e^{-c}\,\mathrm{softmax}(x)$', '$\mathrm{softmax}(x) - c$', '$\mathrm{softmax}(x)/c$']
+    answer: 0
+    explain: 'The factor $e^{-c}$ appears in the numerator and in every term of the denominator, so it cancels. That shift invariance is what licenses subtracting the max.'
+  - q: 'A design matrix $X$ has condition number $10^3$. What is the condition number of $X^\top X$ (the matrix in the normal equations)?'
+    numeric: 1000000
+    explain: 'The singular values of $X^\top X$ are the squares of those of $X$, so $\kappa(X^\top X) = \kappa(X)^2 = 10^6$. That is why least squares solvers use QR or the SVD instead of forming $X^\top X$.'
+  - q: 'In float32, what does `1 + 1e-8 == 1` evaluate to?'
+    choices: ['False, because $1 + 10^{-8} \gt 1$', 'It raises an underflow error', 'True, because $10^{-8}$ is below half of float32 epsilon', 'It depends on the CPU']
+    answer: 2
+    explain: 'float32 epsilon is about $1.19 \times 10^{-7}$, so the closest float to $1 + 10^{-8}$ is $1$ itself. The small number is not too small to represent on its own; it is lost when added to $1$.'
+  - q: 'Why do mixed-precision recipes keep a float32 master copy of the weights?'
+    choices: ['GPUs cannot multiply float16 matrices', 'It halves memory use', 'float16 cannot represent negative weights', 'A small update such as $10^{-4}$ added to a weight near $1$ rounds away in float16']
+    answer: 3
+    explain: 'Near $1$ the float16 spacing is about $9.8 \times 10^{-4}$, so $1 + 10^{-4}$ rounds back to $1$ and the update is lost. Accumulating updates in float32 avoids this. (The master copy costs memory, it does not save it.)'
+exercises:
+  - id: stable-logsumexp-softmax
+    title: 'Stable log-sum-exp and softmax'
+    prompt: 'Implement `logsumexp(x)` and `softmax(x)` over the **last axis** of a NumPy array (1-D or 2-D), using the max-subtraction trick so they never overflow. `logsumexp` returns an array with the last axis removed; `softmax` returns an array of the same shape whose last axis sums to $1$.'
+    starter: |
+      import numpy as np
+
+      def logsumexp(x):
+          x = np.asarray(x, dtype=float)
+          # TODO: subtract the max along the last axis, exponentiate, sum, log, add the max back
+          pass
+
+      def softmax(x):
+          x = np.asarray(x, dtype=float)
+          # TODO
+          pass
+    solution: |
+      import numpy as np
+
+      def logsumexp(x):
+          x = np.asarray(x, dtype=float)
+          m = np.max(x, axis=-1, keepdims=True)
+          return (m + np.log(np.sum(np.exp(x - m), axis=-1, keepdims=True)))[..., 0]
+
+      def softmax(x):
+          x = np.asarray(x, dtype=float)
+          z = x - np.max(x, axis=-1, keepdims=True)
+          e = np.exp(z)
+          return e / np.sum(e, axis=-1, keepdims=True)
+    test: |
+      import numpy as np
+      import warnings
+      warnings.simplefilter("error")  # any overflow warning fails the test
+      assert abs(logsumexp(np.array([1000.0, 1001.0, 1002.0])) - 1002.4076059644444) < 1e-9, "logsumexp([1000,1001,1002]) should be about 1002.4076"
+      assert abs(logsumexp(np.array([-1000.0, -1000.0])) - (-1000 + np.log(2))) < 1e-9, "logsumexp must not underflow to -inf for very negative inputs"
+      rng = np.random.default_rng(0)
+      X = rng.normal(size=(4, 5))
+      assert np.allclose(logsumexp(X), np.log(np.exp(X).sum(axis=1))), "logsumexp disagrees with the naive formula on small inputs"
+      assert logsumexp(X).shape == (4,), "logsumexp should drop the last axis"
+      S = softmax(X * 500)
+      assert S.shape == X.shape and np.all(np.isfinite(S)), "softmax must stay finite for large inputs"
+      assert np.allclose(S.sum(axis=1), 1), "softmax rows must sum to 1"
+      assert np.allclose(softmax(np.array([1.0, 2.0, 3.0])), [0.09003057, 0.24472847, 0.66524096]), "softmax([1,2,3]) is wrong"
+      assert np.allclose(softmax(np.array([1000.0, 1001.0, 1002.0])), softmax(np.array([0.0, 1.0, 2.0]))), "softmax should be shift invariant"
+  - id: stable-bce-with-logits
+    title: 'Binary cross-entropy from logits'
+    prompt: 'Implement `bce_with_logits(z, y)` returning the **mean** binary cross-entropy $-\big[y \log\sigma(z) + (1-y)\log(1-\sigma(z))\big]$ for logits `z` and labels `y` in $\lbrace 0, 1 \rbrace$, without ever computing $\sigma(z)$ explicitly. Use the stable form $\max(z, 0) - z y + \operatorname{log1p}(e^{-\lvert z\rvert})$.'
+    starter: |
+      import numpy as np
+
+      def bce_with_logits(z, y):
+          z = np.asarray(z, dtype=float)
+          y = np.asarray(y, dtype=float)
+          # TODO: use max(z, 0) - z*y + log1p(exp(-|z|)), then average
+          pass
+    solution: |
+      import numpy as np
+
+      def bce_with_logits(z, y):
+          z = np.asarray(z, dtype=float)
+          y = np.asarray(y, dtype=float)
+          return np.mean(np.maximum(z, 0) - z * y + np.log1p(np.exp(-np.abs(z))))
+    test: |
+      import numpy as np
+      import warnings
+      warnings.simplefilter("error")
+      assert abs(bce_with_logits([0.0], [1.0]) - np.log(2)) < 1e-12, "z = 0 should give log 2"
+      assert abs(bce_with_logits([1000.0], [1.0])) < 1e-12, "a confident correct prediction should cost about 0"
+      assert abs(bce_with_logits([-1000.0], [1.0]) - 1000.0) < 1e-9, "a confident wrong prediction with z = -1000 should cost 1000, not inf"
+      rng = np.random.default_rng(0)
+      z = rng.normal(size=50) * 3
+      y = (rng.random(50) < 0.5).astype(float)
+      p = 1 / (1 + np.exp(-z))
+      naive = -np.mean(y * np.log(p) + (1 - y) * np.log(1 - p))
+      assert abs(bce_with_logits(z, y) - naive) < 1e-10, "should match the naive formula on moderate logits"
+---
+
+## The big picture
+
+Your derivation can be perfect and your code still print `nan`. Computers store real numbers with a fixed number of significant bits, so every operation rounds, very large results overflow to `inf`, very small ones underflow to `0`, and subtracting nearly equal numbers throws away most of the digits you had. Deep learning makes this worse on purpose: it trains in 16-bit formats with only about three significant digits, because they are fast and cheap.
+
+The good news is that a handful of tricks cover most of what goes wrong in ML code: **subtract the max before exponentiating**, **work in log space**, **never subtract nearly equal quantities if you can rewrite the formula**, **solve instead of invert**, and **watch the condition number**. Each one is a few lines of math.
+
+## Recap
+
+**Floating point.** A normal float is $\pm (1.f)_2 \times 2^{e}$ with a fixed number of fraction bits $f$ and a limited exponent range. The spacing between neighboring floats near $1$ is the **machine epsilon** $\varepsilon$, and in general the spacing is proportional to the magnitude. Every basic operation is exact up to one rounding:
+
+$$
+\mathrm{fl}(x \circ y) = (x \circ y)(1 + \delta), \qquad \lvert\delta\rvert \le \varepsilon/2 .
+$$
+
+**Facts worth memorizing**
+
+| Format | Exponent / fraction bits | $\varepsilon$ | Largest finite | Smallest normal | Decimal digits |
+|---|---|---|---|---|---|
+| float64 | 11 / 52 | $2^{-52} \approx 2.2 \times 10^{-16}$ | $\approx 1.8 \times 10^{308}$ | $\approx 2.2 \times 10^{-308}$ | about 16 |
+| float32 | 8 / 23 | $2^{-23} \approx 1.2 \times 10^{-7}$ | $\approx 3.4 \times 10^{38}$ | $\approx 1.2 \times 10^{-38}$ | about 7 |
+| float16 | 5 / 10 | $2^{-10} \approx 9.8 \times 10^{-4}$ | $65504$ | $\approx 6.1 \times 10^{-5}$ | about 3 |
+| bfloat16 | 8 / 7 | $2^{-7} \approx 7.8 \times 10^{-3}$ | $\approx 3.4 \times 10^{38}$ | $\approx 1.2 \times 10^{-38}$ | about 2 to 3 |
+
+Below the smallest normal number there are **subnormals** (down to about $6 \times 10^{-8}$ in float16) that trade precision for range; below those, values flush to $0$. Useful overflow thresholds: $e^x$ overflows for $x$ above about $709.8$ in float64, $88.7$ in float32 and $11.1$ in float16.
+
+**Three ways to lose accuracy.**
+
+- **Overflow / underflow**: `exp`, products of many probabilities, squares of large numbers.
+- **Absorption**: adding a small number to a big one, e.g. $1 + 10^{-8} = 1$ in float32. Long sums of many small terms suffer from this.
+- **Catastrophic cancellation**: $x - y$ with $x \approx y$. The subtraction itself is exact, but the rounding errors already in $x$ and $y$ become the dominant part of the result.
+
+<KeyIdea title="The log-sum-exp trick">
+For any vector $x$ with $m = \max_i x_i$,
+
+$$
+\log \sum_i e^{x_i} = m + \log \sum_i e^{x_i - m}, \qquad \mathrm{softmax}(x)_i = \frac{e^{x_i - m}}{\sum_j e^{x_j - m}} .
+$$
+
+All exponents are at most $0$ (no overflow), and the largest term is exactly $1$, so the sum is at least $1$ and the log is safe (no $\log 0$).
+</KeyIdea>
+
+**More stable rewrites.**
+
+| Quantity | Unstable | Stable |
+|---|---|---|
+| $\log(1 + x)$, tiny $x$ | `log(1 + x)` | `log1p(x)` |
+| $e^x - 1$, tiny $x$ | `exp(x) - 1` | `expm1(x)` |
+| $\sigma(x)$ for $x \lt 0$ | $1/(1 + e^{-x})$ (overflow of $e^{-x}$) | $e^{x}/(1 + e^{x})$ |
+| $\log\sigma(x)$ | `log(sigmoid(x))` | $-\operatorname{softplus}(-x) = -\big(\max(-x, 0) + \operatorname{log1p}(e^{-\lvert x\rvert})\big)$ |
+| BCE from logit $z$, label $y$ | `-y*log(p) - (1-y)*log(1-p)` | $\max(z, 0) - zy + \operatorname{log1p}(e^{-\lvert z\rvert})$ |
+| $1 - \cos x$, small $x$ | `1 - cos(x)` | $2\sin^2(x/2)$ |
+| Sample variance | $\overline{x^2} - \bar x^2$ | $\overline{(x - \bar x)^2}$ (two passes) or a stable running-mean update |
+
+**Conditioning vs stability.** A *problem* is ill-conditioned if small changes in the input cause large changes in the exact answer; no algorithm can fix that. An *algorithm* is unstable if it adds much more error than the problem's conditioning forces.
+
+<KeyIdea title="Condition number">
+For solving $Ax = b$, a relative perturbation of $b$ changes the solution by up to
+
+$$
+\frac{\lVert \delta x\rVert}{\lVert x\rVert} \le \kappa(A)\,\frac{\lVert \delta b\rVert}{\lVert b\rVert}, \qquad \kappa(A) = \lVert A\rVert\,\lVert A^{-1}\rVert = \frac{\sigma_{\max}}{\sigma_{\min}} .
+$$
+
+Rule of thumb: you lose about $\log_{10}\kappa(A)$ significant digits. In float64 ($\approx 16$ digits) a matrix with $\kappa = 10^{12}$ leaves you about 4.
+</KeyIdea>
+
+For a scalar function the relative condition number is $\lvert x f'(x)/f(x)\rvert$. For $f(x) = x - 1$ near $x = 1$ it is huge (that is cancellation); for $f(x) = \sqrt x$ it is $\tfrac12$ everywhere.
+
+**Solve, don't invert.** To compute $A^{-1}b$, call `np.linalg.solve(A, b)` (LU with partial pivoting, about $\tfrac23 n^3$ flops) instead of `np.linalg.inv(A) @ b` (about $2n^3$ flops plus an extra matrix product). The solve is backward stable: its residual $\lVert Ax - b\rVert$ is at the rounding level (relative to $\lVert A\rVert\,\lVert x\rVert$) even when $\kappa$ is large. For symmetric positive definite matrices use Cholesky. For least squares use `lstsq` (QR or SVD), not the normal equations, since $\kappa(X^\top X) = \kappa(X)^2$.
+
+**Mixed precision.** Modern training does matrix multiplies in float16 or bfloat16 with float32 accumulation, keeps a float32 **master copy** of the weights, and does sensitive reductions (softmax, normalization statistics, the loss) in float32. With float16, small gradients underflow to $0$, so you use **loss scaling**: multiply the loss by $S$, backpropagate, divide the gradients by $S$ in float32. Dynamic loss scaling increases $S$ while things are finite and halves it (skipping the step) when an `inf` or `nan` shows up. bfloat16 has float32's range and usually needs no loss scaling, at the cost of coarser rounding.
+
+<Pitfall title="Small and large are relative">
+$10^{-8}$ is perfectly representable in float32, yet $1 + 10^{-8}$ rounds to $1$. Precision is *relative to magnitude*: the float16 spacing near $2048$ is $2$, so counting $2048 + 1$ in float16 gives $2048$ again. Step counters, running sums and accumulated statistics belong in float32 or wider.
+</Pitfall>
+
+<Pitfall title="Adding an epsilon is not a fix-all">
+`log(p + 1e-8)` hides a NaN but silently clips the loss and its gradient, and `1e-8` is below float16's resolution near most values anyway. Prefer formulations that never form the dangerous quantity, like computing losses from logits rather than from probabilities.
+</Pitfall>
+
+## Worked examples
+
+<Example title="Log-sum-exp and softmax on large logits">
+Let $x = (1000, 1001, 1002)$. Naively $e^{1000}$ overflows to $\infty$ in float64, and you get `inf` for the log-sum-exp and `nan` (from $\infty/\infty$) for the softmax.
+
+With $m = 1002$: $x - m = (-2, -1, 0)$, and
+
+$$
+\sum_i e^{x_i - m} = e^{-2} + e^{-1} + 1 \approx 0.1353 + 0.3679 + 1 = 1.5032,
+$$
+
+so $\log\sum_i e^{x_i} = 1002 + \ln 1.5032 \approx 1002.4076$ and
+
+$$
+\mathrm{softmax}(x) \approx (0.0900,\ 0.2447,\ 0.6652),
+$$
+
+the same as $\mathrm{softmax}(0, 1, 2)$, as shift invariance promises.
+</Example>
+
+<Example title="Catastrophic cancellation in the variance formula">
+Take the data $10^8 + 1,\ 10^8 + 2,\ 10^8 + 3$. The population variance is exactly $2/3$.
+
+The one-pass formula $\overline{x^2} - \bar x^2$ subtracts two numbers of size about $10^{16}$. In float64 their spacing at that magnitude is $2$, larger than the answer itself, and NumPy returns **exactly $0.0$**. The two-pass formula first computes $\bar x = 10^8 + 2$ (exact here), then averages $(-1)^2, 0^2, 1^2$ and returns $0.6667$.
+
+In float32 it's worse: the spacing near $10^8$ is $8$, so all three data points round to $10^8$ before you even start. The cure there is to center or rescale the data before storing it in low precision.
+</Example>
+
+<Example title="An ill-conditioned 2×2 system">
+Let $A = \begin{bmatrix} 1 & 1 \\ 1 & 1.0001 \end{bmatrix}$. Its singular values are about $2.00005$ and $5.0 \times 10^{-5}$, so $\kappa(A) \approx 4.0 \times 10^4$.
+
+- $b = (2,\ 2.0001)$ gives $x = (1, 1)$.
+- $b' = (2,\ 2.0002)$ gives $x' = (0, 2)$.
+
+The right-hand side changed by a relative $\lVert(0, 10^{-4})\rVert / \lVert b\rVert \approx 3.5 \times 10^{-5}$, but the solution changed by a relative $\lVert(-1, 1)\rVert/\lVert(1, 1)\rVert = 1$: an amplification of about $2.8 \times 10^4$, within the bound $\kappa \approx 4 \times 10^4$. The two rows are nearly parallel, so their intersection point slides a long way when one line moves a little. This is exactly what happens in linear regression with two almost collinear features.
+</Example>
+
+## Where it shows up in ML
+
+<MLConnection>
+- **Cross-entropy from logits**: `CrossEntropyLoss` and `BCEWithLogitsLoss` take logits and use log-sum-exp internally. Applying softmax yourself and then taking a log is the classic source of `nan` losses.
+- **Attention**: scaled dot-product attention subtracts the row max before the softmax, and fused kernels compute a running max and running sum to stay stable block by block. The $1/\sqrt{d}$ scaling also keeps logits in a sane range.
+- **Probabilistic models**: likelihoods of long sequences are products of many small numbers that underflow; always sum log-probabilities. HMM forward passes, CTC loss, mixture models and VAEs' ELBOs all use log-sum-exp.
+- **Mixed-precision training**: float16 with loss scaling, or bfloat16, with float32 master weights and float32 reductions. Layer norm and softmax in float16 without care are typical sources of overflow.
+- **Linear algebra in ML**: Gaussian process and Gaussian log-likelihoods use a Cholesky factorization and `solve`, never an explicit inverse, often with a small jitter $\epsilon I$ added to fix near-singular kernel matrices. Ridge regression improves conditioning: $\kappa(X^\top X + \lambda I) = (\sigma_{\max}^2 + \lambda)/(\sigma_{\min}^2 + \lambda)$.
+- **Optimizers**: the $\epsilon$ in Adam's denominator, gradient clipping and normalization layers are all partly numerical-stability devices.
+</MLConnection>
+
+## Going deeper
+
+<DeepDive title="Why subtraction amplifies error">
+Suppose the stored inputs are slightly wrong: $\tilde x = x(1 + \delta_1)$ and $\tilde y = y(1 + \delta_2)$ with $\lvert\delta_i\rvert \le u$. Even if the subtraction itself is exact,
+
+$$
+\frac{\lvert (\tilde x - \tilde y) - (x - y)\rvert}{\lvert x - y\rvert} = \frac{\lvert x\delta_1 - y\delta_2\rvert}{\lvert x - y\rvert} \le u\,\frac{\lvert x\rvert + \lvert y\rvert}{\lvert x - y\rvert}.
+$$
+
+The amplification factor $(\lvert x\rvert + \lvert y\rvert)/\lvert x - y\rvert$ is the condition number of subtraction. For the variance example it is about $3 \times 10^{16}$, so all float64 digits are gone. The remedy is never "more careful subtraction": it is an algebraically equivalent formula that never subtracts the large nearly equal quantities. Examples: $\sqrt{x + 1} - \sqrt x = 1/(\sqrt{x + 1} + \sqrt x)$, and the small root of $x^2 - bx + 1 = 0$ computed as $2/(b + \sqrt{b^2 - 4})$ instead of $(b - \sqrt{b^2 - 4})/2$.
+</DeepDive>
+
+<DeepDive title="Deriving the condition number bound">
+Let $Ax = b$ and $A(x + \delta x) = b + \delta b$. Subtracting gives $\delta x = A^{-1}\delta b$, so $\lVert\delta x\rVert \le \lVert A^{-1}\rVert\,\lVert\delta b\rVert$. Also $\lVert b\rVert = \lVert Ax\rVert \le \lVert A\rVert\,\lVert x\rVert$, i.e. $1/\lVert x\rVert \le \lVert A\rVert/\lVert b\rVert$. Multiply:
+
+$$
+\frac{\lVert\delta x\rVert}{\lVert x\rVert} \le \lVert A\rVert\,\lVert A^{-1}\rVert\,\frac{\lVert\delta b\rVert}{\lVert b\rVert}.
+$$
+
+In the 2-norm, $\lVert A\rVert = \sigma_{\max}$ and $\lVert A^{-1}\rVert = 1/\sigma_{\min}$. The bound is tight: take $b$ along the top left singular vector and $\delta b$ along the bottom one. A similar bound with $\lVert\delta A\rVert/\lVert A\rVert$ holds for perturbations of the matrix (to first order).
+
+**Backward stability** is the companion idea. Gaussian elimination with partial pivoting returns an $\hat x$ that is the *exact* solution of a nearby system $(A + \delta A)\hat x = b$ with $\lVert\delta A\rVert/\lVert A\rVert$ at the rounding level (in practice). Combined with the bound above: forward error $\lesssim \kappa(A) \times$ rounding error. Computing $\mathrm{inv}(A)$ and multiplying does not enjoy this property. On the $10 \times 10$ Hilbert matrix ($\kappa \approx 1.6 \times 10^{13}$) with $b = A\mathbf 1$, `solve` gives a relative residual around $10^{-16}$ while `inv(A) @ b` gives one around $10^{-4}$.
+</DeepDive>
+
+<DeepDive title="Anatomy of a float and where the numbers in the table come from">
+A normal binary float with $p$ fraction bits and exponent $e$ is $(-1)^s \times (1 + \sum_{k=1}^{p} f_k 2^{-k}) \times 2^{e}$. Between $2^e$ and $2^{e+1}$ the representable numbers are evenly spaced by $2^{e - p}$, so near $1$ the gap is $2^{-p}$ (that is $\varepsilon$), near $2048 = 2^{11}$ in float16 ($p = 10$) it is $2$, and rounding to nearest gives relative error at most $2^{-p-1} = \varepsilon/2$.
+
+The exponent field has $k$ bits, two codes are reserved (zeros/subnormals and inf/NaN), so $e$ runs from $-(2^{k-1} - 2)$ to $2^{k-1} - 1$. For float16, $k = 5$: $e \in [-14, 15]$, so the largest value is $(2 - 2^{-10}) \cdot 2^{15} = 65504$ and the smallest normal is $2^{-14} \approx 6.1 \times 10^{-5}$. Subnormals drop the implicit leading $1$ and extend down to $2^{-24} \approx 6 \times 10^{-8}$. bfloat16 is simply the top 16 bits of a float32: same 8-bit exponent, fraction cut from 23 to 7 bits.
+
+This also explains loss scaling: a gradient of $10^{-8}$ is below half the smallest float16 subnormal and rounds to $0$, but $10^{-8} \times 2^{16} \approx 6.6 \times 10^{-4}$ is comfortably representable.
+</DeepDive>
+
+## Practice problems
+
+<Problem level="warm-up">
+Compute $\log(e^{-1000} + e^{-1000})$ by hand. What does the naive formula give in float64, and why?
+
+<Solution>
+With $m = -1000$: $-1000 + \log(1 + 1) = -1000 + \ln 2 \approx -999.307$. Naively, $e^{-1000}$ underflows to $0$ (it is below about $5 \times 10^{-324}$, the smallest float64 subnormal), the sum is $0$, and $\log 0 = -\infty$. The max-shift fixes underflow as well as overflow.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+You count training steps with a float16 counter, adding $1$ each step from $0$. At what value does the counter get stuck? 
+
+<Hint>float16 has 10 fraction bits. When is the spacing between neighbors equal to $2$?</Hint>
+<Solution>
+In $[2^{10}, 2^{11}) = [1024, 2048)$ the spacing is $2^{10 - 10} = 1$, so every integer is representable and counting works up to $2048$. In $[2048, 4096)$ the spacing is $2$. Then $2048 + 1 = 2049$ lies exactly halfway between $2048$ and $2050$, and round-half-to-even picks $2048$. The counter is stuck at $2048$ forever.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Rewrite each expression so it is accurate in floating point: (a) $\sqrt{x + 1} - \sqrt{x}$ for large $x$; (b) $1 - \cos x$ for small $x$; (c) $\log(1 + e^x)$ (softplus) for large positive $x$.
+
+<Solution>
+(a) Multiply by the conjugate: $\dfrac{1}{\sqrt{x + 1} + \sqrt x}$. For $x = 10^{12}$ the naive float64 result is about $5.00004 \times 10^{-7}$ (only 5 correct digits) versus the correct $5.0 \times 10^{-7}$.
+
+(b) $1 - \cos x = 2\sin^2(x/2)$. For $x = 10^{-4}$ in float32, $\cos x$ rounds to $1$ and the naive result is $0$; the rewrite gives $5.0 \times 10^{-9}$.
+
+(c) $\log(1 + e^x) = x + \log(1 + e^{-x}) = x + \operatorname{log1p}(e^{-x})$ for $x \gt 0$, which avoids overflowing $e^x$. In general, $\operatorname{softplus}(x) = \max(x, 0) + \operatorname{log1p}(e^{-\lvert x\rvert})$.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+The equation $x^2 - 10^8 x + 1 = 0$ has a small root near $10^{-8}$. Explain why $(b - \sqrt{b^2 - 4})/2$ with $b = 10^8$ is inaccurate, and give a stable formula.
+
+<Hint>The product of the two roots is $1$.</Hint>
+<Solution>
+$\sqrt{b^2 - 4}$ is extremely close to $b$, so the subtraction cancels almost all digits: in float64 it gives about $7.45 \times 10^{-9}$, roughly $25\%$ off. The large root $x_1 = (b + \sqrt{b^2 - 4})/2$ involves no cancellation, and since $x_1 x_2 = 1$ (product of the roots), the small root is $x_2 = 1/x_1 = 2/(b + \sqrt{b^2 - 4}) \approx 1.0 \times 10^{-8}$, accurate to full precision.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Show that $\kappa(X^\top X) = \kappa(X)^2$ for a full-column-rank $X$, and explain what it means for solving least squares via the normal equations in float32.
+
+<Solution>
+With the SVD $X = U\Sigma V^\top$, $X^\top X = V\Sigma^2 V^\top$, so its eigenvalues (= singular values) are $\sigma_i^2$ and $\kappa(X^\top X) = \sigma_{\max}^2/\sigma_{\min}^2 = \kappa(X)^2$.
+
+float32 has about 7 digits. If $\kappa(X) = 10^3$, a QR or SVD-based solver loses about 3 digits and keeps 4. The normal equations face $\kappa = 10^6$ and keep only about 1, and with $\kappa(X) \gtrsim 10^{3.5}$ they can fail completely while QR still works.
+</Solution>
+</Problem>
+
+<Problem level="challenge">
+Derive the stable binary cross-entropy formula: for a logit $z$ and label $y \in \lbrace 0, 1 \rbrace$ with $p = \sigma(z)$, show that
+
+$$
+-\big[y\log p + (1 - y)\log(1 - p)\big] = \max(z, 0) - zy + \operatorname{log1p}\big(e^{-\lvert z\rvert}\big),
+$$
+
+and explain why the right side never overflows.
+
+<Hint>Use $\log\sigma(z) = -\log(1 + e^{-z})$ and $\log(1 - \sigma(z)) = -z - \log(1 + e^{-z})$.</Hint>
+<Solution>
+With the hint, the loss is
+
+$$
+y\log(1 + e^{-z}) + (1 - y)\big(z + \log(1 + e^{-z})\big) = z - zy + \log(1 + e^{-z}).
+$$
+
+For $z \ge 0$ this is already safe: $\max(z, 0) = z$ and $e^{-z} = e^{-\lvert z\rvert} \le 1$. For $z \lt 0$, use $\log(1 + e^{-z}) = -z + \log(1 + e^{z})$, giving $-zy + \log(1 + e^{z}) = \max(z, 0) - zy + \operatorname{log1p}(e^{-\lvert z\rvert})$. In both cases the exponential is $e^{-\lvert z\rvert} \in (0, 1]$, so it can't overflow, and `log1p` keeps full accuracy when that term is tiny. For $z = -1000$, $y = 1$ it returns $1000$, whereas the naive version computes $\log 0 = -\infty$.
+</Solution>
+</Problem>

@@ -1,0 +1,366 @@
+---
+title: 'Common Distributions'
+tier: core
+area: 'Probability'
+order: 23
+summary: 'The dozen distributions that model almost everything, what story each one tells, how they turn into each other, and why your loss functions are their negative log-likelihoods.'
+minutes: 55
+prerequisites: [random-variables-expectation-variance, counting-and-combinatorics]
+origins:
+  - term: 'Bernoulli trial and the binomial distribution'
+    era: '1713'
+    name: 'Bernoulli trials are named after Jacob Bernoulli (1655–1705). "Binomial" (Latin *bi-* "two" plus *nomen* "name, term") refers to the binomial theorem: the probabilities are exactly the terms of the expansion of $(p + q)^n$.'
+    story: 'Bernoulli studied repeated independent trials with a fixed success chance in *Ars Conjectandi*, published in 1713 after his death. He used the binomial probabilities to prove the first law of large numbers. The binomial coefficients themselves were much older, known as Pascal''s triangle in Europe and studied centuries earlier by mathematicians in India, Persia and China.'
+  - term: 'Poisson distribution'
+    era: '1837'
+    name: 'Named after Siméon Denis Poisson (1781–1840), a French mathematician and physicist. Abraham de Moivre had already obtained the same limit about a century earlier, so it is another case of a result named after a later author.'
+    story: 'Poisson derived it in 1837, in a book on the probability of verdicts in criminal and civil trials, as the limit of the binomial when trials are many and success is rare. It became famous through Ladislaus Bortkiewicz''s 1898 book *The Law of Small Numbers*, which showed that the yearly numbers of Prussian cavalry soldiers killed by horse kicks fitted a Poisson distribution closely.'
+  - term: 'Normal (Gaussian) distribution'
+    era: '1733–1809'
+    name: 'Named after Carl Friedrich Gauss (1777–1855), although Abraham de Moivre found the curve first, in 1733. "Normal" became standard through Karl Pearson, who later regretted it because it suggests other distributions are "abnormal".'
+    story: 'De Moivre discovered the bell curve as an approximation to binomial probabilities for many coin tosses. Gauss used it in 1809 as the law of measurement errors in astronomy, which justified the method of least squares, and Laplace soon connected it to sums of many errors (the central limit theorem). Its name and its wide reach are a classic example of how credit in mathematics often goes to a later popularizer.'
+  - term: 'Beta distribution'
+    era: '1730s–1839'
+    name: 'Named after the beta function $B(\alpha, \beta) = \int_0^1 x^{\alpha - 1}(1 - x)^{\beta - 1}\,dx$, which normalizes it. Euler studied this integral, and the name "beta function" was given by Jacques Binet in 1839.'
+    story: 'Leonhard Euler met the integral around 1730 while trying to extend factorials beyond whole numbers. Bayes''s 1763 essay effectively computed areas under curves of the form $x^{p}(1 - x)^{q}$, which is the beta posterior for a success probability under a uniform prior. As a named family of distributions it entered statistics around 1900 through Karl Pearson''s system of frequency curves.'
+  - term: 'Laplace''s rule of succession $\frac{k+1}{n+2}$'
+    era: '1774'
+    name: 'Named after Pierre-Simon Laplace (1749–1827), the French mathematician and astronomer who derived it. "Succession" refers to predicting the next trial in a sequence.'
+    story: 'Laplace asked: after $k$ successes in $n$ trials, with no prior preference for any success probability, what is the chance the next trial succeeds? Averaging over a uniform prior gives $(k + 1)/(n + 2)$, the posterior mean of a Beta$(1, 1)$ prior. In his 1814 *Essai philosophique sur les probabilités* he famously applied it to the chance that the sun rises tomorrow, while stressing that real knowledge of nature makes it far more certain.'
+realLife:
+  - icon: '✈️'
+    title: 'Airline overbooking'
+    text: 'An airline sells 190 tickets for 180 seats, and each passenger turns up independently with probability $0.92$. The number who show is Binomial$(190, 0.92)$ with mean $174.8$ and standard deviation about $3.7$, so the flight is overbooked only about $5.6\%$ of the time.'
+  - icon: '⚽'
+    title: 'Goals in a football match'
+    text: 'Goals are rare events in a fixed 90 minutes, so a Poisson model is a decent first fit. In a league averaging $2.5$ goals per match, it predicts a goalless game with probability $e^{-2.5} \approx 8\%$.'
+  - icon: '☢️'
+    title: 'Radiocarbon dating'
+    text: 'Each carbon-14 atom decays after an Exponential waiting time with a half-life of about 5,730 years, so after 11,460 years a quarter of it is left. Memorylessness means an atom that has already survived 5,000 years is no more "due" to decay than a fresh one.'
+  - icon: '⭐'
+    title: 'Ranking products by reviews'
+    text: 'Is 9 positive out of 10 better than 480 out of 500? With a uniform Beta$(1,1)$ prior the posterior means are $10/12 \approx 0.83$ and $481/502 \approx 0.96$, so the well-reviewed item wins once you account for how little 10 reviews tell you.'
+flashcards:
+  - front: 'Binomial$(n, p)$: PMF, mean, variance'
+    back: '$P(X = k) = \binom{n}{k} p^k (1-p)^{n-k}$, mean $np$, variance $np(1-p)$. Number of successes in $n$ independent trials.'
+  - front: 'Poisson$(\lambda)$: PMF, mean, variance'
+    back: '$P(X = k) = e^{-\lambda} \lambda^k / k!$ for $k = 0, 1, 2, \dots$; mean and variance are both $\lambda$. Counts of rare events in a fixed window.'
+  - front: 'Geometric$(p)$ (trials until the first success)'
+    back: '$P(X = k) = (1-p)^{k-1} p$ for $k \ge 1$; mean $1/p$, variance $(1-p)/p^2$. Memoryless (discrete).'
+  - front: 'Exponential$(\lambda)$: PDF, mean, variance'
+    back: '$f(x) = \lambda e^{-\lambda x}$ for $x \ge 0$; mean $1/\lambda$, variance $1/\lambda^2$. Waiting time between Poisson events; memoryless.'
+  - front: 'Uniform$(a, b)$: mean and variance'
+    back: 'Mean $(a+b)/2$, variance $(b-a)^2/12$.'
+  - front: 'Beta$(\alpha, \beta)$: mean, and its role'
+    back: 'Mean $\alpha/(\alpha + \beta)$, supported on $[0, 1]$. The conjugate prior for a Bernoulli/binomial probability: $\alpha$ and $\beta$ act like pseudo-counts of prior successes and failures.'
+  - front: 'Beta–binomial update'
+    back: 'Prior $\text{Beta}(\alpha, \beta)$, observe $k$ successes in $n$ trials, posterior $\text{Beta}(\alpha + k,\ \beta + n - k)$.'
+  - front: 'Poisson limit theorem'
+    back: 'If $n \to \infty$ and $p \to 0$ with $np = \lambda$ fixed, $\text{Binomial}(n, p) \to \text{Poisson}(\lambda)$.'
+  - front: 'Gaussian noise and the loss it implies'
+    back: 'If $y = f(x) + \varepsilon$ with $\varepsilon \sim \mathcal N(0, \sigma^2)$, the negative log-likelihood is $\frac{(y - f(x))^2}{2\sigma^2}$ plus a constant: maximum likelihood is least squares (MSE).'
+  - front: 'Normal 68–95–99.7 rule'
+    back: 'About $68\%$, $95\%$ and $99.7\%$ of a normal distribution lies within $1$, $2$ and $3$ standard deviations of the mean.'
+quiz:
+  - q: 'An ad is shown to 50 independent users, each clicking with probability $0.04$. Which distribution models the number of clicks exactly?'
+    choices: ['Poisson$(2)$', 'Geometric$(0.04)$', 'Normal$(2, 1.92)$', 'Binomial$(50, 0.04)$']
+    answer: 3
+    explain: 'A fixed number of independent yes/no trials with the same success probability is exactly binomial. Poisson$(2)$ is a good *approximation* (large $n$, small $p$), and the normal is a poor one here because $np(1-p) \approx 1.9$ is small.'
+  - q: 'What is the variance of a Poisson$(4)$ random variable?'
+    numeric: 4
+    explain: 'For a Poisson distribution the mean and the variance are both $\lambda$. (Real count data often has variance larger than its mean, called overdispersion, which a Poisson model cannot capture.)'
+  - q: 'Waiting times are Exponential with rate $\lambda = 0.5$ per minute. What is the mean waiting time in minutes?'
+    numeric: 2
+    explain: 'The mean of an Exponential$(\lambda)$ is $1/\lambda = 2$. Be careful with conventions: some libraries parameterize by the **scale** $1/\lambda$ instead of the rate.'
+  - q: 'A $\text{Beta}(3, 7)$ prior on a click-through rate is updated with 2 clicks and 3 non-clicks. What is the posterior?'
+    choices: ['$\text{Beta}(2, 3)$', '$\text{Beta}(3, 7)$', '$\text{Beta}(5, 10)$', '$\text{Beta}(5, 7)$']
+    answer: 2
+    explain: 'Add successes to $\alpha$ and failures to $\beta$: $\text{Beta}(3 + 2, 7 + 3) = \text{Beta}(5, 10)$, with posterior mean $5/15 = 1/3$.'
+  - q: 'What is the variance of $\text{Uniform}(0, 6)$?'
+    numeric: 3
+    explain: '$(b - a)^2 / 12 = 36/12 = 3$.'
+  - q: 'You train a regression net with MSE loss. Which noise model are you implicitly assuming for $y$ given $x$?'
+    choices: ['Gaussian with constant variance', 'Laplace', 'Poisson', 'Bernoulli']
+    answer: 0
+    explain: 'The Gaussian negative log-likelihood with fixed $\sigma$ is $(y - f(x))^2/(2\sigma^2)$ plus a constant, so minimizing MSE is maximum likelihood under homoscedastic Gaussian noise. Laplace noise would give the absolute error (MAE).'
+  - q: 'For $X \sim \text{Poisson}(1)$, what is $P(X = 0)$? (Round to 4 decimals.)'
+    numeric: 0.3679
+    tol: 0.0005
+    explain: '$P(X = 0) = e^{-1} \approx 0.3679$. For example, if a server averages one error per day, about $37\%$ of days are error-free.'
+exercises:
+  - id: binomial-pmf
+    title: 'Binomial PMF from scratch'
+    prompt: 'Implement `binomial_pmf(n, p)` that returns a NumPy array of length `n + 1` whose entry `k` is $P(X = k) = \binom{n}{k} p^k (1-p)^{n-k}$. You may use `math.comb` for the binomial coefficient.'
+    starter: |
+      import numpy as np
+      from math import comb
+
+      def binomial_pmf(n, p):
+          # TODO: return np.array([P(X = k) for k = 0..n])
+          pass
+
+      print(binomial_pmf(10, 0.5))
+    solution: |
+      import numpy as np
+      from math import comb
+
+      def binomial_pmf(n, p):
+          k = np.arange(n + 1)
+          coeffs = np.array([comb(n, int(j)) for j in k], dtype=float)
+          return coeffs * p**k * (1 - p)**(n - k)
+
+      print(binomial_pmf(10, 0.5))
+    test: |
+      import numpy as np
+      pmf = binomial_pmf(10, 0.5)
+      assert pmf is not None, "binomial_pmf returned None"
+      assert len(pmf) == 11, "the PMF for n = 10 needs 11 entries (k = 0..10)"
+      assert abs(pmf[7] - 120 / 1024) < 1e-12, f"P(X = 7) should be 120/1024, got {pmf[7]}"
+      pmf = binomial_pmf(30, 0.2)
+      k = np.arange(31)
+      assert abs(pmf.sum() - 1) < 1e-12, "the PMF must sum to 1"
+      mean = (k * pmf).sum()
+      var = (k**2 * pmf).sum() - mean**2
+      assert abs(mean - 6) < 1e-9, f"mean should be np = 6, got {mean}"
+      assert abs(var - 4.8) < 1e-9, f"variance should be np(1-p) = 4.8, got {var}"
+      rng = np.random.default_rng(0)
+      draws = rng.binomial(30, 0.2, size=200_000)
+      freq = np.bincount(draws, minlength=31)[:31] / draws.size
+      assert np.max(np.abs(freq - pmf)) < 0.005, "the PMF disagrees with simulated frequencies"
+  - id: inverse-cdf-exponential
+    title: 'Sampling an exponential by inverting its CDF'
+    prompt: 'The Exponential$(\lambda)$ CDF is $F(x) = 1 - e^{-\lambda x}$. If $U \sim \text{Uniform}(0,1)$ then $F^{-1}(U) = -\ln(1 - U)/\lambda$ is Exponential$(\lambda)$. Implement `sample_exponential(lam, size, rng)` using `rng.random(size)` and this formula (do not call `rng.exponential`).'
+    starter: |
+      import numpy as np
+
+      def sample_exponential(lam, size, rng):
+          # TODO: inverse-transform sampling
+          pass
+
+      rng = np.random.default_rng(0)
+      x = sample_exponential(2.0, 100_000, rng)
+      print(x.mean(), x.var())   # should be near 0.5 and 0.25
+    solution: |
+      import numpy as np
+
+      def sample_exponential(lam, size, rng):
+          u = rng.random(size)
+          return -np.log1p(-u) / lam
+
+      rng = np.random.default_rng(0)
+      x = sample_exponential(2.0, 100_000, rng)
+      print(x.mean(), x.var())
+    test: |
+      import numpy as np
+      rng = np.random.default_rng(0)
+      x = sample_exponential(2.0, 200_000, rng)
+      assert x is not None, "sample_exponential returned None"
+      assert x.shape == (200_000,), "return one sample per requested draw"
+      assert np.all(x >= 0), "exponential samples must be nonnegative"
+      assert abs(x.mean() - 0.5) < 0.01, f"mean should be 1/lam = 0.5, got {x.mean()}"
+      assert abs(x.var() - 0.25) < 0.01, f"variance should be 1/lam^2 = 0.25, got {x.var()}"
+      p_tail = np.mean(x > 1.0)
+      assert abs(p_tail - np.exp(-2.0)) < 0.005, f"P(X > 1) should be exp(-2) = 0.135, got {p_tail}"
+      p_memo = np.mean(x[x > 0.5] > 1.5)
+      assert abs(p_memo - p_tail) < 0.01, "memorylessness: P(X > 1.5 | X > 0.5) should equal P(X > 1)"
+---
+
+## The big picture
+
+A handful of distributions cover most of the randomness you will ever model, and each one comes with a **story**: count successes in fixed trials (binomial), count rare events in a window (Poisson), wait for the first success (geometric, exponential), add up many small effects (normal), express uncertainty about a probability (beta). Recognizing the story is what lets you pick a model, and the story usually tells you the mean and variance too.
+
+For ML the payoff is direct: choosing an output distribution **is** choosing a loss. Sigmoid plus binary cross-entropy is a Bernoulli likelihood, softmax plus cross-entropy is a categorical likelihood, MSE is a Gaussian likelihood, and a count model with a log link is a Poisson likelihood.
+
+## Recap
+
+**Discrete distributions**
+
+| Name | Story | PMF | Mean | Variance |
+|---|---|---|---|---|
+| Bernoulli$(p)$ | one yes/no trial | $P(1) = p,\ P(0) = 1 - p$ | $p$ | $p(1-p)$ |
+| Binomial$(n,p)$ | successes in $n$ independent trials | $\binom{n}{k} p^k (1-p)^{n-k}$ | $np$ | $np(1-p)$ |
+| Categorical$(\pi)$ | one roll of a $K$-sided die | $P(k) = \pi_k$ | one-hot mean $\pi$ | $\pi_k(1-\pi_k)$ per class |
+| Multinomial$(n,\pi)$ | counts per class over $n$ rolls | $\frac{n!}{\prod_k x_k!}\prod_k \pi_k^{x_k}$ | $n\pi_k$ | $n\pi_k(1-\pi_k)$ |
+| Poisson$(\lambda)$ | rare events in a window | $e^{-\lambda}\lambda^k/k!$ | $\lambda$ | $\lambda$ |
+| Geometric$(p)$ | trials until the first success | $(1-p)^{k-1}p,\ k \ge 1$ | $1/p$ | $(1-p)/p^2$ |
+
+**Continuous distributions**
+
+| Name | Story | PDF | Mean | Variance |
+|---|---|---|---|---|
+| Uniform$(a,b)$ | no preference on an interval | $\frac{1}{b-a}$ on $[a,b]$ | $\frac{a+b}{2}$ | $\frac{(b-a)^2}{12}$ |
+| Exponential$(\lambda)$ | waiting time, constant hazard | $\lambda e^{-\lambda x},\ x \ge 0$ | $1/\lambda$ | $1/\lambda^2$ |
+| Normal$(\mu,\sigma^2)$ | sum of many small effects | $\frac{1}{\sqrt{2\pi}\sigma}e^{-(x-\mu)^2/(2\sigma^2)}$ | $\mu$ | $\sigma^2$ |
+| Beta$(\alpha,\beta)$ | uncertainty about a probability | $\propto x^{\alpha-1}(1-x)^{\beta-1}$ on $[0,1]$ | $\frac{\alpha}{\alpha+\beta}$ | $\frac{\alpha\beta}{(\alpha+\beta)^2(\alpha+\beta+1)}$ |
+| Gamma$(\alpha,\beta)$ | positive quantities, sums of exponentials | $\propto x^{\alpha-1}e^{-\beta x},\ x \ge 0$ | $\alpha/\beta$ | $\alpha/\beta^2$ |
+
+(Gamma here uses shape $\alpha$ and **rate** $\beta$. Exponential$(\lambda)$ is Gamma$(1, \lambda)$, a sum of $k$ independent Exponential$(\lambda)$ waits is Gamma$(k, \lambda)$, and the chi-squared with $k$ degrees of freedom is Gamma$(k/2, 1/2)$.)
+
+Play with the shapes. Watch the binomial become bell-shaped as $n$ grows, the Poisson become symmetric as $\lambda$ grows, and the beta move from U-shaped to peaked as $\alpha, \beta$ grow:
+
+<Demo name="distributions" />
+
+<KeyIdea title="How the distributions connect">
+- **Sums.** A sum of $n$ independent Bernoulli$(p)$ is Binomial$(n, p)$. Sums of independent Poissons are Poisson (rates add). Sums of independent normals are normal.
+- **Binomial to normal.** For large $n$ (rule of thumb: $np(1-p)$ at least about $10$), Binomial$(n,p) \approx \mathcal N(np,\ np(1-p))$. This is the CLT.
+- **Binomial to Poisson.** For large $n$ and small $p$ with $np = \lambda$, Binomial$(n,p) \approx$ Poisson$(\lambda)$.
+- **Poisson and exponential.** If events arrive as a Poisson process with rate $\lambda$, counts in a window of length $t$ are Poisson$(\lambda t)$ and the gaps between events are Exponential$(\lambda)$.
+- **Beta–binomial conjugacy.** Prior Beta$(\alpha, \beta)$ plus $k$ successes in $n$ trials gives posterior Beta$(\alpha + k, \beta + n - k)$.
+</KeyIdea>
+
+**Memorylessness.** The exponential (continuous) and geometric (discrete) are the only memoryless distributions: $P(X > s + t \mid X > s) = P(X > t)$. Having waited 5 minutes does not change the distribution of the remaining wait.
+
+<Pitfall title="Check the parameterization">
+Libraries disagree. NumPy's `rng.exponential(scale)` takes $1/\lambda$, not the rate. The geometric is sometimes "trials until success" (support $1, 2, \dots$, mean $1/p$) and sometimes "failures before success" (support $0, 1, \dots$, mean $(1-p)/p$). The normal is written with variance $\sigma^2$ in math but `scale` $= \sigma$ in code. Gamma comes in shape–rate and shape–scale versions. Always check before plugging numbers in.
+</Pitfall>
+
+## Worked examples
+
+<Example title="Binomial: ten coin flips">
+$X \sim \text{Binomial}(10, 0.5)$. The probability of exactly 7 heads:
+
+$$
+P(X = 7) = \binom{10}{7} 0.5^{10} = \frac{120}{1024} \approx 0.117 .
+$$
+
+At least 8 heads: $\big(\binom{10}{8} + \binom{10}{9} + \binom{10}{10}\big)/1024 = (45 + 10 + 1)/1024 = 56/1024 \approx 0.055$. Mean $np = 5$, variance $np(1-p) = 2.5$.
+</Example>
+
+<Example title="Poisson counts and exponential gaps">
+A server receives on average 3 requests per minute, modeled as a Poisson process. The number of requests in a given minute is $X \sim \text{Poisson}(3)$:
+
+$$
+P(X = 0) = e^{-3} \approx 0.0498, \qquad P(X \le 2) = e^{-3}\Big(1 + 3 + \frac{3^2}{2}\Big) = 8.5\,e^{-3} \approx 0.423 .
+$$
+
+The wait $T$ until the next request is Exponential$(3)$, with mean $1/3$ minute $= 20$ seconds. Consistency check: "no request in the next minute" is $P(T > 1) = e^{-3}$, the same as $P(X = 0)$ ✓.
+</Example>
+
+<Example title="Beta–binomial: estimating a click-through rate">
+Prior belief about a click rate $\theta$: Beta$(2, 2)$, centered on $0.5$ but weak (as if you had already seen 2 clicks and 2 non-clicks). You observe 7 clicks in 10 impressions. The posterior is
+
+$$
+\text{Beta}(2 + 7,\ 2 + 3) = \text{Beta}(9, 5), \qquad \mathbb{E}[\theta \mid \text{data}] = \frac{9}{14} \approx 0.643 .
+$$
+
+Compare: the maximum-likelihood estimate is $7/10 = 0.7$ and the posterior mode (MAP) is $\frac{9 - 1}{9 + 5 - 2} = \frac{8}{12} \approx 0.667$. The prior pulls the estimate toward $0.5$, strongly when data are scarce and negligibly once $n$ is large.
+</Example>
+
+## Where it shows up in ML
+
+<MLConnection>
+- **Bernoulli outputs with sigmoid.** A binary classifier outputs $p = \sigma(z)$ and models $y \sim \text{Bernoulli}(p)$. The negative log-likelihood $-y\log p - (1-y)\log(1-p)$ is exactly binary cross-entropy.
+- **Categorical outputs with softmax.** A $K$-class classifier outputs $\pi = \operatorname{softmax}(z)$ and models $y \sim \text{Categorical}(\pi)$. The NLL $-\log \pi_y$ is the cross-entropy loss. Language models sample each next token from such a categorical.
+- **Gaussian noise gives MSE.** Assuming $y = f(x) + \varepsilon$ with $\varepsilon \sim \mathcal N(0, \sigma^2)$ makes maximum likelihood equivalent to least squares. Predicting $\sigma(x)$ too (a heteroscedastic model) gives the Gaussian NLL loss, and Laplace noise gives the absolute-error loss.
+- **Beta priors.** Laplace (add-one) smoothing in naive Bayes, $\frac{k+1}{n+2}$, is the posterior mean under a uniform Beta$(1,1)$ prior. Thompson sampling for bandits keeps a Beta posterior per arm and samples from it to balance exploration and exploitation. The Dirichlet generalizes the beta to categorical probabilities (topic models such as LDA).
+- **Poisson regression.** For count targets (clicks, arrivals, mutations), model $y \sim \text{Poisson}(\lambda(x))$ with $\lambda(x) = e^{w^\top x}$ so the rate stays positive. The NLL is $\lambda(x) - y\log\lambda(x)$ plus a constant, available in frameworks as a "Poisson loss".
+- **Initialization and noise.** Weights are initialized from normal or uniform distributions with carefully chosen variance; diffusion models add Gaussian noise step by step; dropout masks are Bernoulli.
+- **Exponential and gamma** model time-to-event data (survival analysis, churn) and positive scale parameters (gamma priors on precisions).
+</MLConnection>
+
+## Going deeper
+
+<DeepDive title="Deriving the Poisson limit">
+Let $X \sim \text{Binomial}(n, \lambda/n)$ and fix $k$. Then
+
+$$
+P(X = k) = \frac{n(n-1)\cdots(n-k+1)}{k!}\Big(\frac{\lambda}{n}\Big)^k\Big(1 - \frac{\lambda}{n}\Big)^{n-k}
+= \frac{\lambda^k}{k!} \cdot \underbrace{\frac{n(n-1)\cdots(n-k+1)}{n^k}}_{\to\, 1} \cdot \underbrace{\Big(1 - \frac{\lambda}{n}\Big)^{n}}_{\to\, e^{-\lambda}} \cdot \underbrace{\Big(1 - \frac{\lambda}{n}\Big)^{-k}}_{\to\, 1}.
+$$
+
+So $P(X = k) \to e^{-\lambda}\lambda^k/k!$. The intuition: chop a time window into $n$ tiny slots, each holding an event with tiny probability $\lambda/n$, independently. Mean $np = \lambda$ and variance $np(1-p) \to \lambda$, which is why the Poisson's mean and variance coincide.
+</DeepDive>
+
+<DeepDive title="Why the beta is conjugate to the binomial">
+With prior $p(\theta) \propto \theta^{\alpha - 1}(1-\theta)^{\beta - 1}$ and likelihood $p(k \mid \theta) \propto \theta^k (1 - \theta)^{n-k}$, Bayes gives
+
+$$
+p(\theta \mid k) \propto \theta^{\alpha + k - 1}(1 - \theta)^{\beta + n - k - 1},
+$$
+
+which is again a beta density: Beta$(\alpha + k, \beta + n - k)$. The posterior mean
+
+$$
+\frac{\alpha + k}{\alpha + \beta + n} = \underbrace{\frac{\alpha + \beta}{\alpha + \beta + n}}_{\text{weight on prior}}\cdot\frac{\alpha}{\alpha + \beta} + \underbrace{\frac{n}{\alpha + \beta + n}}_{\text{weight on data}}\cdot\frac{k}{n}
+$$
+
+is a weighted average of the prior mean and the observed frequency, with the prior acting like $\alpha + \beta$ extra observations. "Conjugate" just means the posterior stays in the same family, so updating is bookkeeping on two numbers.
+</DeepDive>
+
+<DeepDive title="From Gaussian likelihood to mean squared error">
+For data $(x_i, y_i)$ with $y_i \sim \mathcal N(f_\theta(x_i), \sigma^2)$ independently, the negative log-likelihood is
+
+$$
+-\sum_{i=1}^n \log p(y_i \mid x_i) = \frac{1}{2\sigma^2}\sum_{i=1}^n \big(y_i - f_\theta(x_i)\big)^2 + \frac{n}{2}\log(2\pi\sigma^2).
+$$
+
+For fixed $\sigma$, the second term is a constant and the first is a positive multiple of the sum of squared errors, so the minimizer over $\theta$ is the least-squares fit. Two consequences: MSE implicitly assumes symmetric, light-tailed noise of constant size (so outliers get punished quadratically), and if you want error bars you can let the network output $\sigma(x)$ and minimize the full expression.
+</DeepDive>
+
+## Practice problems
+
+<Problem level="warm-up">
+Find the mean and variance of Binomial$(20, 0.3)$.
+
+<Solution>
+Mean $np = 20 \cdot 0.3 = 6$ and variance $np(1-p) = 6 \cdot 0.7 = 4.2$.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Typos occur at a rate of 2 per page, modeled as Poisson. What is the probability that a page has at least one typo?
+
+<Hint>Use the complement: $P(X \ge 1) = 1 - P(X = 0)$.</Hint>
+<Solution>
+$P(X \ge 1) = 1 - e^{-2} \approx 1 - 0.1353 = 0.8647$.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+A fair coin is flipped 100 times. Use the normal approximation (with a continuity correction) to estimate $P(X \le 55)$ for the number of heads $X$.
+
+<Hint>Approximate by $\mathcal N(50, 25)$ and evaluate at $55.5$. You need $\Phi(1.1) \approx 0.864$.</Hint>
+<Solution>
+$\mu = 50$, $\sigma = \sqrt{100 \cdot 0.25} = 5$. With the continuity correction,
+
+$$
+P(X \le 55) \approx \Phi\Big(\frac{55.5 - 50}{5}\Big) = \Phi(1.1) \approx 0.864 .
+$$
+
+The exact binomial value is $0.8644$, so the approximation is excellent. Without the correction you would get $\Phi(1) \approx 0.841$, noticeably worse.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+A sales call succeeds with probability $0.2$, independently. What is the expected number of calls up to and including the first success? What is the probability that the first three calls all fail?
+
+<Solution>
+The number of calls is Geometric$(0.2)$ (trials until success) with mean $1/0.2 = 5$. The first three all fail with probability $0.8^3 = 0.512$, i.e. $P(X > 3) = 0.512$.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+You start with a uniform prior Beta$(1,1)$ on a coin's heads probability and see 3 heads in 3 flips. Give the posterior, its mean, and the maximum-likelihood estimate. Which would you rather bet with?
+
+<Hint>Add successes to $\alpha$ and failures to $\beta$.</Hint>
+<Solution>
+Posterior Beta$(1 + 3, 1 + 0) = \text{Beta}(4, 1)$ with mean $4/5 = 0.8$. The MLE is $3/3 = 1$, which claims tails is impossible after only three flips. The posterior mean (Laplace's rule of succession, $\frac{k+1}{n+2}$) is the more sensible bet. This is the same reason naive Bayes uses add-one smoothing.
+</Solution>
+</Problem>
+
+<Problem level="challenge">
+A batch has 1000 items, each independently defective with probability $0.002$. Compute the exact probability of no defects, compare it with the Poisson approximation, and then prove that $\big(1 - \tfrac{\lambda}{n}\big)^n \to e^{-\lambda}$.
+
+<Hint>For the limit, take logs and use $\ln(1 - u) = -u + O(u^2)$ as $u \to 0$.</Hint>
+<Solution>
+Exact: $0.998^{1000} \approx 0.13506$. Poisson with $\lambda = np = 2$: $e^{-2} \approx 0.13534$. They agree to about $0.2\%$ relative error.
+
+For the limit,
+
+$$
+\ln\Big(1 - \frac{\lambda}{n}\Big)^n = n \ln\Big(1 - \frac{\lambda}{n}\Big) = n\Big(-\frac{\lambda}{n} + O\big(n^{-2}\big)\Big) = -\lambda + O\big(n^{-1}\big) \to -\lambda,
+$$
+
+and since $\exp$ is continuous, $\big(1 - \tfrac{\lambda}{n}\big)^n \to e^{-\lambda}$. This is the $k = 0$ case of the Poisson limit theorem.
+</Solution>
+</Problem>

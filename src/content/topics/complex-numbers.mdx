@@ -1,0 +1,485 @@
+---
+title: 'Complex Numbers'
+tier: foundations
+area: 'Algebra'
+order: 4
+summary: 'Numbers with a rotation built in: the algebra behind the Fourier transform, rotary position embeddings and the complex eigenvalues that make dynamics oscillate.'
+minutes: 45
+prerequisites: [trigonometry, exponents-and-logarithms]
+origins:
+  - term: 'Imaginary numbers $\sqrt{-1}$'
+    era: '1545–1637'
+    name: '"Imaginary" comes from René Descartes, who in *La Géométrie* (1637) called such roots *imaginaires*, roots you can imagine but that correspond to no real quantity. The word was meant dismissively and stuck anyway.'
+    story: 'In his *Ars Magna* (1545) Gerolamo Cardano split $10$ into two parts whose product is $40$ and got $5 \pm \sqrt{-15}$, calling the manipulation as subtle as it is useless. Rafael Bombelli took the next step in his *L''Algebra* (1572): Cardano''s cubic formula, applied to $x^3 = 15x + 4$, passes through square roots of negative numbers on the way to the perfectly real answer $x = 4$. Bombelli wrote down rules for calculating with these quantities, the first time anyone treated them as numbers to compute with rather than as a sign of failure.'
+  - term: 'The symbol $i$'
+    era: '1777'
+    name: 'The letter $i$ stands for *imaginarius*, Latin for "imaginary". Electrical engineers write $j$ instead, because $i$ is already taken for current.'
+    story: 'Leonhard Euler introduced $i$ for $\sqrt{-1}$ in a paper presented to the St Petersburg Academy in May 1777, which was only printed in 1794, after his death. Carl Friedrich Gauss adopted the symbol, and his use of it is what made it standard.'
+  - term: 'The complex plane'
+    era: '1797–1831'
+    name: 'Also called the Argand diagram, after Jean-Robert Argand. The word "complex" is used in its old sense of "composed of several parts": a real part and an imaginary part. Gauss established the name *complex number* in 1831.'
+    story: 'The Norwegian-Danish surveyor Caspar Wessel presented the idea of complex numbers as points or arrows in a plane, with multiplication adding angles, to the Royal Danish Academy in 1797 (published 1799), but wrote in Danish and was ignored for a century. Argand, a Paris bookkeeper, published the same picture independently in a little anonymous pamphlet in 1806. Gauss, who had used the geometric view privately for years, gave it his authority in an 1831 paper on number theory, and from then on complex numbers were accepted as legitimate.'
+  - term: 'De Moivre''s formula $(\cos\theta + i\sin\theta)^n = \cos n\theta + i\sin n\theta$'
+    era: '1707–1748'
+    name: 'Named after Abraham de Moivre (1667–1754), a French Huguenot who fled to London and made a living tutoring mathematics and advising gamblers on odds.'
+    story: 'De Moivre used results equivalent to the formula from 1707 onwards, in work on splitting angles into equal parts and on roots of polynomials, but he never wrote it in today''s form. Euler stated and proved it in the modern form in his *Introductio in analysin infinitorum* (1748), where it follows at once from $e^{i\theta} = \cos\theta + i\sin\theta$.'
+  - term: 'Roots of unity $z^n = 1$'
+    era: '1796–1801'
+    name: '"Unity" is the old word for the number $1$, so these are the $n$-th roots of one. The study of them is also called *cyclotomy*, Greek for "circle cutting", because they cut the unit circle into $n$ equal arcs.'
+    story: 'At 18, Gauss showed that a regular 17-sided polygon can be constructed with ruler and compass, the first new constructible polygon found since the ancient Greeks. The proof analyses the 17th roots of unity, and he worked out the general theory in the last section of his *Disquisitiones Arithmeticae* (1801). Gauss reportedly asked for a 17-gon on his tombstone; the stonemason declined, saying it would look like a circle, and the story is told so often that its details are best taken as family legend.'
+  - term: 'Fundamental theorem of algebra'
+    era: '1608–1799'
+    name: 'Called "fundamental" because, when it was named, algebra essentially meant the theory of polynomial equations, and this theorem says every such equation of degree $n$ has exactly $n$ roots among the complex numbers.'
+    story: 'Peter Roth (1608) and Albert Girard (1629) claimed that a degree-$n$ equation has $n$ roots, if you allow "impossible" ones. Jean le Rond d''Alembert attempted a proof in 1746 (in France it is still called the d''Alembert–Gauss theorem), and Euler and Lagrange tried as well. Gauss''s 1799 doctoral thesis criticized all of these and gave a mostly geometric proof that itself left a gap by later standards; Argand published an essentially complete proof in 1806, and Gauss gave three more proofs over his lifetime.'
+realLife:
+  - icon: '🔌'
+    title: 'Impedance in AC circuits'
+    text: 'Electrical engineers describe a resistor, coil or capacitor by a complex impedance $Z$, so that $V = ZI$ works for alternating current just like Ohm''s law. A $30\,\Omega$ resistor in series with a coil of reactance $40\,\Omega$ has $Z = 30 + 40j$: its size $\lvert Z \rvert = 50\,\Omega$ sets the current, and its angle $53^\circ$ is how far the current lags the voltage.'
+  - icon: '📶'
+    title: 'Every Wi-Fi symbol is a complex number'
+    text: 'Wi-Fi and 4G/5G radios encode bits in both the amplitude and the phase of a carrier, so each transmitted symbol is a point in the complex plane. In 64-QAM the points form an $8 \times 8$ grid, so each symbol carries $\log_2 64 = 6$ bits.'
+  - icon: '🎧'
+    title: 'Equalizers and noise cancelling'
+    text: 'Music apps and headphones split sound into frequencies with the fast Fourier transform, which is built entirely from roots of unity $e^{-2\pi i k/N}$. Each frequency bin is a complex number whose modulus is how loud that frequency is and whose argument is its phase.'
+  - icon: '🌀'
+    title: 'The Mandelbrot set'
+    text: 'Take a complex number $c$ and iterate $z \mapsto z^2 + c$ from $z = 0$. The famous fractal is the set of $c$ for which the iterates stay bounded: $c = -1$ cycles $0, -1, 0, -1, \dots$ and is inside, while $c = 1$ gives $0, 1, 2, 5, 26, \dots$ and is outside.'
+flashcards:
+  - front: 'Powers of $i$'
+    back: '$i^2 = -1$, $i^3 = -i$, $i^4 = 1$, then the cycle repeats: $i^n$ depends only on $n \bmod 4$.'
+  - front: 'Modulus and conjugate of $z = a + bi$'
+    back: '$\lvert z \rvert = \sqrt{a^2 + b^2}$ and $\bar z = a - bi$, linked by $z \bar z = \lvert z \rvert^2$.'
+  - front: 'How to divide complex numbers'
+    back: 'Multiply top and bottom by the conjugate of the denominator: $\dfrac{z}{w} = \dfrac{z \bar w}{\lvert w \rvert^2}$.'
+  - front: 'Polar form'
+    back: '$z = r e^{i\theta} = r(\cos\theta + i\sin\theta)$ with $r = \lvert z \rvert$ and $\theta = \arg z$ (use $\operatorname{atan2}(b, a)$).'
+  - front: 'What multiplication does geometrically'
+    back: 'Moduli multiply and arguments add: $r_1 e^{i\theta_1} \cdot r_2 e^{i\theta_2} = r_1 r_2\, e^{i(\theta_1 + \theta_2)}$. Multiplying by $w$ scales by $\lvert w \rvert$ and rotates by $\arg w$.'
+  - front: 'De Moivre''s formula'
+    back: '$(r e^{i\theta})^n = r^n e^{in\theta}$, i.e. $(\cos\theta + i\sin\theta)^n = \cos n\theta + i\sin n\theta$.'
+  - front: 'The $n$-th roots of unity'
+    back: '$\omega^k$ for $k = 0, \dots, n-1$ with $\omega = e^{2\pi i/n}$: $n$ equally spaced points on the unit circle. For $n \ge 2$ they sum to $0$.'
+  - front: 'Complex roots of a polynomial with real coefficients'
+    back: 'They come in conjugate pairs $a \pm bi$. So a real matrix can have complex eigenvalues, but only in conjugate pairs, and an odd-sized real matrix always has at least one real eigenvalue.'
+  - front: 'Eigenvalue $\lambda = \rho e^{i\phi}$ of a linear recurrence $x_{t+1} = A x_t$'
+    back: 'Each step that mode is scaled by $\rho = \lvert \lambda \rvert$ and rotated by $\phi$: decaying spiral if $\rho \lt 1$, growing spiral if $\rho \gt 1$.'
+quiz:
+  - q: 'What is $\lvert 3 + 4i \rvert$?'
+    numeric: 5
+    explain: '$\sqrt{3^2 + 4^2} = \sqrt{25} = 5$. A common slip is $\sqrt{3^2 - 4^2}$ from treating $i^2$ as part of the modulus: the modulus uses the real numbers $a$ and $b$ only.'
+  - q: 'What is $i^{103}$?'
+    choices: ['$1$', '$i$', '$-1$', '$-i$']
+    answer: 3
+    explain: 'Powers of $i$ repeat every 4, and $103 = 4 \cdot 25 + 3$, so $i^{103} = i^3 = -i$.'
+  - q: 'Geometrically, multiplying a complex number by $i$…'
+    choices: ['reflects it across the real axis', 'rotates it by $90^\circ$ counterclockwise', 'rotates it by $180^\circ$', 'doubles its modulus']
+    answer: 1
+    explain: '$i = e^{i\pi/2}$ has modulus $1$ and argument $90^\circ$, so it rotates without scaling. Reflection across the real axis is conjugation, and rotating by $180^\circ$ is multiplication by $i^2 = -1$.'
+  - q: 'What is the principal argument of $-1 - i$, in degrees, in the range $(-180^\circ, 180^\circ]$?'
+    numeric: -135
+    tol: 0.01
+    explain: 'The point is in the third quadrant, so $\operatorname{atan2}(-1, -1) = -135^\circ$. A naive $\arctan(-1/-1) = \arctan 1 = 45^\circ$ points the opposite way, into the first quadrant.'
+  - q: 'Compute $\big(2 e^{i\pi/3}\big)\big(3 e^{i\pi/6}\big)$.'
+    choices: ['$6$', '$5i$', '$6e^{i\pi/18}$', '$6i$']
+    answer: 3
+    explain: 'Multiply the moduli and add the arguments: $6\, e^{i(\pi/3 + \pi/6)} = 6\, e^{i\pi/2} = 6i$. Moduli multiply rather than add, and the angles add rather than multiply.'
+  - q: 'Which list could be the eigenvalues of a real $3 \times 3$ matrix?'
+    choices: ['$1,\ i,\ 2i$', '$2,\ 1+i,\ 1-i$', '$1+i,\ 1+i,\ 2$', '$0,\ i,\ 1$']
+    answer: 1
+    explain: 'The characteristic polynomial has real coefficients, so non-real roots come in conjugate pairs. Only $2, 1 \pm i$ satisfies this; each other list contains a non-real eigenvalue without its conjugate.'
+  - q: 'What is the sum of all eight 8th roots of unity?'
+    numeric: 0
+    tol: 0.001
+    explain: 'They are $8$ equally spaced unit vectors, so by symmetry they cancel. Algebraically, $\sum_{k=0}^{7} \omega^k = \frac{\omega^8 - 1}{\omega - 1} = 0$ because $\omega^8 = 1$ and $\omega \neq 1$.'
+  - q: 'A linear recurrence $x_{t+1} = A x_t$ has eigenvalues $0.5 \pm 0.5i$. For a generic start, the state…'
+    choices: ['spirals in towards $0$, turning $45^\circ$ per step', 'spirals outwards', 'oscillates forever with constant size', 'decays without any rotation']
+    answer: 0
+    explain: '$0.5 + 0.5i = \tfrac{\sqrt2}{2} e^{i\pi/4}$. The modulus $\approx 0.707$ is below $1$, so the state shrinks by that factor per step, and the argument $\pi/4$ is the rotation per step.'
+exercises:
+  - id: nth-roots
+    title: 'All n-th roots of a complex number'
+    prompt: 'Implement `nth_roots(w, n)` returning a NumPy array of the $n$ distinct complex solutions of $z^n = w$ (for $w \neq 0$). Use the polar form: if $w = R e^{i\phi}$, the roots are $R^{1/n} e^{i(\phi + 2\pi k)/n}$ for $k = 0, \dots, n-1$. `np.abs` and `np.angle` give $R$ and $\phi$.'
+    starter: |
+      import numpy as np
+
+      def nth_roots(w, n):
+          # TODO: modulus R, angle phi, then n roots spaced 2*pi/n apart
+          pass
+
+      print(nth_roots(-8, 3))
+    solution: |
+      import numpy as np
+
+      def nth_roots(w, n):
+          R, phi = np.abs(w), np.angle(w)
+          k = np.arange(n)
+          return R ** (1.0 / n) * np.exp(1j * (phi + 2 * np.pi * k) / n)
+
+      print(nth_roots(-8, 3))
+    test: |
+      import numpy as np
+
+      def same_set(a, b):
+          a, b = np.asarray(a), np.asarray(b)
+          return len(a) == len(b) and all(np.min(np.abs(a - x)) < 1e-9 for x in b)
+
+      r = nth_roots(1, 4)
+      assert r is not None, "return a NumPy array of roots"
+      assert same_set(r, [1, 1j, -1, -1j]), f"4th roots of 1 should be 1, i, -1, -i; got {r}"
+      assert same_set(nth_roots(-8, 3), [-2, 1 + np.sqrt(3) * 1j, 1 - np.sqrt(3) * 1j]), "cube roots of -8 are -2 and 1 +/- i*sqrt(3)"
+      w = 2 + 2j
+      r5 = np.asarray(nth_roots(w, 5))
+      assert len(r5) == 5, "z^5 = w has exactly 5 roots"
+      assert np.allclose(r5 ** 5, w), "every root raised to the 5th power must give w back"
+      d = np.abs(r5[:, None] - r5[None, :]) + np.eye(5)
+      assert d.min() > 1e-6, "the roots must be distinct"
+  - id: dft-from-roots-of-unity
+    title: 'The DFT from roots of unity'
+    prompt: 'Implement `dft(x)` for a 1-D array of length $n$ by building the DFT matrix $F_{jk} = \omega^{jk}$ with $\omega = e^{-2\pi i/n}$ (an $n$-th root of unity) and returning $F x$. Do not call `np.fft`; the test compares your result with it.'
+    starter: |
+      import numpy as np
+
+      def dft(x):
+          x = np.asarray(x, dtype=complex)
+          n = len(x)
+          # TODO: build F[j, k] = exp(-2j * pi * j * k / n) and return F @ x
+          pass
+
+      print(dft([1, 1, 1, 1]))
+    solution: |
+      import numpy as np
+
+      def dft(x):
+          x = np.asarray(x, dtype=complex)
+          n = len(x)
+          j = np.arange(n)
+          F = np.exp(-2j * np.pi * np.outer(j, j) / n)
+          return F @ x
+
+      print(dft([1, 1, 1, 1]))
+    test: |
+      import numpy as np
+      out = dft([1, 1, 1, 1])
+      assert out is not None, "return the transformed array"
+      assert np.allclose(out, [4, 0, 0, 0]), f"a constant signal has only a zero-frequency component; got {out}"
+      assert np.allclose(dft([0, 1, 0, 0]), np.exp(-2j * np.pi * np.arange(4) / 4)), "a shifted impulse should give the powers of omega"
+      rng = np.random.default_rng(0)
+      for n in (8, 13):
+          x = rng.normal(size=n)
+          assert np.allclose(dft(x), np.fft.fft(x)), f"mismatch with np.fft.fft for n = {n}"
+---
+
+## The big picture
+
+A complex number is a real number with a second, perpendicular direction attached. That turns numbers into points of a plane, and it turns multiplication into **rotation plus scaling**. Anything that rotates or oscillates (waves, signals, spinning phasors, spiralling dynamics) becomes plain algebra once you write it in complex numbers.
+
+You may never put a complex number into a neural network on purpose, but they are under the hood all the time: every FFT is built from complex roots of unity, rotary position embeddings are complex multiplication in disguise, and the moment a real matrix has complex eigenvalues, the system it drives starts to oscillate. This page is the toolkit for reading those situations.
+
+## Recap
+
+### Arithmetic
+
+Introduce a number $i$ with $i^2 = -1$. A **complex number** is $z = a + bi$ with real part $\operatorname{Re} z = a$ and imaginary part $\operatorname{Im} z = b$. You calculate exactly as with polynomials in $i$, replacing $i^2$ by $-1$:
+
+$$
+(a + bi) + (c + di) = (a + c) + (b + d)i, \qquad (a + bi)(c + di) = (ac - bd) + (ad + bc)i .
+$$
+
+The **conjugate** $\bar z = a - bi$ flips the sign of the imaginary part. The key identity is
+
+$$
+z \bar z = a^2 + b^2 = \lvert z \rvert^2,
+$$
+
+which is real and non-negative. That is how you divide: multiply top and bottom by the conjugate of the denominator,
+
+$$
+\frac{z}{w} = \frac{z \bar w}{w \bar w} = \frac{z \bar w}{\lvert w \rvert^2}.
+$$
+
+Conjugation respects all the arithmetic: $\overline{z + w} = \bar z + \bar w$ and $\overline{zw} = \bar z\, \bar w$. Also $\operatorname{Re} z = \tfrac12(z + \bar z)$ and $\operatorname{Im} z = \tfrac{1}{2i}(z - \bar z)$.
+
+### The complex plane: modulus and argument
+
+Plot $z = a + bi$ as the point $(a, b)$. Its distance from the origin is the **modulus** $\lvert z \rvert = \sqrt{a^2 + b^2}$, and its angle from the positive real axis is the **argument** $\arg z$. The argument is only defined up to multiples of $2\pi$; the **principal** value lies in $(-\pi, \pi]$ and is computed with $\operatorname{atan2}(b, a)$, which picks the right quadrant (in NumPy, `np.angle(z)`).
+
+### Polar form and Euler's formula
+
+With $r = \lvert z \rvert$ and $\theta = \arg z$ we have $a = r\cos\theta$ and $b = r\sin\theta$, so
+
+$$
+z = r(\cos\theta + i\sin\theta) = r e^{i\theta},
+$$
+
+using **Euler's formula** $e^{i\theta} = \cos\theta + i\sin\theta$ (proved below). The number $e^{i\theta}$ is the point at angle $\theta$ on the unit circle. Special cases worth knowing: $e^{i\pi/2} = i$, $e^{i\pi} = -1$, $e^{2\pi i} = 1$.
+
+<KeyIdea title="Multiplication = rotate and scale">
+In polar form, multiplication multiplies the moduli and **adds the arguments**:
+
+$$
+r_1 e^{i\theta_1} \cdot r_2 e^{i\theta_2} = r_1 r_2\, e^{i(\theta_1 + \theta_2)} .
+$$
+
+So multiplying by a fixed $w = \rho e^{i\phi}$ scales the whole plane by $\rho$ and rotates it by $\phi$. In matrix language, multiplying by $a + bi$ is the real $2 \times 2$ map
+
+$$
+\begin{bmatrix} a & -b \\ b & a \end{bmatrix} = \rho \begin{bmatrix} \cos\phi & -\sin\phi \\ \sin\phi & \cos\phi \end{bmatrix},
+$$
+
+a rotation-scaling matrix. Multiplying by $i$ is the $90^\circ$ rotation.
+</KeyIdea>
+
+Rectangular form is best for adding; polar form is best for multiplying, dividing and taking powers.
+
+### Powers and roots
+
+Raising to a power multiplies the angle: this is **De Moivre's formula**,
+
+$$
+(r e^{i\theta})^n = r^n e^{in\theta}, \qquad (\cos\theta + i\sin\theta)^n = \cos n\theta + i\sin n\theta .
+$$
+
+Going backwards, $z^n = w$ with $w = R e^{i\phi}$ has exactly $n$ solutions,
+
+$$
+z_k = R^{1/n}\, e^{i(\phi + 2\pi k)/n}, \qquad k = 0, 1, \dots, n-1,
+$$
+
+all on a circle of radius $R^{1/n}$, spaced $2\pi/n$ apart. The extra $2\pi k$ is the whole trick: angles that differ by full turns describe the same $w$, but after dividing by $n$ they give different roots.
+
+The special case $w = 1$ gives the **$n$-th roots of unity** $1, \omega, \omega^2, \dots, \omega^{n-1}$ with $\omega = e^{2\pi i/n}$: the corners of a regular $n$-gon inscribed in the unit circle. They multiply by adding exponents mod $n$ ($\omega^j \omega^k = \omega^{(j + k) \bmod n}$), and for $n \ge 2$ they sum to zero.
+
+### Complex roots of real polynomials
+
+The **fundamental theorem of algebra** says every polynomial of degree $n \ge 1$ with complex coefficients has exactly $n$ complex roots, counted with multiplicity. So with complex numbers, every polynomial factors completely into linear factors. If the coefficients are **real**, then conjugating $p(z) = 0$ gives $p(\bar z) = 0$: non-real roots come in **conjugate pairs** $a \pm bi$.
+
+This is why real matrices can have complex eigenvalues. The characteristic polynomial of a rotation by $\theta$ is
+
+$$
+\det\begin{bmatrix} \cos\theta - \lambda & -\sin\theta \\ \sin\theta & \cos\theta - \lambda \end{bmatrix} = \lambda^2 - 2\cos\theta\,\lambda + 1,
+$$
+
+with roots $\lambda = \cos\theta \pm i\sin\theta = e^{\pm i\theta}$. No real vector keeps its direction under a rotation, and the complex eigenvalues are how the algebra says so. In general, a complex pair $\lambda = \rho e^{\pm i\phi}$ of a real matrix means there is a plane in which the matrix acts as "rotate by $\phi$, scale by $\rho$" (in suitable, not necessarily orthogonal, coordinates).
+
+### Phasors
+
+A sinusoid $A\cos(\omega t + \varphi)$ is the real part of $A e^{i\varphi} e^{i\omega t}$. The complex number $A e^{i\varphi}$, called the **phasor**, stores amplitude and phase in one number. Adding sinusoids of the same frequency becomes adding phasors, and differentiating becomes multiplying by $i\omega$, which is why circuit analysis and signal processing live in complex numbers.
+
+**Facts worth memorizing**
+
+| Fact | Formula |
+|---|---|
+| Modulus | $\lvert a + bi \rvert = \sqrt{a^2 + b^2}$, $\lvert z \rvert^2 = z \bar z$ |
+| Products | $\lvert zw \rvert = \lvert z \rvert \lvert w \rvert$, $\arg(zw) = \arg z + \arg w$ (mod $2\pi$) |
+| Inverse | $1/z = \bar z / \lvert z \rvert^2 = r^{-1} e^{-i\theta}$ |
+| Euler | $e^{i\theta} = \cos\theta + i\sin\theta$, $e^{i\pi} = -1$ |
+| Cosine and sine | $\cos\theta = \tfrac12(e^{i\theta} + e^{-i\theta})$, $\sin\theta = \tfrac{1}{2i}(e^{i\theta} - e^{-i\theta})$ |
+| Roots of unity | $\omega = e^{2\pi i/n}$, $\sum_{k=0}^{n-1} \omega^k = 0$ for $n \ge 2$ |
+
+<Pitfall title="Complex traps">
+- **$\sqrt{ab} = \sqrt a \sqrt b$ fails for negatives.** $\sqrt{-1}\sqrt{-1} = i \cdot i = -1$, but $\sqrt{(-1)(-1)} = 1$. Convert to $i$ first, then multiply.
+- **Quadrants.** $\arctan(b/a)$ gives the wrong argument whenever $a \lt 0$. Use `np.angle` or $\operatorname{atan2}(b, a)$.
+- **Forgetting roots.** $z^n = w$ has $n$ roots, not one. `w ** (1/n)` in Python returns only the principal one.
+- **Python writes `j`.** `1j` is $i$, and `np.sqrt(-1)` returns `nan` with a warning; use `np.sqrt(-1 + 0j)` or `np.emath.sqrt`.
+- **The complex dot product conjugates.** The squared length of a complex vector is $\sum_k \bar z_k z_k$, not $\sum_k z_k^2$ (for $z = (1, i)$ the latter is $0$). In NumPy use `np.vdot(z, z)`, which conjugates its first argument.
+</Pitfall>
+
+## Worked examples
+
+<Example title="Divide, then convert to polar">
+Compute $\dfrac{3 + 4i}{1 + 2i}$.
+
+Multiply top and bottom by $\overline{1 + 2i} = 1 - 2i$:
+
+$$
+\frac{(3 + 4i)(1 - 2i)}{(1 + 2i)(1 - 2i)} = \frac{3 - 6i + 4i - 8i^2}{1 + 4} = \frac{11 - 2i}{5} = 2.2 - 0.4i .
+$$
+
+Check with moduli: $\lvert 3 + 4i \rvert / \lvert 1 + 2i \rvert = 5/\sqrt5 = \sqrt5$, and indeed $\lvert 2.2 - 0.4i \rvert = \sqrt{4.84 + 0.16} = \sqrt5$ ✓.
+</Example>
+
+<Example title="All solutions of z⁴ = −16">
+Write $-16 = 16\, e^{i\pi}$. The fourth roots have modulus $16^{1/4} = 2$ and arguments $(\pi + 2\pi k)/4$:
+
+$$
+z_k = 2\, e^{i(\pi/4 + k\pi/2)}, \qquad k = 0, 1, 2, 3,
+$$
+
+that is, the angles $45^\circ, 135^\circ, 225^\circ, 315^\circ$:
+
+$$
+z = \sqrt2 + \sqrt2\, i,\quad -\sqrt2 + \sqrt2\, i,\quad -\sqrt2 - \sqrt2\, i,\quad \sqrt2 - \sqrt2\, i .
+$$
+
+They form a square of "radius" $2$. The polynomial $z^4 + 16$ has real coefficients, and the roots indeed come in two conjugate pairs.
+</Example>
+
+<Example title="A real matrix with complex eigenvalues">
+Let $A = \begin{bmatrix} 1 & -2 \\ 1 & 3 \end{bmatrix}$. Trace $4$, determinant $3 + 2 = 5$, so
+
+$$
+\lambda^2 - 4\lambda + 5 = 0 \quad\Rightarrow\quad \lambda = \frac{4 \pm \sqrt{16 - 20}}{2} = 2 \pm i .
+$$
+
+In polar form $2 + i = \sqrt5\, e^{i\phi}$ with $\phi = \operatorname{atan2}(1, 2) \approx 26.57^\circ$. So iterating $x_{t+1} = A x_t$ from almost any start produces a spiral that turns by about $26.6^\circ$ per step (measured in the coordinates of the eigen-plane) and grows by a factor $\sqrt5 \approx 2.24$ per step. A real matrix, real inputs, and yet the behaviour is governed by a complex number.
+</Example>
+
+## Where it shows up in ML
+
+<MLConnection>
+- **The DFT and FFT.** The discrete Fourier transform is $X_k = \sum_{n=0}^{N-1} x_n\, \omega^{kn}$ with $\omega = e^{-2\pi i/N}$: a matrix built from the $N$-th roots of unity. The FFT is fast because $\omega^2$ is an $(N/2)$-th root of unity, so a length-$N$ transform splits into two of length $N/2$, giving $O(N \log N)$ instead of $O(N^2)$. ML uses it for spectrograms in speech models, for fast long convolutions (some long-sequence models compute their convolutions this way), in Fourier neural operators, and in FNet, which replaces self-attention by a 2-D FFT.
+- **Rotary position embeddings (RoPE).** Treat each pair of query or key coordinates $(x_{2j}, x_{2j+1})$ as one complex number $x_{2j} + i\,x_{2j+1}$ and multiply it by $e^{i m \theta_j}$, where $m$ is the token's position. Many implementations literally do this with complex tensors. Since multiplying by $e^{im\theta}$ is a rotation, the score between positions $m$ and $n$ depends only on $e^{i(m - n)\theta}$, the relative offset (see the trigonometry topic for the derivation).
+- **Oscillating dynamics in RNNs.** In a linear recurrence $h_t = W h_{t-1}$, a complex eigenvalue pair $\rho e^{\pm i\phi}$ of $W$ makes that component spiral: it rotates by $\phi$ and is scaled by $\rho$ each step. $\rho \lt 1$ means forgetting, $\rho \gt 1$ means explosion. Modern linear recurrent models (the LRU, diagonal state-space models such as S4D) keep the hidden state in complex coordinates and learn each $\lambda = \rho e^{i\phi}$ directly, so the modulus controls memory length and the argument a frequency.
+- **Momentum ringing.** Heavy-ball momentum on a quadratic with curvature $\lambda$ follows $x_{k+1} = (1 + \beta - \eta\lambda)x_k - \beta x_{k-1}$, whose characteristic polynomial is $r^2 - (1 + \beta - \eta\lambda)r + \beta$. With large momentum the roots are complex, the iterates overshoot and oscillate, and since the two conjugate roots multiply to $\beta$, both have modulus exactly $\sqrt\beta$: as long as the roots stay complex, the error shrinks by $\sqrt\beta$ per step whatever the learning rate.
+- **Complex eigenvalues in general.** Any time you check stability via eigenvalues (of a Jacobian, an iteration matrix, a learned transition), the modulus decides growth versus decay and a nonzero argument signals oscillation.
+</MLConnection>
+
+## Going deeper
+
+<DeepDive title="Euler's formula from power series">
+Define $e^z$ for complex $z$ by the same series as for real numbers, $e^z = \sum_{n \ge 0} z^n / n!$ (it converges for every $z$). Put $z = i\theta$ and sort terms by the cycle $i^0, i^1, i^2, i^3 = 1, i, -1, -i$:
+
+$$
+e^{i\theta} = \Big(1 - \frac{\theta^2}{2!} + \frac{\theta^4}{4!} - \cdots\Big) + i\Big(\theta - \frac{\theta^3}{3!} + \frac{\theta^5}{5!} - \cdots\Big) = \cos\theta + i\sin\theta,
+$$
+
+because the brackets are exactly the Taylor series of $\cos$ and $\sin$.
+
+A second, more geometric argument: let $f(\theta) = e^{-i\theta}(\cos\theta + i\sin\theta)$. Differentiating, $f'(\theta) = -i e^{-i\theta}(\cos\theta + i\sin\theta) + e^{-i\theta}(-\sin\theta + i\cos\theta) = 0$, so $f$ is constant and equals $f(0) = 1$. In words: the curve $z(\theta) = e^{i\theta}$ has velocity $i z$, always perpendicular to its position, so it moves around a circle at unit speed.
+
+Consequences: $e^{i\alpha}e^{i\beta} = e^{i(\alpha + \beta)}$ packs both angle-sum formulas into one line, and De Moivre's formula is just $(e^{i\theta})^n = e^{in\theta}$.
+</DeepDive>
+
+<DeepDive title="Why real matrices have complex eigenvalues in conjugate pairs, and what they mean">
+**Pairs.** If $A$ is real and $Av = \lambda v$, conjugate both sides: since $\bar A = A$, we get $A \bar v = \bar\lambda \bar v$. So $\bar\lambda$ is also an eigenvalue, with eigenvector $\bar v$.
+
+**Meaning.** Let $\lambda = a + bi$ with $b \neq 0$, and split the eigenvector into real and imaginary parts, $v = u + iw$. Expanding $A(u + iw) = (a + bi)(u + iw)$ and matching real and imaginary parts gives
+
+$$
+Au = au - bw, \qquad Aw = bu + aw .
+$$
+
+So the real plane spanned by $u$ and $w$ is mapped into itself, and in the basis $(w, u)$ the matrix of $A$ on that plane is $\begin{bmatrix} a & -b \\ b & a \end{bmatrix}$, the matrix of multiplication by $a + bi$. That is a rotation by $\arg\lambda$ combined with scaling by $\lvert\lambda\rvert$. Powers then follow De Moivre: $A^t$ acts on that plane as rotation by $t \arg\lambda$ and scaling by $\lvert\lambda\rvert^t$, which is the spiral of the worked example.
+</DeepDive>
+
+<DeepDive title="Roots of unity are orthogonal, which is why the DFT is invertible">
+Let $\omega = e^{2\pi i/n}$ and let $j$ be an integer. The sum $S = \sum_{k=0}^{n-1} \omega^{jk}$ is a geometric series with ratio $q = \omega^j$:
+
+- If $n$ divides $j$, then $q = 1$ and every term is $1$, so $S = n$.
+- Otherwise $q \neq 1$ but $q^n = (\omega^n)^j = 1$, so $S = \dfrac{q^n - 1}{q - 1} = 0$.
+
+Now take the vectors $f_j = (1, \omega^j, \omega^{2j}, \dots, \omega^{(n-1)j})$. Their complex inner product is $\sum_k \overline{\omega^{jk}}\, \omega^{lk} = \sum_k \omega^{(l - j)k}$, which is $n$ if $l = j$ and $0$ for different $l, j$ in $0, \dots, n-1$. So the columns of the DFT matrix are orthogonal, each of squared length $n$, and $F^{-1} = \tfrac1n \bar F^\top$. The inverse DFT is just the DFT with $\omega$ replaced by $\bar\omega$ and a factor $1/n$, which is why FFT libraries can use the same algorithm in both directions.
+</DeepDive>
+
+## Practice problems
+
+<Problem level="warm-up">
+Let $z = 2 + 3i$ and $w = 1 - i$. Compute $zw$, $z/w$, $\bar z$, $\lvert z - 3 \rvert$ and $\lvert 3 - 4i \rvert$.
+
+<Hint>For the quotient, multiply top and bottom by $\bar w = 1 + i$.</Hint>
+<Solution>
+$zw = 2 - 2i + 3i - 3i^2 = 5 + i$.
+
+$\dfrac{z}{w} = \dfrac{(2 + 3i)(1 + i)}{(1 - i)(1 + i)} = \dfrac{2 + 2i + 3i - 3}{2} = \dfrac{-1 + 5i}{2} = -0.5 + 2.5i$.
+
+$\bar z = 2 - 3i$, $\lvert z - 3 \rvert = \lvert -1 + 3i \rvert = \sqrt{10}$ and $\lvert 3 - 4i \rvert = 5$.
+</Solution>
+</Problem>
+
+<Problem level="warm-up">
+Write $-1 - \sqrt3\, i$ in polar form, and write $2 e^{i\pi/6}$ in rectangular form.
+
+<Hint>The first point is in the third quadrant.</Hint>
+<Solution>
+$\lvert -1 - \sqrt3\, i \rvert = \sqrt{1 + 3} = 2$, and the angle is $\operatorname{atan2}(-\sqrt3, -1) = -2\pi/3$ (that is, $-120^\circ$, or equivalently $240^\circ$). So $-1 - \sqrt3\, i = 2 e^{-2\pi i/3}$.
+
+$2 e^{i\pi/6} = 2(\cos 30^\circ + i\sin 30^\circ) = \sqrt3 + i$.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Find all three solutions of $z^3 = -8$ and check that they add up to $0$.
+
+<Hint>$-8 = 8 e^{i\pi}$, so the roots have modulus $2$ and arguments $(\pi + 2\pi k)/3$.</Hint>
+<Solution>
+The arguments are $\pi/3$, $\pi$ and $5\pi/3$:
+
+$$
+z_0 = 2e^{i\pi/3} = 1 + \sqrt3\, i, \qquad z_1 = 2e^{i\pi} = -2, \qquad z_2 = 2e^{5\pi i/3} = 1 - \sqrt3\, i .
+$$
+
+Their sum is $1 - 2 + 1 + (\sqrt3 - \sqrt3)i = 0$. That is no accident: $z^3 + 8$ has no $z^2$ term, and the sum of the roots of $z^3 + c_2 z^2 + c_1 z + c_0$ is $-c_2$.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Given that $1 + i$ is a root of $p(z) = z^3 - 3z^2 + 4z - 2$, find the other two roots.
+
+<Hint>The coefficients are real, so another root is free. Multiply the two conjugate factors to get a real quadratic, then divide.</Hint>
+<Solution>
+Real coefficients mean $1 - i$ is also a root. The product of the two factors is
+
+$$
+(z - 1 - i)(z - 1 + i) = (z - 1)^2 + 1 = z^2 - 2z + 2 .
+$$
+
+Dividing, $z^3 - 3z^2 + 4z - 2 = (z^2 - 2z + 2)(z - 1)$. So the roots are $1 + i$, $1 - i$ and $1$. Check: their product is $(1 + i)(1 - i) \cdot 1 = 2 = -(-2)$ ✓.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+A linear RNN without inputs updates $h_t = W h_{t-1}$ with $W = \begin{bmatrix} 0.9 & -0.4 \\ 0.4 & 0.9 \end{bmatrix}$. Find the eigenvalues of $W$. Does $h_t$ decay, and roughly how many steps does one full oscillation take? After about how many steps has the amplitude halved?
+
+<Hint>$W$ is the matrix of multiplication by $0.9 + 0.4i$.</Hint>
+<Solution>
+$W$ has the rotation-scaling form $\begin{bmatrix} a & -b \\ b & a \end{bmatrix}$, so its eigenvalues are $0.9 \pm 0.4i$. The modulus is $\sqrt{0.81 + 0.16} = \sqrt{0.97} \approx 0.985$, below $1$, so $h_t$ decays, slowly.
+
+The angle per step is $\operatorname{atan2}(0.4, 0.9) \approx 0.418$ rad $\approx 24^\circ$, so a full turn takes $2\pi / 0.418 \approx 15$ steps.
+
+The amplitude after $t$ steps is $0.985^t$ times the start; it halves when $t = \ln 0.5 / \ln 0.9849 \approx 45.5$, so after about $46$ steps. Long, slowly decaying oscillation: that is the kind of eigenvalue a model needs to carry periodic information over many steps.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Use phasors to write $3\cos(2t) + 4\sin(2t)$ as a single sinusoid $R\cos(2t - \varphi)$.
+
+<Hint>$\cos(2t)$ is $\operatorname{Re}(e^{2it})$ with phasor $1$, and $\sin(2t) = \cos(2t - \pi/2)$ has phasor $e^{-i\pi/2} = -i$.</Hint>
+<Solution>
+The phasor of the sum is $3 \cdot 1 + 4 \cdot (-i) = 3 - 4i$. Its modulus is $5$ and its argument is $\operatorname{atan2}(-4, 3) \approx -0.927$ rad $\approx -53.13^\circ$. So
+
+$$
+3\cos(2t) + 4\sin(2t) = 5\cos(2t - 0.927).
+$$
+
+Check by expanding: $5\cos(2t - \varphi) = 5\cos\varphi\cos 2t + 5\sin\varphi\sin 2t$ with $\cos\varphi = 0.6$ and $\sin\varphi = 0.8$, which gives $3\cos 2t + 4\sin 2t$ ✓.
+</Solution>
+</Problem>
+
+<Problem level="challenge">
+Heavy-ball momentum on the one-dimensional quadratic $f(x) = \tfrac{\lambda}{2}x^2$ gives $x_{k+1} = (1 + \beta - \eta\lambda)\,x_k - \beta\,x_{k-1}$. Its behaviour is set by the roots of $r^2 - (1 + \beta - \eta\lambda)\,r + \beta = 0$.
+
+(a) Show that whenever the roots are non-real, both have modulus $\sqrt\beta$.
+(b) With $\eta = 0.1$, $\lambda = 1$ and $\beta = 0.9$, find the roots and describe the iterates.
+
+<Hint>The product of the two roots of $r^2 + pr + q$ is $q$, and non-real roots of a real quadratic are conjugates.</Hint>
+<Solution>
+(a) The coefficients are real, so non-real roots are a conjugate pair $r, \bar r$. Their product is the constant term: $r \bar r = \lvert r \rvert^2 = \beta$, hence $\lvert r \rvert = \sqrt\beta$ for both.
+
+(b) $1 + \beta - \eta\lambda = 1.8$, so $r^2 - 1.8r + 0.9 = 0$ gives $r = 0.9 \pm \sqrt{0.81 - 0.9} = 0.9 \pm 0.3i$. The modulus is $\sqrt{0.81 + 0.09} = \sqrt{0.9} \approx 0.949$, matching (a), and the argument is $\arctan(1/3) \approx 18.4^\circ$.
+
+So $x_k$ oscillates around the minimum with a period of about $360 / 18.4 \approx 20$ steps while its envelope shrinks by $0.949$ per step. This is momentum "ringing": in the oscillating regime, the convergence speed is set by $\beta$ alone, so too much momentum slows things down.
+</Solution>
+</Problem>
+
+<Problem level="challenge">
+Let $\omega = e^{2\pi i/n}$ with $n \ge 2$. Prove that $\sum_{k=0}^{n-1} \omega^k = 0$ in two ways: algebraically, and with a symmetry argument (what happens to the sum when you multiply it by $\omega$?). Then explain why the product of all $n$-th roots of unity is $(-1)^{n-1}$.
+
+<Hint>For the product, the roots of unity are exactly the roots of $z^n - 1$, and the product of the roots of a monic degree-$n$ polynomial is $(-1)^n$ times its constant term.</Hint>
+<Solution>
+**Algebraic.** It is a geometric series with ratio $\omega \neq 1$: $\sum_{k=0}^{n-1}\omega^k = \dfrac{\omega^n - 1}{\omega - 1} = \dfrac{1 - 1}{\omega - 1} = 0$.
+
+**Symmetry.** Call the sum $S$. Multiplying by $\omega$ maps the set $\lbrace 1, \omega, \dots, \omega^{n-1} \rbrace$ to itself (each root moves to the next, and $\omega^{n-1} \cdot \omega = 1$), so $\omega S = S$. Since $\omega \neq 1$, this forces $S = 0$. Geometrically: rotating the regular $n$-gon by $2\pi/n$ leaves it unchanged, so its centre of mass, $S/n$, must be a point fixed by that rotation, which is only the origin.
+
+**Product.** $z^n - 1 = \prod_{k=0}^{n-1}(z - \omega^k)$. Comparing constant terms: $-1 = (-1)^n \prod_k \omega^k$, so $\prod_k \omega^k = (-1)^{n+1} = (-1)^{n-1}$. For example, the square roots of unity multiply to $1 \cdot (-1) = -1$ and the cube roots to $1$.
+</Solution>
+</Problem>

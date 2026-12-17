@@ -1,0 +1,395 @@
+---
+title: 'Hypothesis Testing & Confidence Intervals'
+tier: core
+area: 'Statistics'
+order: 26
+summary: 'Standard errors, confidence intervals, p-values and power: the tools for telling a real improvement from noise, and for not fooling yourself when comparing models.'
+minutes: 55
+prerequisites: [random-variables-expectation-variance, common-distributions, mle-and-map]
+origins:
+  - term: 'Significance test and the p-value'
+    era: '1710–1925'
+    name: '"Significant" originally meant "signifying something": a result that indicates a real effect rather than chance. The letter $P$ for the tail probability comes from Karl Pearson''s 1900 paper introducing the chi-squared test.'
+    story: 'An early example is John Arbuthnot''s 1710 argument that male christenings had outnumbered female ones in London for 82 years in a row, which would have probability $(1/2)^{82}$ if each year were a coin flip. Pearson''s 1900 chi-squared test made computing such tail probabilities routine. Ronald Fisher''s 1925 book *Statistical Methods for Research Workers* popularized the p-value and the convenient 5% threshold, and his 1935 *The Design of Experiments* opened with the "lady tasting tea"; the story goes that the lady, usually identified as the scientist Muriel Bristol, got every cup right.'
+  - term: 'Student''s $t$-distribution'
+    era: '1908'
+    name: '"Student" was the pen name of William Sealy Gosset (1876–1937), a chemist and brewer at the Guinness brewery in Dublin. Guinness restricted staff from publishing under their own names, commonly said to protect its trade secrets.'
+    story: 'Gosset had to draw conclusions about barley and hops from very small samples, where plugging the sample standard deviation into normal tables gave overconfident answers. In his 1908 paper "The probable error of a mean" he worked out the correct distribution, partly by simulation with numbers written on cards. Fisher later recast it in the modern form with the letter $t$ and $n - 1$ degrees of freedom.'
+  - term: 'Type I and type II errors, power'
+    era: '1928–1933'
+    name: 'Jerzy Neyman (1894–1981) and Egon Pearson (1895–1980, Karl Pearson''s son) called them "errors of the first and second kind"; "power" is also their term, for the probability of rejecting a false null.'
+    story: 'Fisher''s tests had a null hypothesis but no explicit alternative. Neyman and Pearson argued that a test is a decision rule and should be judged by both of its error rates, which requires stating what you are testing against. Their 1933 lemma shows that, for a fixed type I error rate, the likelihood-ratio test has the greatest power, and their framework is why trials are now planned for a target power.'
+  - term: 'Confidence interval'
+    era: '1937'
+    name: 'Neyman chose the word "confidence" deliberately to avoid saying "probability": once the data are in, the fixed parameter is either inside the interval or not.'
+    story: 'Neyman developed the idea in the 1930s and gave the full theory in a 1937 paper. The guarantee is about the procedure: intervals built this way cover the true value in the stated fraction of repeated experiments. Fisher favored a rival "fiducial" argument, and the two men disagreed sharply about it for decades, which is part of why the interpretation still confuses people.'
+  - term: 'Bonferroni correction $\alpha/m$'
+    era: '1936–1961'
+    name: 'Named after Carlo Emilio Bonferroni (1892–1960), an Italian mathematician who worked on probability and actuarial mathematics.'
+    story: 'Bonferroni published his inequalities, bounds on the probability of a union of events in terms of the individual probabilities, in 1936. Applying the simplest one to multiple statistical tests was popularized much later, notably by Olive Jean Dunn around 1959–1961, which is why it is sometimes called the Dunn–Bonferroni method. Its appeal is that it needs no assumption about how the tests depend on each other.'
+  - term: 'Bootstrap'
+    era: '1979'
+    name: 'From the phrase "to pull oneself up by one''s bootstraps", doing the seemingly impossible with no outside help, often linked to the tall tales of Baron Munchausen (who, in the original stories, pulls himself out of a swamp by his own hair).'
+    story: 'Bradley Efron (born 1938), an American statistician at Stanford, introduced the method in a 1979 paper, building on the older jackknife. The insight was to treat the sample itself as a stand-in for the population and resample from it, letting the computer replace difficult formulas for standard errors. It became practical only as cheap computing spread, and is now a default tool for error bars on almost any statistic.'
+realLife:
+  - icon: '🗳️'
+    title: 'An opinion poll''s margin of error'
+    text: 'A poll of $n = 1000$ voters near a 50/50 split has standard error $\sqrt{0.5 \cdot 0.5 / 1000} \approx 0.016$, so the reported "margin of error" is $1.96 \times 0.016 \approx 3.1$ percentage points: a 95% confidence interval.'
+  - icon: '⚛️'
+    title: 'Discovering the Higgs boson'
+    text: 'Particle physicists only claim a discovery at "five sigma": a one-sided p-value of about $2.9 \times 10^{-7}$, roughly 1 in 3.5 million. The Higgs boson was announced in 2012 when the LHC experiments crossed that bar, which is strict partly because they scan many places for a bump.'
+  - icon: '☕'
+    title: 'The tea-tasting experiment'
+    text: 'A taster claims she can tell whether milk was poured before the tea. Give her 8 cups, 4 of each, in random order: by pure guessing she picks the right 4 with probability $1/\binom{8}{4} = 1/70 \approx 0.014$, so a perfect score is significant at the 5% level. It is the classic example of designing a test before collecting data.'
+  - icon: '💊'
+    title: 'Sizing a drug trial'
+    text: 'Clinical trials are usually planned for 80% or 90% power at $\alpha = 0.05$. Even if the drug works exactly as hoped, there is a 10–20% chance the trial misses it (a type II error), and the needed sample size is calculated from that before anyone is enrolled.'
+flashcards:
+  - front: 'Standard error of a sample mean'
+    back: '$\mathrm{SE}(\bar x) = \sigma/\sqrt n$, estimated by $s/\sqrt n$. It shrinks like $1/\sqrt n$: four times the data halves the error bar.'
+  - front: 'Standard error of an accuracy (proportion) $\hat p$ on $n$ test examples'
+    back: '$\sqrt{\hat p(1 - \hat p)/n}$.'
+  - front: 'What a 95% confidence interval means'
+    back: 'The **procedure** captures the true parameter in 95% of repeated experiments. It does **not** mean there is a 95% probability that this particular interval contains it (in the frequentist framework the parameter is fixed).'
+  - front: 'p-value'
+    back: 'The probability, **assuming the null hypothesis is true**, of a test statistic at least as extreme as the one observed. It is not $P(H_0 \mid \text{data})$ and it is not an effect size.'
+  - front: 'Type I vs type II error'
+    back: 'Type I: rejecting a true null (false positive), rate $\alpha$. Type II: failing to reject a false null (false negative), rate $\beta$. Power $= 1 - \beta$.'
+  - front: 'Bonferroni correction'
+    back: 'Running $m$ tests? Use $\alpha/m$ per test. This keeps the probability of **any** false positive at most $\alpha$, with no independence assumption.'
+  - front: 'When to use a t test instead of a z test'
+    back: 'When $\sigma$ is estimated from a small sample. The statistic $(\bar x - \mu_0)/(s/\sqrt n)$ follows a t distribution with $n - 1$ degrees of freedom, which has heavier tails than the normal.'
+  - front: 'Percentile bootstrap confidence interval'
+    back: 'Resample the data with replacement many times, recompute the statistic each time, and take the $\alpha/2$ and $1 - \alpha/2$ quantiles of those values.'
+  - front: 'Why compare two classifiers with a paired test?'
+    back: 'Both are scored on the same examples, so their errors are correlated. Pairing (e.g. McNemar on the discordant examples) removes the shared example-difficulty noise and is far more sensitive than comparing two independent accuracies.'
+quiz:
+  - q: 'A population has standard deviation $\sigma = 10$. What is the standard error of the mean of a sample of size $n = 25$?'
+    numeric: 2
+    explain: '$\sigma/\sqrt n = 10/5 = 2$.'
+  - q: 'You want to halve the width of a confidence interval for a mean. Roughly how much more data do you need?'
+    choices: ['Twice as much', 'About 1.4 times as much', 'Four times as much', 'Half as much']
+    answer: 2
+    explain: 'The width is proportional to $1/\sqrt n$. Halving it needs $\sqrt n$ to double, so $n$ must quadruple.'
+  - q: 'A test gives $p = 0.03$. Which statement is correct?'
+    choices: ['There is a 3% chance the null hypothesis is true', 'There is a 97% chance the effect is real', 'The effect is large', 'If the null were true, data at least this extreme would occur about 3% of the time']
+    answer: 3
+    explain: 'A p-value is computed assuming $H_0$ is true, so it cannot be the probability that $H_0$ is true. It also says nothing about the size of the effect: with enough data, a tiny effect gives a tiny p-value.'
+  - q: 'You evaluate 20 independent hyperparameter settings, none of which truly helps, each tested at $\alpha = 0.05$. What is the probability that at least one looks significant? (Give a decimal.)'
+    numeric: 0.6415
+    tol: 0.005
+    explain: '$1 - 0.95^{20} \approx 0.6415$. Almost two in three chances of a spurious "win", which is why multiple comparisons need a correction.'
+  - q: 'With a Bonferroni correction for those 20 tests at an overall $\alpha = 0.05$, what per-test threshold should each p-value beat?'
+    numeric: 0.0025
+    explain: '$\alpha/m = 0.05/20 = 0.0025$. By the union bound, the chance of any false positive is then at most $20 \times 0.0025 = 0.05$.'
+  - q: 'The **power** of a test is…'
+    choices: ['the probability of rejecting $H_0$ when a specific alternative is true', 'the probability of rejecting $H_0$ when it is true', 'one minus the p-value', 'the confidence level of the interval']
+    answer: 0
+    explain: 'Power $= 1 - \beta = P(\text{reject } H_0 \mid H_1)$. The probability of rejecting a true $H_0$ is the type I error rate $\alpha$.'
+  - q: 'A classifier scores 90% accuracy on 10,000 independent test examples. What is the half-width of a normal-approximation 95% confidence interval for its true accuracy? (Give a proportion, e.g. 0.01.)'
+    numeric: 0.00588
+    tol: 0.0002
+    explain: '$\mathrm{SE} = \sqrt{0.9 \times 0.1 / 10000} = 0.003$, and $1.96 \times 0.003 \approx 0.0059$. So the interval is about $90\% \pm 0.6\%$: differences of a few tenths of a percent between models are within noise.'
+exercises:
+  - id: bootstrap-ci
+    title: 'Percentile bootstrap confidence interval'
+    prompt: 'Implement `bootstrap_ci(x, stat, n_boot, alpha, rng)` that returns a tuple `(lo, hi)`: draw `n_boot` resamples of `x` **with replacement** (same size as `x`) using `rng`, apply `stat` to each, and return the `alpha/2` and `1 - alpha/2` quantiles of the results (`np.quantile`).'
+    starter: |
+      import numpy as np
+
+      def bootstrap_ci(x, stat, n_boot, alpha, rng):
+          # TODO: resample with rng.integers or rng.choice, compute stat each time,
+          # return the two quantiles
+          pass
+
+      rng = np.random.default_rng(0)
+      x = rng.normal(10, 2, size=100)
+      print(bootstrap_ci(x, np.mean, 2000, 0.05, rng))
+    solution: |
+      import numpy as np
+
+      def bootstrap_ci(x, stat, n_boot, alpha, rng):
+          x = np.asarray(x)
+          n = len(x)
+          idx = rng.integers(0, n, size=(n_boot, n))
+          stats = np.array([stat(x[row]) for row in idx])
+          lo, hi = np.quantile(stats, [alpha / 2, 1 - alpha / 2])
+          return lo, hi
+
+      rng = np.random.default_rng(0)
+      x = rng.normal(10, 2, size=100)
+      print(bootstrap_ci(x, np.mean, 2000, 0.05, rng))
+    test: |
+      import numpy as np
+      rng = np.random.default_rng(0)
+      x = rng.normal(10, 2, size=100)
+      lo, hi = bootstrap_ci(x, np.mean, 2000, 0.05, np.random.default_rng(0))
+      se = x.std(ddof=1) / np.sqrt(len(x))
+      assert lo < x.mean() < hi, "the interval should contain the sample mean"
+      assert abs(lo - (x.mean() - 1.96 * se)) < 0.08, f"lower end {lo:.3f} is far from the normal-theory value {x.mean() - 1.96 * se:.3f}"
+      assert abs(hi - (x.mean() + 1.96 * se)) < 0.08, f"upper end {hi:.3f} is far from the normal-theory value {x.mean() + 1.96 * se:.3f}"
+      lo90, hi90 = bootstrap_ci(x, np.mean, 2000, 0.10, np.random.default_rng(0))
+      assert hi90 - lo90 < hi - lo, "a 90% interval should be narrower than a 95% one"
+      lo_m, hi_m = bootstrap_ci(x, np.median, 1000, 0.05, np.random.default_rng(0))
+      assert lo_m < np.median(x) < hi_m, "should work for any statistic, e.g. the median"
+  - id: mcnemar-test
+    title: 'Comparing two classifiers on the same test set'
+    prompt: 'Implement `mcnemar(correct_a, correct_b)` for two boolean arrays saying whether models A and B got each test example right. Let $b$ = number of examples A got right and B got wrong, and $c$ = number B got right and A got wrong. Return `(z, p)` with $z = (c - b)/\sqrt{b + c}$ and the two-sided normal p-value $p = 2(1 - \Phi(\lvert z \rvert))$. Hint: $2(1 - \Phi(t)) = \operatorname{erfc}(t/\sqrt2)$, and `math.erfc` is in the standard library.'
+    starter: |
+      import math
+      import numpy as np
+
+      def mcnemar(correct_a, correct_b):
+          # TODO: count the discordant pairs b and c, return (z, p)
+          pass
+    solution: |
+      import math
+      import numpy as np
+
+      def mcnemar(correct_a, correct_b):
+          a = np.asarray(correct_a, dtype=bool)
+          bb = np.asarray(correct_b, dtype=bool)
+          b = int(np.sum(a & ~bb))
+          c = int(np.sum(~a & bb))
+          z = (c - b) / math.sqrt(b + c)
+          p = math.erfc(abs(z) / math.sqrt(2))
+          return z, p
+    test: |
+      import numpy as np
+      # 2000 examples: both right 1640, only A right 60, only B right 84, both wrong 216
+      A = np.array([1] * 1640 + [1] * 60 + [0] * 84 + [0] * 216, dtype=bool)
+      B = np.array([1] * 1640 + [0] * 60 + [1] * 84 + [0] * 216, dtype=bool)
+      perm = np.random.default_rng(0).permutation(2000)
+      z, p = mcnemar(A[perm], B[perm])
+      assert abs(z - 2.0) < 1e-9, f"z should be (84 - 60) / sqrt(144) = 2.0, got {z}"
+      assert abs(p - 0.0455) < 1e-3, f"two-sided p for z = 2 should be about 0.0455, got {p}"
+      z2, p2 = mcnemar(B, A)
+      assert abs(z2 + 2.0) < 1e-9 and abs(p2 - p) < 1e-12, "swapping the models should flip the sign of z only"
+      z3, p3 = mcnemar(np.array([1, 0, 1, 0], bool), np.array([0, 1, 0, 1], bool))
+      assert z3 == 0 and abs(p3 - 1) < 1e-12, "equal discordant counts should give z = 0, p = 1"
+---
+
+## The big picture
+
+Your new model scores 86.2% and the baseline 85.0%. Is that progress, or did you get lucky with the test set, the seed or the data shuffle? Every number you compute from data is a **random variable**: run the experiment again and it comes out a bit different. Hypothesis tests and confidence intervals are the tools for asking how big that wobble is, and whether your effect is bigger than it.
+
+The ideas are simple, but they are also among the most misread in all of science. The goal of this recap is to get the mechanics right **and** to remember precisely what the outputs do and do not mean.
+
+<Demo name="distributions" />
+
+## Recap
+
+**Sampling distribution and standard error.** A statistic such as $\bar x$ has its own distribution across hypothetical repeats of the experiment. For i.i.d. data with variance $\sigma^2$,
+
+$$
+\operatorname{Var}(\bar x) = \frac{\sigma^2}{n}, \qquad \mathrm{SE}(\bar x) = \frac{\sigma}{\sqrt n} \approx \frac{s}{\sqrt n}.
+$$
+
+By the central limit theorem, $\bar x$ is approximately normal for moderate $n$ whatever the shape of the data (as long as its variance is finite; very skewed data needs a larger $n$). For a proportion (accuracy, click-through rate) the variance per example is $p(1 - p)$, so $\mathrm{SE}(\hat p) = \sqrt{\hat p(1-\hat p)/n}$.
+
+<KeyIdea title="Confidence interval">
+An approximate 95% confidence interval for a mean is
+
+$$
+\bar x \pm 1.96 \cdot \mathrm{SE}.
+$$
+
+"95%" describes the **procedure**: if you repeated the whole experiment many times, about 95% of the intervals built this way would contain the true value. Any single interval either contains it or does not.
+</KeyIdea>
+
+**Hypothesis tests.** State a null hypothesis $H_0$ (usually "no difference"), compute a test statistic that measures how far the data is from $H_0$ in units of standard error, and ask how surprising that value would be if $H_0$ were true.
+
+- **z test**: $z = \dfrac{\bar x - \mu_0}{\sigma/\sqrt n}$, compared with a standard normal. Use when $\sigma$ is known or $n$ is large.
+- **t test**: $t = \dfrac{\bar x - \mu_0}{s/\sqrt n}$, compared with a t distribution with $n - 1$ degrees of freedom. Use for small samples where $s$ is itself noisy. A **paired** t test applies this to per-pair differences.
+
+<KeyIdea title="What a p-value is">
+$$
+p = P\big(\text{statistic at least as extreme as observed} \mid H_0 \text{ true}\big).
+$$
+
+Reject $H_0$ at level $\alpha$ when $p \le \alpha$. A p-value is **not** the probability that $H_0$ is true, **not** the probability your result is a fluke, and **not** a measure of how large or important the effect is.
+</KeyIdea>
+
+**Errors and power.**
+
+| | $H_0$ true | $H_0$ false |
+|---|---|---|
+| Reject $H_0$ | Type I error (rate $\alpha$) | Correct (power $1 - \beta$) |
+| Keep $H_0$ | Correct | Type II error (rate $\beta$) |
+
+Power grows with the effect size, the sample size and $\alpha$, and shrinks with the noise. A study with low power mostly misses real effects, and the "significant" results it does find tend to overestimate the effect.
+
+**Multiple comparisons.** Run $m$ independent tests of true nulls at level $\alpha$ and the chance of at least one false positive is $1 - (1 - \alpha)^m$, which is about $64\%$ for $m = 20$. **Bonferroni** tests each at $\alpha/m$, guaranteeing at most $\alpha$ overall (the union bound needs no independence). It is conservative; Holm's step-down method gives the same guarantee and is never less powerful, and false-discovery-rate methods are the usual choice when you test thousands of hypotheses.
+
+**Bootstrap.** When there is no handy formula for the standard error (a median, an F1 score, an AUC), simulate one: resample the dataset with replacement, recompute the statistic, repeat a few thousand times, and read the spread off the results.
+
+**Facts worth memorizing**
+
+| Quantity | Value |
+|---|---|
+| $z$ for two-sided 95% | $1.96$ (about $2$) |
+| $z$ for two-sided 99% | $2.576$ |
+| $z$ for one-sided 95% | $1.645$ |
+| $t_{0.975}$ with $4$ degrees of freedom | $2.776$ |
+| SE of a mean | $s/\sqrt n$ |
+| SE of a proportion | $\sqrt{\hat p(1-\hat p)/n}$ |
+| SE of a difference of independent estimates | $\sqrt{\mathrm{SE}_1^2 + \mathrm{SE}_2^2}$ |
+
+## Worked examples
+
+<Example title="A confidence interval, read correctly">
+A sample of $n = 36$ latency measurements has $\bar x = 102$ ms and $s = 12$ ms. Then $\mathrm{SE} = 12/\sqrt{36} = 2$ ms and the 95% interval is
+
+$$
+102 \pm 1.96 \times 2 = [98.08,\ 105.92] \text{ ms}.
+$$
+
+Correct reading: "this interval came from a method that covers the true mean latency 95% of the time." Incorrect readings: "95% of requests take between 98 and 106 ms" (that would be a prediction interval for individual requests, which is about $\sqrt{36} = 6$ times wider) and "the true mean has a 95% probability of being in here" (a Bayesian credible interval says that, a frequentist CI does not).
+</Example>
+
+<Example title="Two classifiers, same test set: pair them">
+Models A and B are scored on the same $n = 2000$ examples. A gets $1700$ right ($85.0\%$), B gets $1724$ ($86.2\%$).
+
+**Unpaired (wrong tool).** Treat the accuracies as independent: $\mathrm{SE}_{\text{diff}} = \sqrt{\frac{0.85 \cdot 0.15}{2000} + \frac{0.862 \cdot 0.138}{2000}} \approx 0.0111$, so $z \approx 0.012/0.0111 \approx 1.08$ and $p \approx 0.28$. Looks like noise.
+
+**Paired (right tool).** Most examples are easy or hard for **both** models, and that shared difficulty cancels in the comparison. Only the discordant examples carry information: suppose A alone is right on $b = 60$ and B alone is right on $c = 84$. McNemar's test gives
+
+$$
+z = \frac{c - b}{\sqrt{b + c}} = \frac{24}{12} = 2.0, \qquad p \approx 0.046.
+$$
+
+Same data, very different conclusion. Under $H_0$ each discordant example is equally likely to favour either model, so $c$ is Binomial$(b + c, \tfrac12)$, and the formula is just its normal approximation.
+</Example>
+
+<Example title="Error bars over random seeds">
+You train a baseline and a new model with the same $5$ seeds (same data order and initialization per seed). The per-seed accuracy gains, in percentage points, are $0.4, 0.9, 0.1, 0.6, 0.5$.
+
+- Mean gain $\bar d = 0.5$, sample standard deviation $s_d = \sqrt{0.34/4} \approx 0.292$.
+- $\mathrm{SE} = 0.292/\sqrt5 \approx 0.130$, so $t = 0.5/0.130 \approx 3.83$ with $4$ degrees of freedom.
+- The critical value is $t_{0.975, 4} = 2.776$, so $p \approx 0.019$: significant at 5%.
+- 95% CI for the gain: $0.5 \pm 2.776 \times 0.130 = [0.14,\ 0.86]$ points.
+
+Note the $2.776$, not $1.96$: with $5$ seeds the standard deviation is itself very uncertain, and the t distribution pays for that with a wider interval.
+</Example>
+
+<Pitfall title="Common misreadings of p-values and intervals">
+- "$p = 0.04$, so there is a 96% chance the effect is real." No: that needs a prior and Bayes' rule.
+- "$p = 0.3$, so there is no effect." No: absence of evidence is not evidence of absence. The test may simply lack power. Report the interval.
+- "$p = 0.0001$, so the effect is big." No: with enough test examples, a tiny accuracy gain can be highly significant and still practically worthless.
+- "The two 95% intervals overlap, so the difference is not significant." Not necessarily: intervals can overlap a bit while the difference is still significant, and for paired data the separate intervals are the wrong thing to look at at all.
+</Pitfall>
+
+<Pitfall title="Test-set reuse is a multiple-comparisons problem">
+Every time you look at the test score and then change something, the test set leaks into your choices. Try $50$ variants and keep the best, and the winner's test score is biased upward even if all $50$ are equally good. Tune on a validation set, touch the test set once, and for long-running benchmarks keep a fresh holdout.
+</Pitfall>
+
+## Where it shows up in ML
+
+<MLConnection>
+- **Model comparison on a benchmark.** Report accuracy with a confidence interval, and compare models on the same test set with a paired test (McNemar for accuracy, a paired bootstrap over examples for metrics like F1 or BLEU).
+- **Seeds.** Training is random. Report the mean and standard deviation (or a CI) over several seeds, compare methods seed-by-seed when you can, and be suspicious of single-run gains smaller than the seed-to-seed spread.
+- **A/B tests** in production are two-proportion z tests (or their sequential and Bayesian variants) on click-through, conversion or retention. Power calculations decide how long to run them, and peeking at the result every day without correction inflates the false positive rate.
+- **Hyperparameter search and leaderboards** are massive multiple-comparisons exercises. A gain found by searching over many configurations needs confirmation on held-out data.
+- **Calibration and metric uncertainty.** The bootstrap gives error bars on any metric (AUC, ECE, F1) without deriving a formula.
+- **Learning theory.** Generalization bounds (Hoeffding plus a union bound over hypotheses) are confidence intervals for the true error, and the union bound is the same argument as Bonferroni.
+</MLConnection>
+
+## Going deeper
+
+<DeepDive title="Where 1.96 comes from, and why the interval covers 95% of the time">
+If $\bar x \sim \mathcal{N}(\mu, \mathrm{SE}^2)$ then $Z = (\bar x - \mu)/\mathrm{SE}$ is standard normal, and $P(-1.96 \le Z \le 1.96) = 0.95$. Rearranging the event inside,
+
+$$
+-1.96 \le \frac{\bar x - \mu}{\mathrm{SE}} \le 1.96 \iff \bar x - 1.96\,\mathrm{SE} \le \mu \le \bar x + 1.96\,\mathrm{SE}.
+$$
+
+The two events are identical, so the random interval $\bar x \pm 1.96\,\mathrm{SE}$ contains the fixed $\mu$ with probability $0.95$. The randomness lives in the interval, not in $\mu$. That is exactly why "95% probability that $\mu$ is in **this** interval" is not a frequentist statement.
+
+The same algebra shows the duality between tests and intervals: a two-sided level-$\alpha$ test rejects $H_0: \mu = \mu_0$ exactly when $\mu_0$ lies outside the $1 - \alpha$ confidence interval.
+</DeepDive>
+
+<DeepDive title="Why small samples need the t distribution">
+The z statistic uses the true $\sigma$. Replace it with the sample estimate $s$ and you divide by a random quantity that is sometimes too small, which produces more extreme values than a normal would. For normal data, $(\bar x - \mu)/(s/\sqrt n)$ follows exactly a t distribution with $n - 1$ degrees of freedom. Its tails are heavier, so critical values are larger: $2.776$ for $4$ degrees of freedom, $2.262$ for $9$, $2.042$ for $30$, approaching $1.96$ as $n$ grows. For comparing two groups with possibly different variances, Welch's t test adjusts both the standard error, $\sqrt{s_1^2/n_1 + s_2^2/n_2}$, and the degrees of freedom.
+</DeepDive>
+
+<DeepDive title="Why the bootstrap works">
+The sampling distribution of a statistic depends on the unknown data distribution $F$. The bootstrap swaps $F$ for the empirical distribution $\hat F$ (each observed point with probability $1/n$) and simulates from that instead. Drawing $n$ points from $\hat F$ is exactly resampling with replacement. When $\hat F$ is close to $F$, which is true for large $n$, the spread of the resampled statistics approximates the true sampling spread. It fails in a few places worth knowing: very small samples, statistics that depend on extremes (the maximum), and dependent data such as time series, where you must resample blocks rather than single points.
+</DeepDive>
+
+<DeepDive title="Power and sample size">
+For a two-sided z test of a mean shift $\delta$ with noise $\sigma$ and $n$ samples, the statistic is approximately $\mathcal{N}(\delta\sqrt n/\sigma, 1)$ under the alternative, so
+
+$$
+\text{power} \approx \Phi\Big(\frac{\delta\sqrt n}{\sigma} - z_{1-\alpha/2}\Big) + \Phi\Big(-\frac{\delta\sqrt n}{\sigma} - z_{1-\alpha/2}\Big).
+$$
+
+Solving for the $n$ that gives power $1 - \beta$ (ignoring the tiny second term) yields $n \approx \big((z_{1-\alpha/2} + z_{1-\beta})\,\sigma/\delta\big)^2$. With $\alpha = 0.05$ and 80% power, $z_{1-\beta} = 0.842$, so $n \approx 7.85\,(\sigma/\delta)^2$. Halving the effect you want to detect quadruples the required sample.
+</DeepDive>
+
+## Practice problems
+
+<Problem level="warm-up">
+Scores have standard deviation $15$. From $n = 100$ people you get $\bar x = 104$. Give the standard error and an approximate 95% confidence interval for the mean.
+
+<Solution>
+$\mathrm{SE} = 15/\sqrt{100} = 1.5$. The interval is $104 \pm 1.96 \times 1.5 = 104 \pm 2.94$, i.e. about $[101.06,\ 106.94]$.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+You expect a classifier to score around 90% and want the 95% confidence interval for its accuracy to have half-width at most one percentage point. How many independent test examples do you need?
+
+<Hint>Solve $1.96\sqrt{p(1-p)/n} \le 0.01$ with $p = 0.9$.</Hint>
+<Solution>
+$n \ge 1.96^2 \times 0.9 \times 0.1 / 0.01^2 = 3457.44$, so $n = 3458$ examples. For a 50% accurate model the worst case $p(1-p) = 0.25$ would need $9604$.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+An A/B test shows a new layout to $5000$ users ($250$ clicks) and the old layout to $5000$ users ($200$ clicks). Run a two-sided two-proportion z test with the pooled standard error. Is the difference significant at 5%?
+
+<Hint>Pooled rate $\hat p = 450/10000$, and $\mathrm{SE} = \sqrt{\hat p(1 - \hat p)(1/n_1 + 1/n_2)}$.</Hint>
+<Solution>
+$\hat p = 0.045$, $\mathrm{SE} = \sqrt{0.045 \times 0.955 \times 0.0004} \approx 0.00415$. The difference is $0.05 - 0.04 = 0.01$, so $z \approx 2.41$ and the two-sided $p \approx 0.016$. Significant at 5%. An unpooled 95% CI for the lift is about $[0.19\%,\ 1.81\%]$ in absolute click-through rate: real, but quite uncertain in size.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+A paper reports "$p = 0.20$, so the new regularizer has no effect." Give two reasons this conclusion is not justified, and say what should have been reported instead.
+
+<Solution>
+1. A large p-value only means the data is compatible with no effect. It is also compatible with a sizeable effect if the experiment is underpowered (few seeds, small test set).
+2. "No effect" is a claim about the effect size, which a p-value does not measure.
+
+They should report the estimated effect with a confidence interval. If the interval is narrow and centred near zero, "no meaningful effect" is supported; if it is wide, the honest conclusion is "inconclusive".
+</Solution>
+</Problem>
+
+<Problem level="standard">
+A two-sided z test at $\alpha = 0.05$ is used to detect a mean shift of $\delta = 0.5$ when $\sigma = 1$ and $n = 25$. What is its power? How large must $n$ be for 80% power?
+
+<Hint>The statistic is centred at $\delta\sqrt n/\sigma = 2.5$ under the alternative. Use $\Phi(0.54) \approx 0.705$ and $z_{0.8} \approx 0.842$.</Hint>
+<Solution>
+Power $\approx \Phi(2.5 - 1.96) + \Phi(-2.5 - 1.96) = \Phi(0.54) + \Phi(-4.46) \approx 0.705$. For 80% power: $n \approx \big((1.96 + 0.842)/0.5\big)^2 \approx 31.4$, so $n = 32$.
+</Solution>
+</Problem>
+
+<Problem level="challenge">
+You try $50$ model variants that all have true accuracy exactly $80\%$, each evaluated on the same-sized test set of $1000$ examples (assume the $50$ test scores are independent). Approximately what test accuracy do you expect the "best" variant to show? Use the fact that the expected maximum of $50$ independent standard normals is about $2.25$.
+
+<Hint>Each observed accuracy is about $\mathcal{N}(0.8, \mathrm{SE}^2)$.</Hint>
+<Solution>
+$\mathrm{SE} = \sqrt{0.8 \times 0.2/1000} \approx 0.0126$. The best of $50$ lands about $2.25$ standard errors above the truth: $0.8 + 2.25 \times 0.0126 \approx 0.828$. So selecting the best of 50 on the test set "finds" a 2.8-point improvement that does not exist. This is the selection bias behind test-set reuse, and the reason the winner must be re-evaluated on fresh data.
+</Solution>
+</Problem>
+
+<Problem level="challenge">
+Show that Bonferroni controls the family-wise error rate (the probability of at least one false positive) at $\alpha$ for any dependence between the $m$ tests, and that for independent tests $1 - (1 - \alpha/m)^m$ is only slightly below $\alpha$.
+
+<Hint>Union bound: $P(A_1 \cup \dots \cup A_m) \le \sum_i P(A_i)$.</Hint>
+<Solution>
+Let $A_i$ be the event that true-null test $i$ rejects. Each has $P(A_i) \le \alpha/m$, so by the union bound $P(\bigcup_i A_i) \le m \cdot \alpha/m = \alpha$, whatever the dependence.
+
+For independent tests, the exact rate is $1 - (1 - \alpha/m)^m$. Since $(1 - x)^m \ge 1 - mx$ (Bernoulli's inequality), this is at most $\alpha$, and for small $\alpha$ it is very close: with $m = 10$ and $\alpha = 0.05$ it is $1 - 0.995^{10} \approx 0.0489$. Bonferroni is only badly conservative when the tests are strongly positively correlated, because then the union bound double-counts heavily.
+</Solution>
+</Problem>

@@ -1,0 +1,73 @@
+<div class="demo" data-demo="taylor">
+  <div class="demo-title">📈 Taylor polynomial approximation</div>
+  <div class="muted small">The dashed curve is the degree-n Taylor polynomial around the center point. Raise n and watch the approximation hug the function, but only inside the radius of convergence.</div>
+  <canvas></canvas>
+  <div class="controls">
+    <label>Function<select data-f>
+      <option value="sin">sin(x)</option>
+      <option value="exp">eˣ</option>
+      <option value="log">ln(1 + x)</option>
+      <option value="geo">1 / (1 − x)</option>
+      <option value="sigmoid">σ(x) = 1 / (1 + e⁻ˣ)</option>
+    </select></label>
+    <label>Degree n = <span data-o="n"></span><input type="range" min="0" max="15" step="1" value="3" data-n /></label>
+    <label>Center a = <span data-o="a"></span><input type="range" min="-2" max="2" step="0.1" value="0" data-a /></label>
+  </div>
+  <div class="readout" data-readout></div>
+</div>
+<script>
+  import { setupCanvas, view, axes, css, onResize } from '../../scripts/canvas';
+  // derivatives computed numerically from exact series where easy, otherwise via repeated finite differences on a smooth function.
+  const FN: Record<string, { f: (x: number) => number; d: (k: number, a: number) => number; win: [number, number, number, number] }> = {
+    sin: { f: Math.sin, d: (k, a) => [Math.sin, Math.cos, (x: number) => -Math.sin(x), (x: number) => -Math.cos(x)][k % 4](a), win: [-7, 7, -2.5, 2.5] },
+    exp: { f: Math.exp, d: (_k, a) => Math.exp(a), win: [-4, 3, -1, 8] },
+    log: { f: (x) => (x > -1 ? Math.log1p(x) : NaN), d: (k, a) => (k === 0 ? Math.log1p(a) : ((-1) ** (k - 1) * fact(k - 1)) / (1 + a) ** k), win: [-1.5, 3, -3, 2] },
+    geo: { f: (x) => 1 / (1 - x), d: (k, a) => fact(k) / (1 - a) ** (k + 1), win: [-3, 2.5, -4, 6] },
+    sigmoid: { f: (x) => 1 / (1 + Math.exp(-x)), d: (k, a) => sigD(k, a), win: [-8, 8, -0.5, 1.5] },
+  };
+  function fact(n: number) { let r = 1; for (let i = 2; i <= n; i++) r *= i; return r; }
+  // k-th derivative of sigmoid via polynomial in s: d/dx P(s) = P'(s) s(1-s)
+  function sigD(k: number, a: number) {
+    let P = [0, 1]; // coefficients of s
+    for (let i = 0; i < k; i++) {
+      const dP = P.slice(1).map((c, j) => c * (j + 1));
+      const Q = new Array(dP.length + 2).fill(0);
+      dP.forEach((c, j) => { Q[j + 1] += c; Q[j + 2] -= c; });
+      P = Q;
+    }
+    const s = 1 / (1 + Math.exp(-a));
+    return P.reduce((acc, c, j) => acc + c * s ** j, 0);
+  }
+  for (const root of document.querySelectorAll<HTMLElement>('[data-demo="taylor"]')) {
+    const c = root.querySelector('canvas')!;
+    const fSel = root.querySelector<HTMLSelectElement>('[data-f]')!;
+    const nIn = root.querySelector<HTMLInputElement>('[data-n]')!;
+    const aIn = root.querySelector<HTMLInputElement>('[data-a]')!;
+    function draw() {
+      const F = FN[fSel.value]; const n = Number(nIn.value);
+      let a = Number(aIn.value);
+      if (fSel.value === 'log') a = Math.max(a, -0.9);
+      if (fSel.value === 'geo') a = Math.min(a, 0.9);
+      root.querySelector('[data-o="n"]')!.textContent = String(n);
+      root.querySelector('[data-o="a"]')!.textContent = a.toFixed(1);
+      const coef = Array.from({ length: n + 1 }, (_, k) => F.d(k, a) / fact(k));
+      const T = (x: number) => coef.reduce((s, ck, k) => s + ck * (x - a) ** k, 0);
+      const { ctx, w, h } = setupCanvas(c, 0.55);
+      const [x0, x1, y0, y1] = F.win; const v = view(w, h, x0, x1, y0, y1);
+      ctx.clearRect(0, 0, w, h); axes(ctx, v, w, h, x0, x1, y0, y1, 1);
+      const plot = (g: (x: number) => number, color: string, dash: number[]) => {
+        ctx.strokeStyle = color; ctx.lineWidth = 2.5; ctx.setLineDash(dash); ctx.beginPath(); let pen = false;
+        for (let i = 0; i <= 600; i++) { const x = x0 + ((x1 - x0) * i) / 600; const y = g(x);
+          if (!isFinite(y) || y > y1 + 50 || y < y0 - 50) { pen = false; continue; }
+          pen ? ctx.lineTo(v.X(x), v.Y(y)) : ctx.moveTo(v.X(x), v.Y(y)); pen = true; }
+        ctx.stroke(); ctx.setLineDash([]);
+      };
+      plot(F.f, css('--accent'), []); plot(T, css('--bad'), [7, 6]);
+      ctx.fillStyle = css('--text'); ctx.beginPath(); ctx.arc(v.X(a), v.Y(F.f(a)), 5, 0, 7); ctx.fill();
+      const err = Math.abs(F.f(a + 1) - T(a + 1));
+      root.querySelector('[data-readout]')!.textContent = `|f(a+1) − Tₙ(a+1)| = ${isFinite(err) ? err.toExponential(2) : '—'}   (coefficients: ${coef.slice(0, 6).map((x) => x.toFixed(3)).join(', ')}${n > 5 ? ', …' : ''})`;
+    }
+    [fSel, nIn, aIn].forEach((el) => el.addEventListener('input', draw));
+    onResize(c, draw);
+  }
+</script>

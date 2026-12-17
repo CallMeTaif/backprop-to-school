@@ -1,0 +1,438 @@
+---
+title: 'Sets, Logic & Proofs'
+tier: foundations
+area: 'Discrete Math'
+order: 6
+summary: 'The grammar of mathematics: sets, functions, quantifiers, implications and the four proof techniques you need to read (and trust) an ML paper.'
+minutes: 40
+prerequisites: [algebra-and-functions]
+origins:
+  - term: 'Set and membership $x \in A$'
+    era: '1874–1891'
+    name: '"Set" translates the German *Menge* ("collection, quantity") of Georg Cantor (1845–1918), the founder of set theory. The symbol $\in$ was introduced by Giuseppe Peano in 1889 from the Greek letter epsilon, the first letter of *estí*, "is".'
+    story: 'Cantor came to sets while studying where Fourier series converge, and in 1874 he proved that the real numbers cannot be listed one by one, unlike the rationals: some infinities are bigger than others. In 1891 his diagonal argument showed that the power set of a set is always strictly larger than the set itself. His ideas met fierce opposition at first, but by the early 20th century set theory had become the common language of mathematics.'
+  - term: 'Boolean logic: AND, OR, NOT'
+    era: '1847–1854'
+    name: 'Named after George Boole (1815–1864), a largely self-taught English mathematician who became the first professor of mathematics at Queen''s College Cork in Ireland.'
+    story: 'In *The Mathematical Analysis of Logic* (1847) and *The Laws of Thought* (1854), Boole treated logical statements like algebraic variables taking the values 1 (true) and 0 (false), with AND acting like multiplication, so that $x^2 = x$. This turned reasoning into calculation. In 1937–38 Claude Shannon''s master''s thesis showed that Boolean algebra describes switching circuits, which is why every digital computer runs on it.'
+  - term: 'De Morgan''s laws'
+    era: '14th century; 1847'
+    name: 'Named after Augustus De Morgan (1806–1871), a British mathematician and logician born in India, who stated them in his *Formal Logic* (1847). A Stigler''s-law case: medieval logicians, including William of Ockham in the 14th century, had already described the same rules in words.'
+    story: 'De Morgan was part of a mid-19th-century British movement, alongside Boole, to make logic mathematical. He formulated the laws for terms and propositions, so that "not (A or B)" means "not A and not B", and they became basic identities of set theory and Boolean algebra.'
+  - term: 'Quantifiers $\forall$ and $\exists$'
+    era: '1879–1935'
+    name: '$\exists$ is a turned E for "exists", introduced by Giuseppe Peano (1858–1932); $\forall$ is a turned A for "all" (German *alle*), created by Gerhard Gentzen in 1935 by analogy. "Quantifier" comes from the Latin *quantus*, "how much".'
+    story: 'Logic since Aristotle could handle "all men are mortal" but struggled with nested statements like "for every $\varepsilon$ there exists a $\delta$". Gottlob Frege''s *Begriffsschrift* (1879) introduced quantified variables that can be nested, and Charles Sanders Peirce and his student Oscar Howard Mitchell developed quantifiers independently in the 1880s. This is the logic in which modern definitions of limits, continuity and convergence are written.'
+  - term: 'Proof by contradiction: $\sqrt 2$ is irrational'
+    era: '5th–4th century BCE'
+    name: 'Often called by the Latin *reductio ad absurdum*, "reduction to absurdity"; Greek writers spoke of leading an argument "to the impossible".'
+    story: 'Greek mathematicians, probably Pythagoreans in the 5th century BCE, discovered that the side and diagonal of a square have no common unit of measure: $\sqrt 2$ is irrational. Aristotle cites the even-odd argument, essentially the one taught today, as a standard example of proof by contradiction. A popular legend says the Pythagorean Hippasus was drowned for revealing the discovery; the ancient sources for this are late and inconsistent, so treat it as a myth.'
+  - term: 'Mathematical induction'
+    era: 'c. 1000 – 1889'
+    name: 'Named by Augustus De Morgan in 1838; "mathematical" distinguishes it from the inductive reasoning of the natural sciences, which generalizes from examples and proves nothing.'
+    story: 'Arguments that step from one case to the next appear in the work of al-Karajī (around 1000) on binomial coefficients and sums of cubes, and of Levi ben Gershon (1321). Francesco Maurolico used the method explicitly in 1575, and Blaise Pascal gave a clear statement of it in his treatise on the arithmetical triangle (written 1654). Giuseppe Peano made induction one of the axioms of the natural numbers in 1889.'
+realLife:
+  - icon: '🛍️'
+    title: 'Shopping filters are set algebra'
+    text: 'Ticking "size M", then "red" and "blue" under colour, returns $M \cap (R \cup B)$: boxes within one filter usually combine with OR, separate filters with AND. A web search like `jaguar -car` is the set difference $J \setminus C$.'
+  - icon: '🩺'
+    title: 'A positive test isn''t proof'
+    text: 'If a test never misses a disease, then $D \Rightarrow T$ (disease implies positive). That does not give the converse $T \Rightarrow D$, because false positives exist, but it does give the contrapositive $\neg T \Rightarrow \neg D$. That is why highly sensitive tests are used to rule a disease *out*.'
+  - icon: '🧩'
+    title: 'Sudoku by contradiction'
+    text: 'Solvers argue "suppose this cell is a 5; then this row needs two 5s, which is impossible, so it is not a 5". That is proof by contradiction, and each such step shrinks the set of candidates for a cell.'
+  - icon: '🚗'
+    title: 'The car''s interior light'
+    text: 'The light comes on if the driver door OR the passenger door is open, $A \lor B$. By De Morgan it is off exactly when $\neg(A \lor B) = \neg A \land \neg B$: every door shut.'
+flashcards:
+  - front: 'Contrapositive of $P \Rightarrow Q$'
+    back: '$\neg Q \Rightarrow \neg P$. It is **logically equivalent** to the original, so proving one proves the other.'
+  - front: 'Converse of $P \Rightarrow Q$'
+    back: '$Q \Rightarrow P$. **Not** equivalent in general: "every square is a rectangle" does not make every rectangle a square.'
+  - front: 'Negation of $P \Rightarrow Q$'
+    back: '$P \wedge \neg Q$: the premise holds and the conclusion fails. An implication is false only in that one case.'
+  - front: 'Negating quantifiers'
+    back: '$\neg(\forall x\, P(x)) \equiv \exists x\, \neg P(x)$ and $\neg(\exists x\, P(x)) \equiv \forall x\, \neg P(x)$. Flip each quantifier and negate the inside.'
+  - front: 'De Morgan''s laws for sets'
+    back: '$(A \cup B)^c = A^c \cap B^c$ and $(A \cap B)^c = A^c \cup B^c$.'
+  - front: 'Indicator function $\mathbb{1}_A(x)$'
+    back: '$1$ if $x \in A$, else $0$. Products are intersections: $\mathbb{1}_{A \cap B} = \mathbb{1}_A \mathbb{1}_B$, and $\mathbb{E}[\mathbb{1}_A(X)] = P(X \in A)$.'
+  - front: 'Injective, surjective, bijective'
+    back: 'Injective: distinct inputs give distinct outputs. Surjective: every element of the codomain is hit. Bijective: both, so an inverse function exists.'
+  - front: 'The two steps of a proof by induction'
+    back: '**Base case**: show $P(1)$. **Inductive step**: assume $P(n)$ and show $P(n+1)$. Then $P(n)$ holds for every $n \ge 1$.'
+  - front: 'How many subsets does an $n$-element set have?'
+    back: '$2^n$: each element is either in or out. The set of all subsets is the power set $\mathcal{P}(A)$.'
+quiz:
+  - q: 'Which statement is logically equivalent to "if the model overfits, then the validation loss goes up"?'
+    choices: ['If the validation loss goes up, then the model overfits.', 'If the model does not overfit, then the validation loss does not go up.', 'If the validation loss does not go up, then the model does not overfit.', 'The model overfits and the validation loss goes up.']
+    answer: 2
+    explain: 'That is the contrapositive $\neg Q \Rightarrow \neg P$, which is always equivalent. The first option is the converse and the second is the inverse; neither follows from the original.'
+  - q: 'Let $A = \{1,2,3,4,5,6\}$ and $B = \{2,4,6,8\}$. What is $\lvert A \cup B \rvert$?'
+    numeric: 7
+    explain: '$A \cup B = \{1,2,3,4,5,6,8\}$. Equivalently $\lvert A \rvert + \lvert B \rvert - \lvert A \cap B \rvert = 6 + 4 - 3 = 7$.'
+  - q: 'Which is the negation of "$\forall \varepsilon > 0\ \exists N\ \forall n \ge N: \lvert a_n - L \rvert < \varepsilon$" (the sequence converges to $L$)?'
+    choices: ['$\exists \varepsilon > 0\ \forall N\ \exists n \ge N: \lvert a_n - L \rvert \ge \varepsilon$', '$\forall \varepsilon > 0\ \exists N\ \forall n \ge N: \lvert a_n - L \rvert \ge \varepsilon$', '$\exists \varepsilon > 0\ \exists N\ \exists n \ge N: \lvert a_n - L \rvert \ge \varepsilon$', '$\forall \varepsilon > 0\ \forall N\ \exists n \ge N: \lvert a_n - L \rvert > \varepsilon$']
+    answer: 0
+    explain: 'Flip every quantifier ($\forall \leftrightarrow \exists$) and negate the innermost statement ($<$ becomes $\ge$). The restrictions $\varepsilon > 0$ and $n \ge N$ stay as they are.'
+  - q: 'How many subsets does a set of $5$ features have (including the empty set and the full set)?'
+    numeric: 32
+    explain: 'Each of the $5$ elements is independently in or out: $2^5 = 32$.'
+  - q: 'The function $f: \mathbb{R} \to \mathbb{R}$, $f(x) = x^2$ is…'
+    choices: ['injective only', 'surjective only', 'bijective', 'neither injective nor surjective']
+    answer: 3
+    explain: 'Not injective because $f(-1) = f(1)$. Not surjective because no real $x$ gives $f(x) = -1$. Restricting to $f: [0,\infty) \to [0,\infty)$ would make it a bijection.'
+  - q: 'When is the implication $P \Rightarrow Q$ false?'
+    choices: ['When $P$ is false', 'Only when $P$ is true and $Q$ is false', 'When $Q$ is true', 'When $P$ and $Q$ are both false']
+    answer: 1
+    explain: 'An implication only promises something when $P$ holds. If $P$ is false the implication is (vacuously) true, whatever $Q$ is.'
+  - q: 'For $x = (3, -1, 0, 2, -5)$, what is $\sum_{i=1}^{5} \mathbb{1}[x_i > 0]$?'
+    numeric: 2
+    explain: 'Only $x_1 = 3$ and $x_4 = 2$ are strictly positive. $0$ is not, so the indicator is $0$ there.'
+exercises:
+  - id: iou-from-sets
+    title: 'Intersection over union'
+    prompt: 'Object detection and segmentation score predictions with the Jaccard index (IoU) $\lvert A \cap B \rvert / \lvert A \cup B \rvert$. Write `iou(a, b)` where `a` and `b` are boolean NumPy arrays of the same shape (pixel masks). Return a Python float. If both masks are empty, return `1.0`.'
+    starter: |
+      import numpy as np
+
+      def iou(a, b):
+          # TODO: use & for intersection and | for union, then count with .sum()
+          pass
+
+      a = np.array([1, 1, 0, 0], dtype=bool)
+      b = np.array([1, 0, 1, 0], dtype=bool)
+      print(iou(a, b))
+    solution: |
+      import numpy as np
+
+      def iou(a, b):
+          a = np.asarray(a, dtype=bool)
+          b = np.asarray(b, dtype=bool)
+          union = np.logical_or(a, b).sum()
+          if union == 0:
+              return 1.0
+          return float(np.logical_and(a, b).sum() / union)
+
+      a = np.array([1, 1, 0, 0], dtype=bool)
+      b = np.array([1, 0, 1, 0], dtype=bool)
+      print(iou(a, b))
+    test: |
+      import numpy as np
+      a = np.array([1, 1, 0, 0], dtype=bool)
+      b = np.array([1, 0, 1, 0], dtype=bool)
+      r = iou(a, b)
+      assert r is not None, "iou returned None"
+      assert abs(r - 1/3) < 1e-12, f"expected 1/3 (1 shared pixel out of 3 in the union), got {r}"
+      assert abs(iou(a, a) - 1.0) < 1e-12, "a mask compared with itself should give 1"
+      assert abs(iou(a, ~a) - 0.0) < 1e-12, "disjoint masks should give 0"
+      z = np.zeros((4, 4), dtype=bool)
+      assert iou(z, z) == 1.0, "two empty masks should give 1.0 by convention"
+      rng = np.random.default_rng(0)
+      m1 = rng.random((32, 32)) > 0.5
+      m2 = rng.random((32, 32)) > 0.5
+      expected = (m1 & m2).sum() / (m1 | m2).sum()
+      assert abs(iou(m1, m2) - expected) < 1e-12, "wrong value on 2D masks"
+      assert abs(iou(m1, m2) - iou(m2, m1)) < 1e-12, "IoU must be symmetric"
+  - id: implication-truth-table
+    title: 'Truth tables for implication'
+    prompt: 'Write `implies(p, q)` that takes two boolean NumPy arrays and returns the elementwise truth value of $p \Rightarrow q$ as a boolean array. (Hint: $p \Rightarrow q$ is equivalent to $\neg p \vee q$.) The tests check that the contrapositive matches the original and the converse does not.'
+    starter: |
+      import numpy as np
+
+      def implies(p, q):
+          # TODO: return the elementwise truth value of p => q
+          pass
+
+      p = np.array([True, True, False, False])
+      q = np.array([True, False, True, False])
+      print(implies(p, q))
+    solution: |
+      import numpy as np
+
+      def implies(p, q):
+          p = np.asarray(p, dtype=bool)
+          q = np.asarray(q, dtype=bool)
+          return np.logical_or(np.logical_not(p), q)
+
+      p = np.array([True, True, False, False])
+      q = np.array([True, False, True, False])
+      print(implies(p, q))
+    test: |
+      import numpy as np
+      p = np.array([True, True, False, False])
+      q = np.array([True, False, True, False])
+      r = implies(p, q)
+      assert r is not None, "implies returned None"
+      assert np.array_equal(r, [True, False, True, True]), f"truth table should be [T, F, T, T], got {r}"
+      assert np.array_equal(implies(~q, ~p), r), "the contrapositive should have the same truth table"
+      assert not np.array_equal(implies(q, p), r), "the converse should NOT have the same truth table"
+      assert np.array_equal(~implies(p, q), p & ~q), "the negation of p => q should be p and not q"
+---
+
+## The big picture
+
+Every ML paper is written in the same compact language: "Let $\mathcal{D} = \{(x_i, y_i)\}_{i=1}^n \subset \mathcal{X} \times \mathcal{Y}$", "for all $\varepsilon > 0$ there exists…", "$f$ is convex **iff** its Hessian is positive semidefinite". Sets are the nouns, logic is the grammar and proofs are the arguments. If this grammar is rusty, you can read the equations but miss what they actually claim.
+
+This page is a quick refresher on that language: set operations, functions as maps, quantifiers, the different kinds of "if… then", and the four proof patterns that cover almost every argument you will meet.
+
+## Recap
+
+### Sets
+
+A **set** is an unordered collection of distinct elements. You will see it written by listing, $\{1, 2, 3\}$, or in **set-builder notation**, $\{x \in \mathbb{R} : x^2 < 4\} = (-2, 2)$.
+
+| Notation | Meaning |
+|---|---|
+| $x \in A$ | $x$ is an element of $A$ |
+| $A \subseteq B$ | every element of $A$ is in $B$ |
+| $A \cup B$ | in $A$ **or** $B$ (or both) |
+| $A \cap B$ | in $A$ **and** $B$ |
+| $A \setminus B$ | in $A$ but not in $B$ |
+| $A^c$ | complement: everything (in the universe) not in $A$ |
+| $A \times B$ | ordered pairs $(a, b)$ with $a \in A$, $b \in B$ |
+| $\mathcal{P}(A)$ | power set: all subsets of $A$, with $2^{\lvert A \rvert}$ elements |
+| $\emptyset$ | the empty set, a subset of every set |
+
+$\mathbb{R}^n$ is just $\mathbb{R} \times \dots \times \mathbb{R}$ ($n$ times), and a dataset of $n$ labelled examples is a subset (or, with repeats, a list) of $\mathcal{X} \times \mathcal{Y}$.
+
+**De Morgan's laws:** $(A \cup B)^c = A^c \cap B^c$ and $(A \cap B)^c = A^c \cup B^c$. In words, "not (A or B)" means "not A and not B".
+
+**Indicator functions** turn sets into numbers:
+
+$$
+\mathbb{1}_A(x) = \begin{cases} 1 & x \in A \\ 0 & x \notin A \end{cases}
+$$
+
+Intersections become products, $\mathbb{1}_{A \cap B} = \mathbb{1}_A \mathbb{1}_B$, and complements become $1 - \mathbb{1}_A$. Papers often write the condition inline: $\mathbb{1}[y = \hat y]$.
+
+### Functions as maps
+
+A function $f: X \to Y$ assigns to **each** $x$ in the domain $X$ exactly one $f(x)$ in the codomain $Y$. The **image** $f(X)$ is the set of values actually reached, and the **preimage** of $B \subseteq Y$ is $f^{-1}(B) = \{x : f(x) \in B\}$. (The preimage always exists, even when $f$ has no inverse.)
+
+- **Injective** (one-to-one): $f(x_1) = f(x_2) \Rightarrow x_1 = x_2$.
+- **Surjective** (onto): every $y \in Y$ equals $f(x)$ for some $x$.
+- **Bijective**: both. Exactly then does an inverse $f^{-1}: Y \to X$ exist.
+
+The composition $(g \circ f)(x) = g(f(x))$ applies $f$ first. A neural network is a long composition $f_L \circ \dots \circ f_1$.
+
+### Logic and quantifiers
+
+<KeyIdea title="Implication and its relatives">
+$P \Rightarrow Q$ ("if $P$ then $Q$") is false only when $P$ is true and $Q$ is false. From it you can build:
+
+- **Contrapositive** $\neg Q \Rightarrow \neg P$: always **equivalent** to the original.
+- **Converse** $Q \Rightarrow P$ and **inverse** $\neg P \Rightarrow \neg Q$: equivalent to each other, but **not** to the original.
+- **Negation** $P \wedge \neg Q$.
+
+"$P$ **iff** $Q$" ($P \Leftrightarrow Q$) means both $P \Rightarrow Q$ and $Q \Rightarrow P$.
+</KeyIdea>
+
+| $P$ | $Q$ | $P \Rightarrow Q$ | $\neg Q \Rightarrow \neg P$ | $Q \Rightarrow P$ |
+|---|---|---|---|---|
+| T | T | T | T | T |
+| T | F | **F** | **F** | T |
+| F | T | T | T | **F** |
+| F | F | T | T | T |
+
+In $P \Rightarrow Q$, $P$ is **sufficient** for $Q$ and $Q$ is **necessary** for $P$. "Zero gradient is necessary for an interior minimum of a differentiable function" means "minimum $\Rightarrow$ zero gradient", and nothing more.
+
+**Quantifiers.** $\forall$ means "for all" and $\exists$ means "there exists". To negate, flip each quantifier and negate what is inside:
+
+$$
+\neg\big(\forall x\ \exists y : P(x, y)\big) \equiv \exists x\ \forall y : \neg P(x, y).
+$$
+
+**Order matters.** $\forall x\ \exists y$ lets $y$ depend on $x$; $\exists y\ \forall x$ demands a single $y$ that works for every $x$, which is a much stronger claim.
+
+### Proof techniques
+
+| Technique | To prove $P \Rightarrow Q$ you… | Good for |
+|---|---|---|
+| Direct | assume $P$, derive $Q$ step by step | algebraic identities, definitions |
+| Contrapositive | assume $\neg Q$, derive $\neg P$ | when $\neg Q$ gives you something concrete to work with |
+| Contradiction | assume $P$ and $\neg Q$, derive something impossible | irrationality, "there is no…", infinitely many… |
+| Induction | prove a base case and "$n$ true $\Rightarrow$ $n+1$ true" | statements about every $n \in \mathbb{N}$, loops, recursion |
+
+<KeyIdea title="Mathematical induction">
+To prove $P(n)$ for every integer $n \ge n_0$, show
+
+1. **Base case:** $P(n_0)$ is true.
+2. **Inductive step:** for an arbitrary $n \ge n_0$, if $P(n)$ is true then $P(n+1)$ is true.
+
+Like dominoes: the first falls, and each one knocks over the next.
+</KeyIdea>
+
+**Strong induction** lets the inductive step assume $P(n_0), \dots, P(n)$ all at once. It is equally valid and often more convenient for recursive algorithms.
+
+### Reading notation
+
+| You see | Read it as |
+|---|---|
+| $:=$ or $\triangleq$ | "is defined as" |
+| $f: \mathbb{R}^d \to \mathbb{R}$ | a function from $d$-vectors to scalars |
+| $\{x_i\}_{i=1}^n$ | the collection $x_1, \dots, x_n$ |
+| $\arg\min_{\theta \in \Theta} L(\theta)$ | the $\theta$ (in $\Theta$) that minimizes $L$, not the minimum value |
+| $x \sim p$ | $x$ is drawn from distribution $p$ |
+| s.t. | "such that" / "subject to" |
+| w.l.o.g. | "without loss of generality": the other cases work the same way |
+| $\blacksquare$ or $\square$ | end of proof |
+
+## Worked examples
+
+<Example title="Negating a convergence statement">
+"$a_n \to L$" means
+
+$$
+\forall \varepsilon > 0\ \ \exists N\ \ \forall n \ge N : \ \lvert a_n - L \rvert < \varepsilon .
+$$
+
+To say the sequence does **not** converge to $L$, flip every quantifier and negate the inner inequality:
+
+$$
+\exists \varepsilon > 0\ \ \forall N\ \ \exists n \ge N : \ \lvert a_n - L \rvert \ge \varepsilon .
+$$
+
+In words: there is some fixed tolerance that the sequence keeps violating, no matter how far out you go. For $a_n = (-1)^n$ and $L = 1$, the choice $\varepsilon = 1$ works, because every odd $n$ gives $\lvert a_n - 1 \rvert = 2$.
+</Example>
+
+<Example title="Proof by contrapositive: if n squared is even, n is even">
+A direct proof is awkward: knowing $n^2 = 2k$ tells you little about $n$. The contrapositive is easy.
+
+**Claim (contrapositive):** if $n$ is odd, then $n^2$ is odd.
+
+Write $n = 2m + 1$. Then
+
+$$
+n^2 = 4m^2 + 4m + 1 = 2(2m^2 + 2m) + 1,
+$$
+
+which is odd. $\blacksquare$ Since the contrapositive is equivalent, "$n^2$ even $\Rightarrow$ $n$ even" is proved.
+</Example>
+
+<Example title="Proof by induction: the odd numbers sum to a square">
+**Claim:** $1 + 3 + 5 + \dots + (2n - 1) = n^2$ for every $n \ge 1$.
+
+- **Base case** $n = 1$: the left side is $1 = 1^2$. ✓
+- **Inductive step:** assume $\sum_{i=1}^{n} (2i - 1) = n^2$. Then
+
+$$
+\sum_{i=1}^{n+1} (2i - 1) = \underbrace{\sum_{i=1}^{n} (2i - 1)}_{= n^2 \text{ by assumption}} + (2n + 1) = n^2 + 2n + 1 = (n+1)^2 .
+$$
+
+So the claim holds for $n + 1$, and by induction for every $n \ge 1$. $\blacksquare$ Quick sanity check: $1 + 3 + 5 + 7 = 16 = 4^2$.
+</Example>
+
+<Pitfall title="Confusing an implication with its converse">
+"If $f$ is convex, every local minimum is global" does **not** give you "if every local minimum is global, $f$ is convex". Plenty of non-convex functions have a single minimum. When a theorem only goes one way, a paper will say "if"; when it goes both ways it says "iff" or "if and only if". Read that word carefully.
+</Pitfall>
+
+<Pitfall title="Swapping quantifiers">
+"For every input there exists a network that fits it" is trivial; "there exists a network that fits every input" is a strong claim. Universal approximation theorems are of the form "for every continuous $f$ on a compact set and every $\varepsilon > 0$, there exists a network within $\varepsilon$ of $f$": the network is allowed to depend on both $f$ and $\varepsilon$.
+</Pitfall>
+
+## Where it shows up in ML
+
+<MLConnection>
+- **Reading papers:** "Let $\mathcal{H} = \{h_\theta : \theta \in \Theta\}$ be a hypothesis class" is set-builder notation. $\hat\theta = \arg\min_{\theta} \frac1n \sum_i \ell(h_\theta(x_i), y_i)$ is a function of the data, not a number you look up. Most of the friction in reading theory sections is notation, not ideas.
+- **Indicator functions everywhere:** accuracy is $\frac1n \sum_i \mathbb{1}[\hat y_i = y_i]$, the 0-1 loss is $\mathbb{1}[\hat y \ne y]$, ReLU is $x \cdot \mathbb{1}[x > 0]$, and its derivative (away from $0$) is $\mathbb{1}[x > 0]$. Probabilities are expectations of indicators: $P(X \in A) = \mathbb{E}[\mathbb{1}_A(X)]$.
+- **Set operations as metrics:** IoU (the Jaccard index) $\lvert A \cap B \rvert / \lvert A \cup B \rvert$ scores bounding boxes and segmentation masks. Precision is $\lvert \text{TP} \rvert / \lvert \text{predicted positive} \rvert$, and recall is $\lvert \text{TP} \rvert / \lvert \text{actual positive} \rvert$.
+- **Induction for algorithm correctness:** backpropagation is correct by induction over layers, from the output backwards: if the gradient with respect to layer $l+1$'s output is right, the chain rule makes the one for layer $l$ right. Dynamic programming (Viterbi, value iteration) and loop invariants in sorting or binary search are proved the same way.
+- **"Iff" theorems:** "a twice-differentiable $f$ is convex iff $\nabla^2 f \succeq 0$ everywhere" and "a symmetric matrix is positive definite iff all its eigenvalues are positive" give you a test in **both** directions. By contrast, $\nabla L(\theta) = 0$ is only necessary for a minimum: saddle points satisfy it too.
+</MLConnection>
+
+## Going deeper
+
+<DeepDive title="Proof by contradiction: the square root of 2 is irrational">
+Suppose, for contradiction, that $\sqrt2 = p/q$ with integers $p, q$ and the fraction in lowest terms (no common factor). Squaring gives $p^2 = 2q^2$, so $p^2$ is even, and by the contrapositive example above, $p$ is even. Write $p = 2r$. Then $4r^2 = 2q^2$, so $q^2 = 2r^2$ is even, and $q$ is even too.
+
+Now $p$ and $q$ share the factor $2$, contradicting "lowest terms". So the assumption was false and $\sqrt2$ is irrational. $\blacksquare$
+
+The pattern: assume the negation, follow the logic until two statements clash, then conclude the negation was impossible.
+</DeepDive>
+
+<DeepDive title="Why induction is valid, and the loop-invariant version">
+Induction follows from the **well-ordering principle**: every non-empty set of natural numbers has a smallest element. Suppose the base case and inductive step hold but $P(n)$ fails somewhere. Let $m$ be the smallest failing $n$. Then $m \ne n_0$ (the base case holds), so $m - 1 \ge n_0$ and $P(m-1)$ is true. The inductive step then gives $P(m)$, a contradiction.
+
+For algorithms the same idea is called a **loop invariant**: a statement that is true before the first iteration (base case) and stays true after each iteration (inductive step). For example, in running gradient accumulation, "after processing $k$ mini-batches, `acc` equals the sum of their gradients" holds for $k = 0$ (`acc = 0`) and is preserved by `acc += g_k`. When the loop ends, the invariant is exactly the correctness statement you wanted.
+</DeepDive>
+
+## Practice problems
+
+<Problem level="warm-up">
+Let $U = \{1, \dots, 10\}$, $A = \{1, 2, 3, 4, 5\}$ and $B = \{4, 5, 6, 7\}$. Find $A \cap B$, $A \cup B$, $A \setminus B$ and $(A \cup B)^c$.
+
+<Solution>
+$A \cap B = \{4, 5\}$, $A \cup B = \{1, \dots, 7\}$, $A \setminus B = \{1, 2, 3\}$, and $(A \cup B)^c = \{8, 9, 10\}$. Check with De Morgan: $A^c \cap B^c = \{6, \dots, 10\} \cap \{1, 2, 3, 8, 9, 10\} = \{8, 9, 10\}$ ✓.
+</Solution>
+</Problem>
+
+<Problem level="warm-up">
+Take the statement "if the learning rate is too large, the loss diverges". Write its contrapositive, its converse and its negation. Which one is guaranteed to be true if the statement is?
+
+<Solution>
+- Contrapositive: "if the loss does not diverge, the learning rate is not too large". **Equivalent**, so it is guaranteed.
+- Converse: "if the loss diverges, the learning rate is too large". Not guaranteed (a bug or bad data could also cause it).
+- Negation: "the learning rate is too large **and** the loss does not diverge".
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Prove by induction that $\sum_{k=0}^{n-1} 2^k = 2^n - 1$ for every $n \ge 1$.
+
+<Hint>For the inductive step, split off the last term $2^n$ of the sum up to $n$.</Hint>
+<Solution>
+**Base case** $n = 1$: $2^0 = 1 = 2^1 - 1$. ✓
+
+**Inductive step:** assume $\sum_{k=0}^{n-1} 2^k = 2^n - 1$. Then
+
+$$
+\sum_{k=0}^{n} 2^k = (2^n - 1) + 2^n = 2 \cdot 2^n - 1 = 2^{n+1} - 1 .
+$$
+
+So the statement holds for every $n \ge 1$. $\blacksquare$ (This is why a binary number with $n$ ones equals $2^n - 1$.)
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Show that $\mathbb{1}_{A \cup B} = \mathbb{1}_A + \mathbb{1}_B - \mathbb{1}_A \mathbb{1}_B$. Then take expectations to get $P(A \cup B) = P(A) + P(B) - P(A \cap B)$.
+
+<Hint>Check the four cases: $x$ in both, in $A$ only, in $B$ only, in neither.</Hint>
+<Solution>
+Case by case for the right-hand side: in both gives $1 + 1 - 1 = 1$; in exactly one gives $1 + 0 - 0 = 1$; in neither gives $0$. That matches $\mathbb{1}_{A \cup B}$ in every case.
+
+Since $\mathbb{1}_A \mathbb{1}_B = \mathbb{1}_{A \cap B}$ and $\mathbb{E}[\mathbb{1}_A(X)] = P(X \in A)$, linearity of expectation gives $P(A \cup B) = P(A) + P(B) - P(A \cap B)$.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Prove that if $f: X \to Y$ and $g: Y \to Z$ are both injective, then $g \circ f$ is injective.
+
+<Hint>Start from $g(f(x_1)) = g(f(x_2))$ and use injectivity twice.</Hint>
+<Solution>
+Suppose $g(f(x_1)) = g(f(x_2))$. Because $g$ is injective, $f(x_1) = f(x_2)$. Because $f$ is injective, $x_1 = x_2$. So $g \circ f$ is injective. $\blacksquare$ (This is a direct proof: assume the hypothesis, chain the definitions.)
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Find the flaw in this "proof" that all horses have the same colour. *Claim:* any set of $n$ horses is single-coloured. *Base case* $n = 1$: obvious. *Step:* given $n + 1$ horses, the first $n$ are one colour and the last $n$ are one colour by assumption; the two groups overlap, so all $n + 1$ share a colour.
+
+<Hint>Try the step with $n = 1$, going from $1$ horse to $2$.</Hint>
+<Solution>
+For $n = 1$ the two groups are $\{h_1\}$ and $\{h_2\}$, which **do not overlap**. The inductive step silently assumed $n \ge 2$, so the chain of dominoes breaks between $1$ and $2$. An inductive step must work for **every** $n \ge n_0$, including the smallest one.
+</Solution>
+</Problem>
+
+<Problem level="challenge">
+Prove Cantor's theorem: for any set $A$, there is no surjection $f: A \to \mathcal{P}(A)$. (So the power set is strictly "bigger", even for infinite sets.)
+
+<Hint>Proof by contradiction. Consider $D = \{a \in A : a \notin f(a)\}$ and ask whether $D$ is in the image of $f$.</Hint>
+<Solution>
+Suppose $f$ were surjective. The set $D = \{a \in A : a \notin f(a)\}$ is a subset of $A$, so $D = f(d)$ for some $d \in A$. Is $d \in D$?
+
+- If $d \in D$, then by definition of $D$, $d \notin f(d) = D$. Contradiction.
+- If $d \notin D = f(d)$, then $d$ satisfies the condition for membership, so $d \in D$. Contradiction.
+
+Both cases fail, so no such $f$ exists. $\blacksquare$ For a finite set this matches $2^n > n$.
+</Solution>
+</Problem>

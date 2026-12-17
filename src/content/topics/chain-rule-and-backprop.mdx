@@ -1,0 +1,434 @@
+---
+title: 'The Chain Rule & Backpropagation'
+tier: core
+area: 'Multivariable Calculus'
+order: 19
+summary: 'How the chain rule on a computational graph becomes backpropagation, the algorithm that computes every gradient in a network for the price of about one extra forward pass.'
+minutes: 55
+prerequisites: [limits-and-derivatives, partial-derivatives-and-gradients]
+origins:
+  - term: 'Chain rule $\frac{dy}{dx} = \frac{dy}{du}\,\frac{du}{dx}$'
+    era: '1676'
+    name: 'Named for the chain of nested functions it differentiates through, each link contributing one factor. Leibniz''s notation makes it look like fractions cancelling, which is a big part of why it is easy to remember.'
+    story: 'Gottfried Wilhelm Leibniz used the rule in a 1676 memoir, differentiating $\sqrt{a + bz + cz^2}$ by treating the expression under the root as a new variable (with a sign slip along the way). It is used implicitly in Guillaume de l''Hôpital''s 1696 *Analyse des infiniment petits*, the first calculus textbook. A recognizably modern statement is usually traced to Joseph-Louis Lagrange''s 1797 *Théorie des fonctions analytiques*, and it appears in Cauchy''s 1823 lectures.'
+  - term: 'Reverse-mode automatic differentiation'
+    era: '1960–1976'
+    name: '*Automatic* because a program computes exact derivatives by applying the chain rule to each elementary operation, rather than by symbolic algebra or finite differences. *Reverse* because the derivatives flow from the output back to the inputs.'
+    story: 'Control engineers Henry Kelley (1960) and Arthur Bryson (1961) computed gradients of trajectory costs by propagating sensitivities backwards, an idea now known as the adjoint method. Seppo Linnainmaa described the general reverse mode for any computation built from elementary operations, with working code, in his 1970 master''s thesis at the University of Helsinki, where he used it to estimate accumulated rounding errors; he published it in 1976. Bert Speelpenning''s 1980 thesis turned it into a compiler-style tool.'
+  - term: 'Backpropagation'
+    era: '1974–1986'
+    name: 'Short for "backward propagation of errors": the error signal at the output is passed backwards through the network, layer by layer. Frank Rosenblatt had used the phrase "back-propagating error correction" in 1962 for a procedure he could not make work for hidden layers.'
+    story: 'Paul Werbos proposed training networks with reverse-mode differentiation in his 1974 Harvard PhD thesis and spelled out its use for multilayer neural networks in 1982. Similar methods were found independently in the mid-1980s, for example by David Parker and Yann LeCun. The 1986 *Nature* paper by David Rumelhart, Geoffrey Hinton and Ronald Williams, "Learning representations by back-propagating errors", showed that hidden layers learn useful internal representations, and it is what made the method widely used.'
+  - term: 'Sigmoid (logistic) function $\sigma(x) = 1/(1 + e^{-x})$'
+    era: '1838–1845'
+    name: '*Sigmoid* means "shaped like the letter sigma", i.e. S-shaped. The Belgian mathematician Pierre-François Verhulst (1804–1849) named the curve *logistique* without explaining why; it has nothing to do with logistics in the sense of supply chains.'
+    story: 'Verhulst introduced the curve in 1838 as a model of population growth that starts out nearly exponential and levels off as resources run out, and he named it in work published in 1845. Raymond Pearl and Lowell Reed rediscovered it in 1920 for US population data. It later became the link function of logistic regression and the classic activation function of early neural networks.'
+  - term: 'Softmax $p_i = e^{z_i} / \sum_j e^{z_j}$'
+    era: '1868; 1990'
+    name: 'A "soft", differentiable version of picking the maximum: the largest input gets most of the weight instead of all of it. The name is credited to the speech-recognition researcher John S. Bridle (1990).'
+    story: 'The formula itself is much older: it is the Boltzmann (or Gibbs) distribution of statistical physics, introduced by Ludwig Boltzmann in 1868 for the probability that a system occupies a state of a given energy. Bridle proposed it as the output layer of classification networks so that the outputs can be read as class probabilities and trained by maximum likelihood, which is the softmax plus cross-entropy pairing in this lesson.'
+  - term: 'Vanishing gradients'
+    era: '1991'
+    name: 'Named for what happens to the backpropagated signal in deep or recurrent networks: a product of many small factors shrinks towards zero, so the early layers barely learn.'
+    story: 'Sepp Hochreiter identified and analysed the problem in his 1991 diploma thesis at the Technical University of Munich, supervised by Jürgen Schmidhuber. Yoshua Bengio, Patrice Simard and Paolo Frasconi published an influential analysis for recurrent networks in 1994. Hochreiter and Schmidhuber''s long short-term memory (LSTM, 1997) was designed to get around it, and later remedies include ReLU activations, careful initialization, normalization and residual connections.'
+realLife:
+  - icon: '🚲'
+    title: 'Bike gears multiply rates'
+    text: 'Road speed depends on wheel turns, which depend on pedal turns, so the speed gained per extra pedal turn is the product of the local rates: gear ratio times wheel circumference. With a 50-tooth chainring, a 25-tooth cog (ratio $2$) and a 2.1 m wheel, 90 pedal turns per minute give $90 \cdot 2 \cdot 2.1 = 378$ m per minute, about 22.7 km/h.'
+  - icon: '🏔️'
+    title: 'Getting colder as you climb'
+    text: 'Air temperature depends on altitude, and your altitude depends on time, so $\frac{dT}{dt} = \frac{dT}{dh}\,\frac{dh}{dt}$. With a typical drop of about 6.5 °C per km and a climb of 300 m per hour, the air around you cools by roughly 2 °C every hour.'
+  - icon: '🌦️'
+    title: 'Starting tomorrow''s forecast'
+    text: 'Major forecast centres choose the starting state of their weather model, millions of numbers, by minimizing its mismatch with observations over a time window. The gradient with respect to every starting value comes from one run of an "adjoint" model backwards in time: reverse-mode chain rule, the same idea as backprop.'
+  - icon: '🏦'
+    title: 'Bank risk in one backward pass'
+    text: 'A bank''s portfolio value can depend on thousands of market inputs (rates, prices, volatilities), and risk managers need its sensitivity to each one. Bumping the inputs one at a time means thousands of full revaluations; adjoint algorithmic differentiation, reverse mode again, delivers all of them for a small multiple of the cost of a single valuation.'
+flashcards:
+  - front: 'Single-variable chain rule'
+    back: '$\dfrac{d}{dx} f(g(x)) = f^\prime(g(x))\, g^\prime(x)$: outer derivative at the inner value, times the inner derivative.'
+  - front: 'Multivariable chain rule for $z = f(x(t), y(t))$'
+    back: '$\dfrac{dz}{dt} = \dfrac{\partial f}{\partial x}\dfrac{dx}{dt} + \dfrac{\partial f}{\partial y}\dfrac{dy}{dt}$: sum over every path from $t$ to $z$.'
+  - front: 'Backward rule for an **add** node $z = x + y$'
+    back: 'Copies the upstream gradient to both inputs: $\bar x = \bar z$, $\bar y = \bar z$.'
+  - front: 'Backward rule for a **multiply** node $z = xy$'
+    back: 'Swaps the inputs: $\bar x = \bar z\, y$, $\bar y = \bar z\, x$.'
+  - front: 'Backward rule for **ReLU** and **max**'
+    back: 'A router: the gradient flows to the input that won (or through ReLU only if its input was positive); the others get $0$.'
+  - front: 'Derivative of the sigmoid $\sigma(x)$'
+    back: '$\sigma^\prime(x) = \sigma(x)(1 - \sigma(x))$, at most $\tfrac14$ (at $x = 0$).'
+  - front: 'Gradient of softmax + cross-entropy with respect to the logits $z$'
+    back: '$\dfrac{\partial L}{\partial z} = p - y$, where $p = \operatorname{softmax}(z)$ and $y$ is the one-hot label.'
+  - front: 'Forward mode vs reverse mode'
+    back: 'Forward mode costs one pass per **input** (Jacobian-vector products); reverse mode costs one pass per **output** (vector-Jacobian products). Scalar loss, many parameters: use reverse mode.'
+  - front: 'Gradients for $Y = XW$ given $G = \partial L / \partial Y$'
+    back: '$\dfrac{\partial L}{\partial X} = G W^\top$ and $\dfrac{\partial L}{\partial W} = X^\top G$. The shapes tell you where the transposes go.'
+quiz:
+  - q: 'A multiply node computes $z = xy$ with $x = 3$, $y = -2$. If the upstream gradient is $\partial L / \partial z = 2$, what is $\partial L / \partial x$?'
+    numeric: -4
+    explain: 'Local gradient $\partial z / \partial x = y = -2$, times upstream $2$: $-4$. The multiply node hands each input the *other* input times the upstream gradient.'
+  - q: 'A max node computes $z = \max(x, y)$ with $x = 5$, $y = 2$ and receives upstream gradient $3$. What gradients do $(x, y)$ get?'
+    choices: ['$(3, 3)$', '$(1.5, 1.5)$', '$(3, 0)$', '$(0, 3)$']
+    answer: 2
+    explain: 'Near this point $z = x$, so only the winning input affects the output: it gets the full $3$ and the loser gets $0$. Splitting or copying is what an add node does, not a max node.'
+  - q: 'What is the largest value the derivative of the sigmoid $\sigma(x) = 1/(1 + e^{-x})$ ever takes?'
+    numeric: 0.25
+    explain: '$\sigma^\prime = \sigma(1 - \sigma)$ is maximized when $\sigma = \tfrac12$, i.e. at $x = 0$, giving $\tfrac14$. This cap is one root of vanishing gradients in deep sigmoid nets.'
+  - q: 'Why do deep learning frameworks use reverse-mode differentiation for training?'
+    choices: ['It needs less memory than forward mode', 'It avoids the chain rule', 'It is exact while forward mode is only approximate', 'The loss is one scalar but there are millions of parameters, and one reverse pass gives all their partials']
+    answer: 3
+    explain: 'Reverse mode costs one pass per output; forward mode costs one pass per input. Both are exact. Reverse mode actually needs *more* memory, because it stores the forward activations.'
+  - q: 'For logits $z$, $p = \operatorname{softmax}(z)$ and loss $L = -\log p_k$ for the true class $k$, the gradient $\partial L / \partial z$ is…'
+    choices: ['$p - e_k$', '$e_k - p$', '$-1/p_k$', '$p(1 - p)$']
+    answer: 0
+    explain: 'The softmax Jacobian and the $-1/p_k$ from the log combine into the clean $p - e_k$ ($e_k$ is the one-hot label). It is positive on wrong classes, so gradient descent lowers those logits.'
+  - q: 'Compute $\dfrac{d}{dx} \sin(x^2)$ at $x = \sqrt{\pi}$. (Give a decimal.)'
+    numeric: -3.5449
+    tol: 0.001
+    explain: 'Chain rule: $\cos(x^2) \cdot 2x$. At $x = \sqrt\pi$: $\cos(\pi) \cdot 2\sqrt\pi = -2\sqrt\pi \approx -3.5449$.'
+  - q: 'Let $z = x^2 + xy$ with $x = 2t$ and $y = t^2$. What is $dz/dt$ at $t = 1$?'
+    numeric: 14
+    explain: 'At $t = 1$: $x = 2$, $y = 1$. $\frac{dz}{dt} = (2x + y)\frac{dx}{dt} + x\frac{dy}{dt} = 5 \cdot 2 + 2 \cdot 2 = 14$. Check by substitution: $z = 4t^2 + 2t^3$, $z^\prime = 8t + 6t^2 = 14$.'
+exercises:
+  - id: mlp-backprop
+    title: 'Backprop for a tiny MLP, gradient-checked'
+    prompt: 'Implement `mlp_loss_and_grads(x, y, W1, b1, W2, b2)` for the network $z_1 = W_1 x + b_1$, $h = \operatorname{ReLU}(z_1)$, $\hat y = W_2 \cdot h + b_2$, $L = \tfrac12 (\hat y - y)^2$. Shapes: `x` is `(d,)`, `W1` is `(H, d)`, `b1` and `W2` are `(H,)`, `b2` and `y` are floats. Return `(loss, grads)` where `grads` is a dict with keys `''W1'', ''b1'', ''W2'', ''b2''` holding arrays (or a float for `b2`) of the same shapes as the parameters. The tests compare your gradients with central finite differences.'
+    starter: |
+      import numpy as np
+
+      def mlp_loss_and_grads(x, y, W1, b1, W2, b2):
+          # forward
+          z1 = W1 @ x + b1
+          h = np.maximum(z1, 0.0)
+          y_hat = W2 @ h + b2
+          loss = 0.5 * (y_hat - y) ** 2
+          # TODO: backward pass, from dL/dy_hat down to dL/dW1
+          grads = {}
+          return loss, grads
+    solution: |
+      import numpy as np
+
+      def mlp_loss_and_grads(x, y, W1, b1, W2, b2):
+          # forward
+          z1 = W1 @ x + b1
+          h = np.maximum(z1, 0.0)
+          y_hat = W2 @ h + b2
+          loss = 0.5 * (y_hat - y) ** 2
+          # backward
+          d_yhat = y_hat - y                 # dL/dy_hat
+          dW2 = d_yhat * h
+          db2 = d_yhat
+          dh = d_yhat * W2
+          dz1 = dh * (z1 > 0)                # ReLU routes the gradient
+          dW1 = np.outer(dz1, x)
+          db1 = dz1
+          grads = {'W1': dW1, 'b1': db1, 'W2': dW2, 'b2': db2}
+          return loss, grads
+    test: |
+      import numpy as np
+      # the worked example from the lesson
+      x = np.array([1.0, 2.0]); y = 1.0
+      W1 = np.array([[1.0, -1.0], [0.5, 1.0]]); b1 = np.array([0.0, -1.0])
+      W2 = np.array([2.0, -1.0]); b2 = 0.5
+      loss, g = mlp_loss_and_grads(x, y, W1, b1, W2, b2)
+      assert abs(loss - 2.0) < 1e-12, f"loss should be 2.0, got {loss}"
+      for k in ['W1', 'b1', 'W2', 'b2']:
+          assert k in g, f"grads is missing the key {k!r}"
+      assert np.allclose(g['W2'], [0.0, -3.0]), f"dL/dW2 should be [0, -3], got {g['W2']}"
+      assert abs(float(g['b2']) + 2.0) < 1e-12, "dL/db2 should be -2"
+      assert np.allclose(g['b1'], [0.0, 2.0]), f"dL/db1 should be [0, 2], got {g['b1']}"
+      assert np.allclose(g['W1'], [[0.0, 0.0], [2.0, 4.0]]), f"dL/dW1 should be [[0,0],[2,4]], got {g['W1']}"
+      # finite-difference gradient check on random parameters
+      rng = np.random.default_rng(0)
+      d, H = 4, 5
+      P = {'W1': rng.normal(size=(H, d)), 'b1': rng.normal(size=H), 'W2': rng.normal(size=H), 'b2': np.array(rng.normal())}
+      x = rng.normal(size=d); y = 0.7
+      f = lambda: mlp_loss_and_grads(x, y, P['W1'], P['b1'], P['W2'], float(P['b2']))[0]
+      _, g = mlp_loss_and_grads(x, y, P['W1'], P['b1'], P['W2'], float(P['b2']))
+      eps = 1e-6
+      for k, v in P.items():
+          num = np.zeros(v.shape)
+          for i in np.ndindex(v.shape):
+              old = v[i]
+              v[i] = old + eps; lp = f()
+              v[i] = old - eps; lm = f()
+              v[i] = old
+              num[i] = (lp - lm) / (2 * eps)
+          ana = np.asarray(g[k], dtype=float).reshape(v.shape)
+          rel = np.abs(ana - num).max() / max(1e-8, np.abs(ana).max() + np.abs(num).max())
+          assert rel < 1e-6, f"gradient check failed for {k}: relative error {rel:.2e}"
+  - id: softmax-ce
+    title: 'Stable softmax cross-entropy and its gradient'
+    prompt: 'Implement `softmax_ce(z, k)` that returns `(loss, grad)` for $L = -\log \operatorname{softmax}(z)_k$, where `z` is a 1-D array of logits and `k` the true class index. Use the gradient $p - e_k$, and subtract `z.max()` before exponentiating so that huge logits do not overflow.'
+    starter: |
+      import numpy as np
+
+      def softmax_ce(z, k):
+          # TODO: stable softmax p, loss = -log p[k], grad = p - one_hot(k)
+          pass
+    solution: |
+      import numpy as np
+
+      def softmax_ce(z, k):
+          z = np.asarray(z, dtype=float)
+          s = z - z.max()
+          log_p = s - np.log(np.exp(s).sum())
+          p = np.exp(log_p)
+          grad = p.copy()
+          grad[k] -= 1.0
+          return float(-log_p[k]), grad
+    test: |
+      import numpy as np
+      out = softmax_ce(np.array([2.0, 1.0, 0.0]), 0)
+      assert out is not None, "return (loss, grad)"
+      loss, g = out
+      assert abs(loss - 0.4076059644) < 1e-8, f"loss for z=[2,1,0], k=0 should be about 0.4076, got {loss}"
+      assert np.allclose(g, [-0.33475904, 0.24472847, 0.09003057]), f"wrong gradient {g}"
+      assert abs(g.sum()) < 1e-12, "the gradient p - e_k must sum to zero"
+      loss, g = softmax_ce(np.array([1000.0, 0.0, -1000.0]), 1)
+      assert np.isfinite(loss) and np.all(np.isfinite(g)), "overflow: subtract the max logit first"
+      assert abs(loss - 1000.0) < 1e-6, f"loss should be about 1000, got {loss}"
+      rng = np.random.default_rng(0)
+      z = rng.normal(size=5)
+      _, g = softmax_ce(z, 3)
+      eps = 1e-6
+      num = np.array([(softmax_ce(z + eps * e, 3)[0] - softmax_ce(z - eps * e, 3)[0]) / (2 * eps) for e in np.eye(5)])
+      assert np.allclose(g, num, atol=1e-7), "gradient disagrees with finite differences"
+---
+
+## The big picture
+
+A neural network is a long composition of simple functions: multiply by a matrix, add a bias, apply a nonlinearity, repeat, then compute a loss. The chain rule says the derivative of a composition is the product of the local derivatives. **Backpropagation** is nothing more than applying that rule in a clever order: start at the loss, and walk backwards through the computation, multiplying by one local derivative at a time.
+
+The payoff is enormous. A loss that depends on a hundred million parameters gets *all* of its partial derivatives from a single backward pass that costs only a small constant multiple of the forward pass. Without that, deep learning would be computationally out of reach.
+
+## Recap
+
+**Single variable.** If $y = f(u)$ and $u = g(x)$ then
+
+$$
+\frac{dy}{dx} = \frac{dy}{du}\,\frac{du}{dx} = f^\prime(g(x))\, g^\prime(x).
+$$
+
+**Many variables.** If $z$ depends on $t$ through several intermediate variables, add up the contribution of every path:
+
+$$
+\frac{dz}{dt} = \sum_i \frac{\partial z}{\partial u_i}\, \frac{du_i}{dt}.
+$$
+
+In vector form, for $h = g(x)$ and $y = f(h)$, the Jacobians multiply: $J_{f \circ g}(x) = J_f(g(x))\, J_g(x)$.
+
+<KeyIdea title="Backprop = chain rule on a computational graph">
+Write the computation as a graph of primitive operations. In the **forward pass**, compute and store every intermediate value. In the **backward pass**, visit nodes in reverse order and, for each node $u$ with output $v$, accumulate
+
+$$
+\bar u \mathrel{+}= \bar v \cdot \frac{\partial v}{\partial u}, \qquad \text{where } \bar u = \frac{\partial L}{\partial u}.
+$$
+
+Each node only needs its own **local gradient** and the **upstream gradient** $\bar v$ arriving from above. If $u$ feeds several nodes, the contributions are **summed**.
+</KeyIdea>
+
+**Local gradients worth memorizing.** Here $g$ is the upstream gradient arriving at the node's output.
+
+| Operation | Forward | Backward |
+|---|---|---|
+| add | $z = x + y$ | $\bar x = g$, $\bar y = g$ (copy) |
+| multiply | $z = xy$ | $\bar x = g\, y$, $\bar y = g\, x$ (swap) |
+| max | $z = \max(x, y)$ | $g$ to the larger input, $0$ to the other (route) |
+| ReLU | $z = \max(0, x)$ | $\bar x = g \cdot \mathbb{1}[x > 0]$ |
+| sigmoid | $s = \sigma(x)$ | $\bar x = g\, s(1 - s)$ |
+| tanh | $t = \tanh x$ | $\bar x = g\,(1 - t^2)$ |
+| exp / log | $e^x$ / $\ln x$ | $g\, e^x$ / $g / x$ |
+| matmul | $Y = XW$ | $\bar X = G W^\top$, $\bar W = X^\top G$ |
+| softmax + CE | $L = -\log \operatorname{softmax}(z)_k$ | $\bar z = p - e_k$ |
+
+Notice that the sigmoid and tanh backward rules reuse the *output* of the forward pass. That is why frameworks keep activations in memory.
+
+**Forward vs reverse mode.** For $f = f_L \circ \dots \circ f_1$ the full Jacobian is the product $J = J_L J_{L-1} \cdots J_1$. You can evaluate it in two orders:
+
+- **Forward mode** pushes a tangent vector from the inputs: $J v = J_L(\cdots(J_1 v))$, a Jacobian-vector product. One pass gives the derivative of every output along **one input direction**.
+- **Reverse mode** pulls a cotangent vector from the outputs: $u^\top J = ((u^\top J_L) \cdots) J_1$, a vector-Jacobian product. One pass gives the gradient of **one output** with respect to every input.
+
+Training has one scalar output (the loss) and millions of inputs (the parameters), so reverse mode wins by a factor of millions. The price is memory: the backward pass needs the intermediate values from the forward pass.
+
+**Vanishing and exploding gradients.** In a deep chain the gradient reaching layer 1 is a product of many per-layer Jacobians. If those typically shrink vectors, the product decays exponentially; if they stretch them, it blows up. With sigmoid activations each layer contributes a factor $\sigma^\prime \le \tfrac14$, so ten layers can shrink the signal by $(1/4)^{10} \approx 10^{-6}$.
+
+<Pitfall title="Forgetting to sum when a variable is reused">
+If $x$ feeds two different nodes, $\partial L / \partial x$ is the **sum** of the gradients arriving along both paths. Overwriting instead of accumulating is the classic hand-written-backprop bug. It shows up with shared weights (RNNs, tied embeddings) and with skip connections. Frameworks handle it by accumulating into `.grad`, which is also why you must zero the gradients between steps.
+</Pitfall>
+
+<Pitfall title="Shape and transpose mistakes">
+The gradient with respect to a tensor always has the **same shape as that tensor**. If $W$ is $H \times d$, then $\partial L / \partial W$ is $H \times d$. When unsure where a transpose goes, write down the shapes and make them match; for $Y = XW$ there is only one way to combine $G$ ($n \times k$) and $X$ ($n \times d$) into a $d \times k$ matrix, namely $X^\top G$.
+</Pitfall>
+
+## Worked examples
+
+<Example title="The multivariable chain rule by two routes">
+Let $z = x^2 + xy$ with $x = 2t$ and $y = t^2$. At $t = 1$ we have $x = 2$, $y = 1$, so
+
+$$
+\frac{dz}{dt} = \underbrace{(2x + y)}_{\partial z / \partial x}\cdot \underbrace{2}_{dx/dt} + \underbrace{x}_{\partial z / \partial y} \cdot \underbrace{2t}_{dy/dt} = 5 \cdot 2 + 2 \cdot 2 = 14 .
+$$
+
+Check by substituting first: $z = 4t^2 + 2t^3$, so $dz/dt = 8t + 6t^2 = 14$ at $t = 1$. ✓
+</Example>
+
+<Example title="Backprop through a three-node graph">
+Let $f(x, y, w) = (x + y)\, w$ at $x = 1$, $y = 3$, $w = -2$. Name the intermediate $q = x + y$.
+
+**Forward:** $q = 4$, $f = qw = -8$.
+
+**Backward**, starting from $\bar f = 1$:
+
+- multiply node: $\bar q = \bar f \cdot w = -2$ and $\bar w = \bar f \cdot q = 4$;
+- add node: copies, so $\bar x = \bar q = -2$ and $\bar y = \bar q = -2$.
+
+So $\nabla f = (\partial_x f, \partial_y f, \partial_w f) = (-2, -2, 4)$. Direct check: $f = xw + yw$ gives $\partial_x f = w = -2$ and $\partial_w f = x + y = 4$. ✓
+</Example>
+
+<Example title="A two-layer network by hand, with numbers">
+Network: $z_1 = W_1 x + b_1$, $h = \operatorname{ReLU}(z_1)$, $\hat y = W_2 h + b_2$, loss $L = \tfrac12(\hat y - y)^2$, with
+
+$$
+x = \begin{bmatrix} 1 \\ 2 \end{bmatrix}, \quad W_1 = \begin{bmatrix} 1 & -1 \\ 0.5 & 1 \end{bmatrix}, \quad b_1 = \begin{bmatrix} 0 \\ -1 \end{bmatrix}, \quad W_2 = \begin{bmatrix} 2 & -1 \end{bmatrix}, \quad b_2 = 0.5, \quad y = 1 .
+$$
+
+**Forward pass** (store everything):
+
+- $z_1 = (1 - 2 + 0,\ 0.5 + 2 - 1) = (-1,\ 1.5)$
+- $h = \operatorname{ReLU}(z_1) = (0,\ 1.5)$
+- $\hat y = 2 \cdot 0 + (-1)(1.5) + 0.5 = -1$
+- $L = \tfrac12(-1 - 1)^2 = 2$
+
+**Backward pass**, from the top:
+
+- $\bar{\hat y} = \hat y - y = -2$
+- output layer: $\bar W_2 = \bar{\hat y}\, h^\top = (0,\ -3)$, $\bar b_2 = -2$, and $\bar h = \bar{\hat y}\, W_2^\top = (-4,\ 2)$
+- ReLU: the first unit was off ($z_1 = -1$), so its gradient is blocked: $\bar z_1 = (0,\ 2)$
+- hidden layer: $\bar W_1 = \bar z_1 x^\top = \begin{bmatrix} 0 & 0 \\ 2 & 4 \end{bmatrix}$ and $\bar b_1 = (0,\ 2)$
+- (if you need it) $\bar x = W_1^\top \bar z_1 = (1,\ 2)$
+
+Every one of these matches a central-difference check. Now take one SGD step with $\eta = 0.1$: the new parameters give $\hat y = 0.49$ and $L = \tfrac12(0.51)^2 \approx 0.130$, down from $2$. Notice the dead first hidden unit got **zero** gradient in $W_1$: that is how ReLU units can "die".
+</Example>
+
+## Where it shows up in ML
+
+<MLConnection>
+- **Every training loop.** `loss.backward()` in PyTorch or `jax.grad` builds the computational graph and runs reverse-mode differentiation exactly as above. Each built-in op ships with its local backward rule.
+- **Softmax + cross-entropy** is fused in libraries (e.g. a single cross-entropy-from-logits op) because the combined gradient $p - y$ is simpler and more numerically stable than chaining the two pieces.
+- **Vanishing gradients** motivated ReLU-family activations, variance-preserving initialization (weights drawn with variance proportional to $1/\text{fan-in}$, so each layer roughly keeps the signal scale), normalization layers, LSTM/GRU gates, and residual connections. **Exploding gradients**, common in RNNs, are tamed with gradient clipping.
+- **Memory vs compute.** Reverse mode stores activations, which is the main memory cost of training large models. Gradient checkpointing trades this back by recomputing some activations during the backward pass.
+- **Forward mode** is still useful: Jacobian-vector products power some second-order methods, and Hessian-vector products are computed by combining forward and reverse mode.
+</MLConnection>
+
+## Going deeper
+
+<DeepDive title="Deriving the softmax + cross-entropy gradient">
+Let $p_i = e^{z_i} / \sum_j e^{z_j}$. The softmax Jacobian is
+
+$$
+\frac{\partial p_i}{\partial z_j} = p_i(\delta_{ij} - p_j),
+$$
+
+where $\delta_{ij}$ is $1$ if $i = j$ and $0$ otherwise. The loss is $L = -\log p_k$, so $\partial L / \partial p_k = -1/p_k$ and only $p_k$ matters. By the chain rule,
+
+$$
+\frac{\partial L}{\partial z_j} = -\frac{1}{p_k}\, p_k(\delta_{kj} - p_j) = p_j - \delta_{kj}.
+$$
+
+In vector form, $\nabla_z L = p - e_k$. A shortcut: $L = -z_k + \log \sum_j e^{z_j}$, and the gradient of log-sum-exp is exactly the softmax $p$. Either way, the gradient is bounded (every entry lies in $[-1, 1]$), which is part of why this pairing trains so well.
+</DeepDive>
+
+<DeepDive title="Why reverse mode is cheap: the order of a matrix chain">
+Suppose $f: \mathbb{R}^n \to \mathbb{R}$ is a chain of layers with Jacobians $J_1$ ($m \times n$), $J_2, \dots, J_{L-1}$ ($m \times m$) and $J_L$ ($1 \times m$). The gradient is the $1 \times n$ row $J_L J_{L-1} \cdots J_1$.
+
+- **Left to right (reverse mode):** start with the $1 \times m$ row $J_L$ and keep multiplying by matrices. Every intermediate result is a single row vector, so each step is a vector-matrix product.
+- **Right to left (forward mode):** start with $J_1$ and you carry an $m \times n$ matrix the whole way, or equivalently run $n$ separate passes, one per input direction.
+
+Same answer, wildly different cost when $n$ is large. In practice the Jacobians are never formed explicitly: each layer implements the map $u \mapsto u^\top J$ directly (for a matmul that is $G W^\top$), so the backward pass costs about the same order of work as the forward pass. This is sometimes called the cheap gradient principle.
+</DeepDive>
+
+<DeepDive title="Vanishing gradients in a deep chain, quantified">
+Take a scalar chain $h_k = \sigma(w\, h_{k-1})$ for $k = 1, \dots, L$. By the chain rule,
+
+$$
+\frac{\partial h_L}{\partial h_0} = \prod_{k=1}^{L} w\, \sigma^\prime(w\, h_{k-1}),
+$$
+
+and since $\sigma^\prime \le \tfrac14$, its magnitude is at most $(\lvert w \rvert / 4)^L$. With $w = 1$ and $L = 10$ that is below $10^{-6}$. Making $\lvert w \rvert$ large does not rescue it, because large pre-activations push $\sigma$ into its flat tails where $\sigma^\prime \approx 0$.
+
+In vector form the factor is a product of matrices $\operatorname{diag}(\sigma^\prime) W_k$, and what matters is how much these products stretch or shrink vectors (their singular values). Residual connections change each factor to $I + J_k$, so the product contains an identity path and cannot collapse to zero as easily.
+</DeepDive>
+
+## Practice problems
+
+<Problem level="warm-up">
+Differentiate $f(x) = \ln(1 + e^{3x})$ and evaluate $f^\prime(0)$.
+
+<Hint>Outer function $\ln(u)$, inner $u = 1 + e^{3x}$, and the inner derivative itself needs the chain rule.</Hint>
+<Solution>
+$f^\prime(x) = \dfrac{3e^{3x}}{1 + e^{3x}} = 3\,\sigma(3x)$. At $x = 0$: $3 \cdot \tfrac12 = 1.5$. (This $f$ is a scaled softplus, whose derivative is a sigmoid.)
+</Solution>
+</Problem>
+
+<Problem level="standard">
+A single sigmoid neuron computes $f = \sigma(w^\top x + b)$. With $w = (1, -2)$, $x = (2, 1)$ and $b = 0$, find $\nabla_w f$, $\nabla_x f$ and $\partial f / \partial b$.
+
+<Hint>Let $z = w^\top x + b$. Compute $z$ and $\sigma^\prime(z)$ first; then $z$ is a sum of products.</Hint>
+<Solution>
+$z = 2 - 2 + 0 = 0$, so $f = \sigma(0) = \tfrac12$ and $\bar z = \sigma(0)(1 - \sigma(0)) = \tfrac14$. Since $z = w^\top x + b$:
+
+- $\nabla_w f = \bar z\, x = (0.5,\ 0.25)$
+- $\nabla_x f = \bar z\, w = (0.25,\ -0.5)$
+- $\partial f / \partial b = \bar z = 0.25$
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Let $f(x, y) = (x + y)\, x$. Draw the graph with $q = x + y$ and $f = q \cdot x$, backpropagate at $x = 2$, $y = 1$, and check against direct differentiation.
+
+<Hint>$x$ is used twice: once in the add node and once in the multiply node.</Hint>
+<Solution>
+Forward: $q = 3$, $f = 6$. Backward with $\bar f = 1$: the multiply node gives $\bar q = x = 2$ and a direct contribution to $x$ of $q = 3$. The add node passes $\bar q = 2$ on to both $x$ and $y$. So
+
+$$
+\frac{\partial f}{\partial x} = 3 + 2 = 5, \qquad \frac{\partial f}{\partial y} = 2 .
+$$
+
+Directly: $f = x^2 + xy$, so $\partial_x f = 2x + y = 5$ and $\partial_y f = x = 2$. ✓ Without summing the two paths you would get $3$ or $2$, both wrong.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+For $Y = XW$ with $X \in \mathbb{R}^{n \times d}$ and $W \in \mathbb{R}^{d \times k}$, and a scalar loss with $G = \partial L / \partial Y$, derive $\partial L / \partial W = X^\top G$ using indices.
+
+<Hint>$Y_{ij} = \sum_m X_{im} W_{mj}$. Which entries of $Y$ depend on $W_{ab}$?</Hint>
+<Solution>
+$\partial Y_{ij} / \partial W_{ab} = X_{ia}$ if $j = b$ and $0$ otherwise. Summing over every entry of $Y$:
+
+$$
+\frac{\partial L}{\partial W_{ab}} = \sum_{i,j} G_{ij} \frac{\partial Y_{ij}}{\partial W_{ab}} = \sum_i G_{ib} X_{ia} = (X^\top G)_{ab}.
+$$
+
+Shapes check: $X^\top$ is $d \times n$ and $G$ is $n \times k$, giving $d \times k$, the shape of $W$. The same argument gives $\partial L / \partial X = G W^\top$.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+You need derivatives of (a) $f: \mathbb{R}^{1000} \to \mathbb{R}$ and (b) $g: \mathbb{R} \to \mathbb{R}^{1000}$, each with respect to all inputs. How many passes does each mode need?
+
+<Solution>
+(a) Reverse mode: $1$ backward pass gives the whole gradient; forward mode needs $1000$ passes, one per input. (b) The opposite: forward mode needs $1$ pass (one input direction) and returns all $1000$ output derivatives, while reverse mode needs $1000$ passes, one per output. Rule of thumb: pick the mode whose number of passes equals the **smaller** side.
+</Solution>
+</Problem>
+
+<Problem level="challenge">
+A residual block computes $y = x + F(x)$, where $F$ is a small sub-network with Jacobian $J_F$. Show that $\partial L / \partial x = (I + J_F)^\top\, \partial L / \partial y$. Then explain why a stack of $L$ such blocks is far less prone to vanishing gradients than a plain stack $y = F(x)$.
+
+<Hint>The variable $x$ reaches $y$ along two paths: the identity skip and the branch through $F$. Sum them.</Hint>
+<Solution>
+The Jacobian of $y$ with respect to $x$ is $I + J_F$, and backprop multiplies by its transpose: $\bar x = \bar y + J_F^\top \bar y$. The first term is the skip path, which passes the upstream gradient through **unchanged**.
+
+For a plain stack the gradient at the bottom is $J_{F_1}^\top \cdots J_{F_L}^\top \bar y$; if each factor shrinks vectors by, say, $0.5$, the result decays like $0.5^L$. For a residual stack the product is $(I + J_{F_1})^\top \cdots (I + J_{F_L})^\top \bar y$. Expanding it, one term is just $\bar y$ itself, plus terms through every subset of branches. Even if every $J_{F_k}$ is small, the identity term keeps the gradient at roughly the size of $\bar y$, so the early layers keep learning.
+</Solution>
+</Problem>

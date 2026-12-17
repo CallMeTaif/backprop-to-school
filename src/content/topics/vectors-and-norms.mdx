@@ -1,0 +1,380 @@
+---
+title: 'Vectors & Norms'
+tier: core
+area: 'Linear Algebra'
+order: 11
+summary: 'Arrows and lists of numbers, how they combine, how to measure their length and the angle between them, and why every embedding, regularizer and nearest-neighbor search is built on these ideas.'
+minutes: 40
+prerequisites: [trigonometry]
+origins:
+  - term: 'Vector'
+    era: '1840s–1880s'
+    name: 'From Latin *vector*, "carrier", from *vehere*, "to carry": a vector carries a point from one place to another. William Rowan Hamilton (1805–1865), the Irish mathematician who invented quaternions, introduced "vector" and "scalar" in the 1840s.'
+    story: 'Hamilton''s quaternions (1843) combine a scalar part with a three-dimensional vector part. In the 1880s Josiah Willard Gibbs in the United States and Oliver Heaviside in Britain independently stripped quaternions down to the vector algebra used today, with dot and cross products, largely to write Maxwell''s equations of electromagnetism compactly. After a heated debate with the quaternion camp, their system won.'
+  - term: 'Vector space, linear independence and dimension'
+    era: '1844–1888'
+    name: '"Linear" comes from Latin *linea*, "line" (originally a linen thread), and "dimension" from *dimensio*, "measuring out". The abstract theory is credited to Hermann Grassmann (1809–1877), a German schoolteacher who was also a noted scholar of Sanskrit.'
+    story: 'Grassmann''s *Ausdehnungslehre* (1844) introduced linear combinations, linear independence and dimension for spaces with any number of dimensions, but it was so unconventional that it was largely ignored for decades. Giuseppe Peano read Grassmann and in 1888 gave the first axiomatic definition of a vector space. Treating $\mathbb{R}^n$ for large $n$ as a genuine space, routine now for 768-dimensional embeddings, was a radical idea in Grassmann''s time.'
+  - term: 'Dot product $u \cdot v$'
+    era: '1843–1884'
+    name: 'Named for the raised dot in Gibbs''s notation. It is also called the scalar product, because the result is a scalar, and the inner product, a name that goes back to Grassmann.'
+    story: 'Hamilton found that multiplying two purely vector quaternions gives minus the dot product as the scalar part and the cross product as the vector part. Grassmann had his own "inner product" in his system. Gibbs separated these into two operations with their own symbols in his privately printed *Elements of Vector Analysis* (1881–84), the form taught today.'
+  - term: 'Cauchy–Schwarz inequality $\lvert u \cdot v \rvert \le \Vert u \Vert\, \Vert v \Vert$'
+    era: '1821–1888'
+    name: 'Named after Augustin-Louis Cauchy (1789–1857), who proved it for sums, and Hermann Schwarz (1843–1921), who proved it for integrals in 1888. The name leaves someone out: Viktor Bunyakovsky had the integral version in 1859, so in Russia it is often called the Cauchy–Bunyakovsky inequality.'
+    story: 'Cauchy stated the inequality for finite sums in his *Cours d''analyse* (1821), as a fact about real numbers rather than vectors. Bunyakovsky extended it to integrals in 1859, and Schwarz independently gave a version for double integrals in 1888, with the now-classic proof based on a quadratic that is never negative. Its geometric meaning, that $\lvert \cos\theta \rvert \le 1$ in any number of dimensions, became central once inner-product spaces were developed in the 20th century.'
+  - term: '$p$-norms $\Vert x \Vert_p$'
+    era: '1896–1922'
+    name: '"Norm" comes from Latin *norma*, a carpenter''s square, hence a standard of measure. The spaces of sequences and functions with finite $p$-norm are called $\ell^p$ and $L^p$ spaces, sometimes Lebesgue spaces after the French mathematician Henri Lebesgue.'
+    story: 'Hermann Minkowski proved the triangle inequality for $p$-norms (the Minkowski inequality) in his 1896 work on the geometry of numbers, where he studied distances whose unit balls have different shapes. Frigyes Riesz introduced the $L^p$ spaces in 1910, and Stefan Banach''s doctoral thesis (1920, published 1922) set out the axioms of a normed space listed in this lesson.'
+  - term: 'Manhattan ($\ell_1$) and Chebyshev ($\ell_\infty$) distances'
+    era: '1850s; 1952'
+    name: '$\ell_1$ is the "Manhattan" or "taxicab" distance because a taxi on a street grid must drive along the blocks; Karl Menger coined "taxicab geometry" in 1952. $\ell_\infty$ is named after Pafnuty Chebyshev (1821–1894), the Russian mathematician whose work on approximation minimized the largest error.'
+    story: 'Minkowski''s work on general norms already included the $\ell_1$ distance, but it got its popular name from a 1952 booklet Menger wrote for a geometry exhibition at the Museum of Science and Industry in Chicago. In the 1850s Chebyshev studied how to choose the polynomial that keeps the maximum error over an interval as small as possible, which is exactly minimizing an $\ell_\infty$ norm; Chebyshev polynomials grew out of that work. The $\ell_\infty$ distance is also called the chessboard distance, since it counts the moves a king needs.'
+realLife:
+  - icon: '🚕'
+    title: 'Taxi distance in a grid city'
+    text: 'A trip 3 blocks east and 4 blocks north takes $\|(3, 4)\|_1 = 7$ blocks of driving, while a bird flies the straight line $\|(3, 4)\|_2 = 5$ blocks. That is why $\ell_1$ is called the Manhattan or taxicab norm.'
+  - icon: '♟️'
+    title: 'How a chess king moves'
+    text: 'A king steps one square in any direction, diagonals included, so the number of moves it needs is the $\ell_\infty$ distance: the larger of the file and rank differences. From a1 to h8 is $\max(7, 7) = 7$ moves, not 14.'
+  - icon: '✈️'
+    title: 'Flying in a crosswind'
+    text: 'A plane flying north at 250 km/h airspeed in a 50 km/h wind from the west moves with velocity $(50, 250)$ over the ground. Its ground speed is $\|(50, 250)\|_2 \approx 255$ km/h, and it drifts $\arctan(50/250) \approx 11^\circ$ east unless the pilot corrects.'
+  - icon: '🛒'
+    title: 'Your receipt is a dot product'
+    text: 'With quantities $q = (3, 2, 1)$ of apples, loaves and cartons of milk and prices $p = (0.50, 2.50, 1.20)$ euros, the bill is $q \cdot p = 1.50 + 5.00 + 1.20 = 7.70$ euros.'
+flashcards:
+  - front: 'Linear combination and span of $v_1, \dots, v_k$'
+    back: 'A linear combination is $c_1 v_1 + \dots + c_k v_k$ for scalars $c_i$. The span is the set of **all** such combinations (a line, plane or higher-dimensional flat subspace through the origin).'
+  - front: 'Linearly independent vectors'
+    back: 'The only way to get $c_1 v_1 + \dots + c_k v_k = 0$ is $c_1 = \dots = c_k = 0$. Equivalently, no vector is a combination of the others.'
+  - front: 'Basis of $\mathbb{R}^n$'
+    back: 'A set of $n$ linearly independent vectors. They span $\mathbb{R}^n$, and every vector has **unique** coordinates in them.'
+  - front: 'Dot product: algebraic and geometric forms'
+    back: '$u \cdot v = \sum_i u_i v_i = \|u\|\,\|v\| \cos\theta$, where $\theta$ is the angle between them.'
+  - front: 'Cauchy–Schwarz inequality'
+    back: '$\lvert u \cdot v \rvert \le \|u\|\,\|v\|$, with equality iff one vector is a multiple of the other.'
+  - front: '$\ell_1$, $\ell_2$, $\ell_\infty$ norms'
+    back: '$\|x\|_1 = \sum_i \lvert x_i \rvert$, $\|x\|_2 = \sqrt{\sum_i x_i^2}$, $\|x\|_\infty = \max_i \lvert x_i \rvert$.'
+  - front: 'Shapes of the 2D unit balls'
+    back: '$\ell_1$: a diamond (square rotated $45^\circ$). $\ell_2$: a disk. $\ell_\infty$: an axis-aligned square.'
+  - front: 'Cosine similarity, and its link to distance for unit vectors'
+    back: '$\cos(u, v) = \dfrac{u \cdot v}{\|u\|\,\|v\|}$. For unit vectors, $\|u - v\|^2 = 2 - 2\cos(u, v)$, so both give the same nearest-neighbor ranking.'
+quiz:
+  - q: 'What is the Euclidean norm $\|(2, -3, 6)\|_2$?'
+    numeric: 7
+    explain: '$\sqrt{4 + 9 + 36} = \sqrt{49} = 7$.'
+  - q: 'In 2D, which norm has a diamond-shaped unit ball (corners on the axes)?'
+    choices: ['$\ell_2$ (Euclidean)', '$\ell_\infty$ (max)', '$\ell_1$ (Manhattan)', 'None of them']
+    answer: 2
+    explain: '$\lvert x \rvert + \lvert y \rvert = 1$ is four line segments joining $(\pm 1, 0)$ and $(0, \pm 1)$. The $\ell_\infty$ ball is also a square, but axis-aligned, with its corners at $(\pm 1, \pm 1)$.'
+  - q: 'What is the cosine similarity between $(1, 0, 1)$ and $(0, 1, 1)$?'
+    numeric: 0.5
+    explain: 'The dot product is $1$ and each vector has norm $\sqrt2$, so the cosine is $1/2$ (an angle of $60^\circ$).'
+  - q: 'You have four vectors in $\mathbb{R}^3$. Which statement is always true?'
+    choices: ['They span $\mathbb{R}^3$', 'They are linearly dependent', 'They are linearly independent', 'They form a basis if none of them is zero']
+    answer: 1
+    explain: '$\mathbb{R}^3$ has dimension $3$, so at most $3$ vectors can be independent. Four vectors need not span, though: they could all lie on one line.'
+  - q: 'Two **unit** vectors have cosine similarity $0.5$. What is the Euclidean distance between them?'
+    numeric: 1
+    explain: '$\|u - v\|^2 = \|u\|^2 + \|v\|^2 - 2\,u \cdot v = 1 + 1 - 1 = 1$, so the distance is $1$.'
+  - q: 'Which penalty tends to drive some weights to **exactly** zero?'
+    choices: ['The $\ell_1$ penalty $\lambda \|w\|_1$', 'The squared $\ell_2$ penalty $\lambda \|w\|_2^2$', 'Both equally', 'Neither']
+    answer: 0
+    explain: 'The $\ell_1$ ball has corners on the axes, and the optimum often lands on a corner, where some coordinates are zero. The $\ell_2$ penalty only shrinks weights toward zero proportionally and almost never makes them exactly zero.'
+  - q: 'Which inequality holds for **all** real vectors $u, v$?'
+    choices: ['$u \cdot v \ge 0$', '$\|u + v\| = \|u\| + \|v\|$', '$\|u\|_1 \le \|u\|_2$', '$\lvert u \cdot v \rvert \le \|u\|\,\|v\|$']
+    answer: 3
+    explain: 'That is Cauchy–Schwarz. Dot products can be negative, the triangle inequality is only $\le$, and in fact $\|u\|_2 \le \|u\|_1$ (the other way round).'
+exercises:
+  - id: three-norms
+    title: 'Three norms by hand'
+    prompt: 'Implement `lp_norms(x)` returning the tuple `(l1, l2, linf)` for a 1-D array `x`, **without** calling `np.linalg.norm`. Use `np.abs`, `np.sum`, `np.sqrt` and `np.max`.'
+    starter: |
+      import numpy as np
+
+      def lp_norms(x):
+          x = np.asarray(x, dtype=float)
+          # TODO: return (sum of |x_i|, sqrt of sum of squares, max |x_i|)
+          pass
+
+      print(lp_norms([3, -4, 12]))
+    solution: |
+      import numpy as np
+
+      def lp_norms(x):
+          x = np.asarray(x, dtype=float)
+          l1 = np.sum(np.abs(x))
+          l2 = np.sqrt(np.sum(x ** 2))
+          linf = np.max(np.abs(x))
+          return l1, l2, linf
+
+      print(lp_norms([3, -4, 12]))
+    test: |
+      import numpy as np
+      l1, l2, linf = lp_norms([3, -4, 12])
+      assert abs(l1 - 19) < 1e-9, f"l1 of (3,-4,12) should be 19, got {l1}"
+      assert abs(l2 - 13) < 1e-9, f"l2 of (3,-4,12) should be 13, got {l2}"
+      assert abs(linf - 12) < 1e-9, f"linf of (3,-4,12) should be 12, got {linf}"
+      rng = np.random.default_rng(0)
+      for _ in range(5):
+          x = rng.normal(size=7)
+          a, b, c = lp_norms(x)
+          assert np.isclose(a, np.linalg.norm(x, 1)), "l1 disagrees with NumPy"
+          assert np.isclose(b, np.linalg.norm(x)), "l2 disagrees with NumPy"
+          assert np.isclose(c, np.linalg.norm(x, np.inf)), "linf disagrees with NumPy"
+          assert c <= b + 1e-12 and b <= a + 1e-12, "expected linf <= l2 <= l1"
+  - id: cosine-top-k
+    title: 'Cosine nearest neighbors'
+    prompt: 'Implement `cosine_top_k(query, X, k)`: `X` has shape `(n, d)` with one embedding per row and `query` has shape `(d,)`. Return a NumPy array with the indices of the `k` rows most cosine-similar to `query`, most similar first. Normalize the rows and the query, take dot products, then sort.'
+    starter: |
+      import numpy as np
+
+      def cosine_top_k(query, X, k):
+          # TODO: normalize, compute similarities with one matrix-vector product,
+          # return the indices of the k largest, best first
+          pass
+    solution: |
+      import numpy as np
+
+      def cosine_top_k(query, X, k):
+          Xn = X / np.linalg.norm(X, axis=1, keepdims=True)
+          qn = query / np.linalg.norm(query)
+          sims = Xn @ qn
+          return np.argsort(-sims)[:k]
+    test: |
+      import numpy as np
+      X = np.array([[3.0, 3.0], [1.0, 0.0], [0.0, 2.0], [-1.0, -1.0]])
+      q = np.array([1.0, 1.0])
+      top = cosine_top_k(q, X, 2)
+      assert list(top) == [0, 1] or list(top) == [0, 2], f"row 0 points exactly along the query and must come first, got {top}"
+      assert len(top) == 2, "return exactly k indices"
+      rng = np.random.default_rng(0)
+      E = rng.normal(size=(50, 8))
+      v = rng.normal(size=8)
+      sims = (E @ v) / (np.linalg.norm(E, axis=1) * np.linalg.norm(v))
+      expected = np.argsort(-sims)[:5]
+      got = cosine_top_k(v, E, 5)
+      assert np.array_equal(np.asarray(got), expected), f"expected {expected}, got {got}"
+      scaled = E * rng.uniform(0.1, 10, size=(50, 1))
+      assert np.array_equal(np.asarray(cosine_top_k(v, scaled, 5)), expected), "cosine similarity must ignore the length of each row"
+---
+
+## The big picture
+
+A vector is two things at once: an **arrow** with a length and a direction, and a **list of numbers** you can store in an array. The geometric picture gives you intuition ("these two embeddings point the same way"), and the list picture lets you compute. Almost everything in ML is a vector: a data point, a word embedding, a gradient, a row of weights.
+
+This topic covers the two basic questions you can ask about vectors. First, *what can you build from them?* (linear combinations, span, independence, basis). Second, *how do you measure them?* (dot products, angles, norms, distances). The choice of measurement is not a detail: switching from Euclidean distance to cosine similarity, or from an $\ell_2$ to an $\ell_1$ penalty, changes what a model does.
+
+## Recap
+
+### Building with vectors
+
+Vectors in $\mathbb{R}^n$ add componentwise and scale by numbers. Geometrically, addition is "tip to tail" and scaling stretches, shrinks or flips the arrow.
+
+- A **linear combination** of $v_1, \dots, v_k$ is $c_1 v_1 + \dots + c_k v_k$.
+- The **span** is the set of all linear combinations. Two non-parallel vectors in $\mathbb{R}^3$ span a plane through the origin.
+- The vectors are **linearly independent** if $c_1 v_1 + \dots + c_k v_k = 0$ forces every $c_i = 0$. Otherwise one of them is redundant: it is a combination of the others and adds nothing to the span.
+- A **basis** of a space is an independent set that spans it. Every vector then has **unique** coordinates in that basis. All bases of a space have the same size, the **dimension**. In $\mathbb{R}^n$ that is $n$, so more than $n$ vectors are always dependent and fewer than $n$ can never span.
+
+### Measuring vectors
+
+<KeyIdea title="The dot product">
+For $u, v \in \mathbb{R}^n$,
+
+$$
+u \cdot v = u^\top v = \sum_{i=1}^n u_i v_i = \|u\|_2 \, \|v\|_2 \cos\theta ,
+$$
+
+where $\theta$ is the angle between them. The sign tells you whether they point roughly the same way ($> 0$), are perpendicular ($= 0$) or point apart ($< 0$).
+</KeyIdea>
+
+Since $\lvert \cos\theta \rvert \le 1$, the geometric form suggests the **Cauchy–Schwarz inequality** $\lvert u \cdot v \rvert \le \|u\|\,\|v\|$. In $\mathbb{R}^n$ the logic actually runs the other way: Cauchy–Schwarz is proved directly from the algebra (see the deep dive below), and it is the reason $\cos\theta = \frac{u \cdot v}{\|u\|\,\|v\|}$ is well defined in any dimension. It also implies the triangle inequality.
+
+A **norm** measures length. Any norm must satisfy: $\|x\| \ge 0$ with equality only for $x = 0$; $\|c x\| = \lvert c \rvert \, \|x\|$; and the triangle inequality $\|x + y\| \le \|x\| + \|y\|$. The three you need:
+
+<KeyIdea title="The three norms of ML">
+$$
+\|x\|_1 = \sum_i \lvert x_i \rvert, \qquad
+\|x\|_2 = \sqrt{\sum_i x_i^2}, \qquad
+\|x\|_\infty = \max_i \lvert x_i \rvert .
+$$
+
+They are all the $p = 1, 2, \infty$ cases of $\|x\|_p = \big(\sum_i \lvert x_i \rvert^p\big)^{1/p}$.
+</KeyIdea>
+
+The **distance** between two points is the norm of their difference, $d(x, y) = \|x - y\|$. The **unit ball** $\lbrace x : \|x\| \le 1 \rbrace$ is the set of points within distance $1$ of the origin, and its shape tells you a lot about the norm.
+
+**Facts worth memorizing**
+
+| Norm | Name | 2D unit ball | Distance it gives |
+|---|---|---|---|
+| $\ell_1$ | Manhattan / taxicab | diamond, corners on the axes | sum of absolute coordinate differences |
+| $\ell_2$ | Euclidean | disk | straight-line distance |
+| $\ell_\infty$ | max / Chebyshev | axis-aligned square | largest single coordinate difference |
+
+Useful inequalities for $x \in \mathbb{R}^n$:
+
+$$
+\|x\|_\infty \le \|x\|_2 \le \|x\|_1 \le \sqrt{n}\, \|x\|_2 \le n \|x\|_\infty .
+$$
+
+**Cosine similarity** is the dot product of the normalized vectors, $\cos(u, v) = \dfrac{u \cdot v}{\|u\|\,\|v\|} \in [-1, 1]$. It ignores length and compares only direction.
+
+<Pitfall title="Things that are called norms but aren't">
+The "$\ell_0$ norm" $\|x\|_0$ counts nonzero entries. It is not a norm: $\|2x\|_0 = \|x\|_0$, which breaks $\|cx\| = \lvert c \rvert \|x\|$. Likewise $\|x\|_p$ for $p < 1$ violates the triangle inequality, and its unit ball is not convex. Both still appear in sparsity discussions, just don't expect norm properties from them.
+</Pitfall>
+
+## Worked examples
+
+<Example title="Three norms of one vector">
+Let $x = (3, -4, 12)$.
+
+- $\|x\|_1 = 3 + 4 + 12 = 19$.
+- $\|x\|_2 = \sqrt{9 + 16 + 144} = \sqrt{169} = 13$.
+- $\|x\|_\infty = 12$.
+
+The chain $12 \le 13 \le 19 \le \sqrt3 \cdot 13 \approx 22.5 \le 3 \cdot 12 = 36$ checks out. Notice that $\ell_\infty$ only "sees" the biggest entry, $\ell_1$ adds everything up, and $\ell_2$ sits in between, dominated by the large entries because they get squared.
+
+The unit vector in the direction of $x$ is $x / \|x\|_2 = (3, -4, 12)/13$.
+</Example>
+
+<Example title="Spotting a dependent set">
+Are $a = (1, 2, 3)$, $b = (4, 5, 6)$, $c = (7, 8, 9)$ linearly independent?
+
+The entries go up in equal steps, which suggests $c - b = b - a$, i.e. $c = 2b - a$. Check: $2(4, 5, 6) - (1, 2, 3) = (7, 8, 9)$ ✓. So $a - 2b + c = 0$ is a nontrivial combination equal to zero, and the set is **dependent**.
+
+The vectors $a$ and $b$ are not parallel, so they are independent and span a plane. Then $c$ lies in that plane, so the span of all three is still just that plane, a 2-dimensional subspace of $\mathbb{R}^3$. Three vectors, but only two "directions' worth" of information.
+</Example>
+
+<Example title="Euclidean distance and cosine similarity disagree">
+Query $q = (1, 1)$. Candidates $p_1 = (3, 3)$ and $p_2 = (1, 0)$. Which is the nearest neighbor?
+
+- **Euclidean**: $\|q - p_1\| = \|(-2, -2)\| = \sqrt8 \approx 2.83$ and $\|q - p_2\| = \|(0, 1)\| = 1$. So $p_2$ wins.
+- **Cosine**: $\cos(q, p_1) = \dfrac{6}{\sqrt2 \cdot \sqrt{18}} = \dfrac{6}{6} = 1$ and $\cos(q, p_2) = \dfrac{1}{\sqrt2 \cdot 1} \approx 0.707$. So $p_1$ wins.
+
+$p_1$ points in exactly the same direction as $q$, it is just three times longer. If length means "how much" (a longer document, a more confident model) and direction means "about what", cosine similarity is usually what you want. If length matters, use a distance.
+</Example>
+
+## Where it shows up in ML
+
+<MLConnection>
+- **Embeddings**: words, tokens, images and users are mapped to vectors so that "similar" becomes "close". Semantic search and retrieval-augmented generation rank documents by cosine similarity (or by dot product after normalizing the embeddings to unit length).
+- **Attention**: the score between a query and a key is a dot product $q \cdot k$. If their entries are independent with mean $0$ and variance $1$, then $q \cdot k$ has variance $d$, which is why transformers divide by $\sqrt{d}$ before the softmax.
+- **Regularization**: weight decay adds $\lambda \|w\|_2^2$ and shrinks all weights smoothly; the lasso adds $\lambda \|w\|_1$ and sets many weights to exactly zero, which gives feature selection. The difference is the shape of the unit ball (see the deep dive below).
+- **Nearest neighbors**: k-NN classification, clustering (k-means uses squared Euclidean distance) and vector databases all depend on the chosen distance. Feature scaling matters: a feature measured in thousands will dominate an $\ell_2$ distance.
+- **Training stability**: gradient clipping rescales the gradient $g$ to $g \cdot \tau / \|g\|_2$ whenever $\|g\|_2$ exceeds a threshold $\tau$. Adversarial robustness is often defined with $\ell_\infty$ balls: every pixel may change by at most $\varepsilon$.
+</MLConnection>
+
+<Pitfall title="Distances in high dimensions">
+For random vectors in high dimension, almost every pair is nearly orthogonal (for independent standard Gaussian vectors, the cosine is roughly $z/\sqrt{d}$ with $z$ standard normal), and the gap between the nearest and the farthest neighbor shrinks relative to the distances themselves. Nearest-neighbor search works on real embeddings because the data is not random: it concentrates near much lower-dimensional structure. Don't expect raw, unscaled, high-dimensional features to behave the same way.
+</Pitfall>
+
+## Going deeper
+
+<DeepDive title="Proof of Cauchy–Schwarz, and the triangle inequality from it">
+If $v = 0$ both sides are $0$. Otherwise, for every real $t$,
+
+$$
+0 \le \|u - t v\|^2 = \|u\|^2 - 2t\,(u \cdot v) + t^2 \|v\|^2 .
+$$
+
+This is a quadratic in $t$ that is never negative, so its discriminant cannot be positive:
+
+$$
+4 (u \cdot v)^2 - 4 \|u\|^2 \|v\|^2 \le 0 \quad \Longrightarrow \quad \lvert u \cdot v \rvert \le \|u\|\,\|v\| .
+$$
+
+Equality means the quadratic touches zero, i.e. $u = t v$ for some $t$: the vectors are parallel.
+
+For the triangle inequality, expand and apply Cauchy–Schwarz to the middle term:
+
+$$
+\|u + v\|^2 = \|u\|^2 + 2\,u \cdot v + \|v\|^2 \le \|u\|^2 + 2\|u\|\,\|v\| + \|v\|^2 = (\|u\| + \|v\|)^2 .
+$$
+</DeepDive>
+
+<DeepDive title="Why the L1 penalty produces sparse weights">
+Minimizing $L(w) + \lambda \|w\|$ is equivalent to minimizing $L(w)$ subject to $\|w\| \le r$ for some radius $r$. Picture the elliptical level sets of $L$ growing from its unconstrained minimum until they first touch the constraint ball.
+
+- The $\ell_2$ ball is round, so the first touching point can be anywhere on the circle. Generically, both coordinates are nonzero.
+- The $\ell_1$ ball is a diamond with sharp **corners on the axes**. An expanding ellipse very often hits a corner first, and at a corner some coordinates are exactly $0$. In high dimensions the diamond has many corners and low-dimensional edges, so this effect gets stronger.
+
+The 1-D calculation makes this concrete. Minimizing $\tfrac12 (w - a)^2 + \lambda \lvert w \rvert$ gives the **soft-thresholding** rule $w^\star = \operatorname{sign}(a) \max(\lvert a \rvert - \lambda, 0)$, which is exactly zero whenever $\lvert a \rvert \le \lambda$. Minimizing $\tfrac12 (w - a)^2 + \tfrac{\lambda}{2} w^2$ gives $w^\star = a/(1 + \lambda)$, which is never zero unless $a$ already was. (Practice problem 6 derives both.)
+</DeepDive>
+
+## Practice problems
+
+<Problem level="warm-up">
+Compute $\|x\|_1$, $\|x\|_2$ and $\|x\|_\infty$ for $x = (1, -2, 2)$, and give the unit vector in the direction of $x$.
+
+<Solution>
+$\|x\|_1 = 1 + 2 + 2 = 5$, $\|x\|_2 = \sqrt{1 + 4 + 4} = 3$, $\|x\|_\infty = 2$. The unit vector is $x/3 = (1/3, -2/3, 2/3)$.
+</Solution>
+</Problem>
+
+<Problem level="warm-up">
+For which value of $c$ is $(1, c, 2)$ perpendicular to $(3, 1, -1)$?
+
+<Hint>Perpendicular means the dot product is zero.</Hint>
+<Solution>
+$(1, c, 2) \cdot (3, 1, -1) = 3 + c - 2 = 1 + c$. Setting this to $0$ gives $c = -1$.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Show that $b_1 = (1, 1, 0)$, $b_2 = (0, 1, 1)$, $b_3 = (1, 0, 1)$ form a basis of $\mathbb{R}^3$, and find the coordinates of $(2, 2, 2)$ in this basis.
+
+<Hint>Three independent vectors in $\mathbb{R}^3$ are automatically a basis. Write out $c_1 b_1 + c_2 b_2 + c_3 b_3 = 0$ component by component.</Hint>
+<Solution>
+$c_1 b_1 + c_2 b_2 + c_3 b_3 = (c_1 + c_3,\; c_1 + c_2,\; c_2 + c_3)$. Setting this to zero gives $c_3 = -c_1$, $c_2 = -c_1$, and then $c_2 + c_3 = -2c_1 = 0$, so $c_1 = c_2 = c_3 = 0$. The vectors are independent, and three independent vectors in a 3-dimensional space form a basis.
+
+For $(2, 2, 2)$: $b_1 + b_2 + b_3 = (2, 2, 2)$, so the coordinates are $(1, 1, 1)$. By uniqueness of coordinates, that is the only answer.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Show that $\|u - v\|^2 = \|u\|^2 + \|v\|^2 - 2\,u \cdot v$. Conclude that if all embeddings are normalized to unit length, ranking neighbors by Euclidean distance gives the same order as ranking by cosine similarity.
+
+<Hint>Expand $(u - v) \cdot (u - v)$.</Hint>
+<Solution>
+$\|u - v\|^2 = (u - v)\cdot(u - v) = u \cdot u - 2\,u \cdot v + v \cdot v$, which is the claim.
+
+If $\|u\| = \|v\| = 1$ this becomes $\|u - v\|^2 = 2 - 2\cos(u, v)$. The right-hand side is a strictly decreasing function of the cosine, so the smallest distance always belongs to the largest cosine. This is why many vector databases normalize embeddings and then use either metric interchangeably.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Prove that $\|x\|_2 \le \|x\|_1 \le \sqrt{n}\,\|x\|_2$ for $x \in \mathbb{R}^n$. When does each inequality become an equality?
+
+<Hint>For the right inequality, apply Cauchy–Schwarz to the vectors $(\lvert x_1 \rvert, \dots, \lvert x_n \rvert)$ and $(1, \dots, 1)$.</Hint>
+<Solution>
+Left: $\|x\|_1^2 = \big(\sum_i \lvert x_i \rvert\big)^2 = \sum_i x_i^2 + \sum_{i \ne j} \lvert x_i \rvert \lvert x_j \rvert \ge \sum_i x_i^2 = \|x\|_2^2$. Equality holds when all cross terms vanish, i.e. at most one entry is nonzero.
+
+Right: $\|x\|_1 = \sum_i \lvert x_i \rvert \cdot 1 \le \sqrt{\sum_i x_i^2}\,\sqrt{\sum_i 1^2} = \sqrt{n}\,\|x\|_2$. Equality in Cauchy–Schwarz needs the two vectors to be parallel, i.e. all $\lvert x_i \rvert$ equal.
+
+So sparse vectors have $\ell_1 \approx \ell_2$, while spread-out vectors have $\ell_1$ about $\sqrt n$ times larger. This ratio is a common measure of how sparse a vector is.
+</Solution>
+</Problem>
+
+<Problem level="challenge">
+For a single weight $w$ and a target $a$, minimize
+
+(i) $f_1(w) = \tfrac12 (w - a)^2 + \lambda \lvert w \rvert$ and (ii) $f_2(w) = \tfrac12 (w - a)^2 + \tfrac{\lambda}{2} w^2$, with $\lambda > 0$.
+
+Then evaluate both minimizers for $a = 0.3$ and $\lambda = 0.5$. What does this say about $\ell_1$ versus $\ell_2$ regularization?
+
+<Hint>For $f_1$, handle $w > 0$, $w < 0$ and $w = 0$ separately. At $w = 0$ the absolute value has a kink, and $0$ is the minimizer when the slope from the quadratic part cannot overcome $\lambda$.</Hint>
+<Solution>
+(ii) $f_2$ is smooth: $f_2'(w) = (w - a) + \lambda w = 0$ gives $w^\star = a/(1 + \lambda)$. It shrinks $a$ by a constant factor but is zero only if $a = 0$.
+
+(i) For $w > 0$: $f_1'(w) = w - a + \lambda = 0$ gives $w = a - \lambda$, valid only if $a > \lambda$. For $w < 0$: $w = a + \lambda$, valid only if $a < -\lambda$. If $\lvert a \rvert \le \lambda$, neither branch has a stationary point, $f_1$ decreases toward $0$ from both sides, and the minimum is at $w = 0$. Together:
+
+$$
+w^\star = \operatorname{sign}(a)\, \max(\lvert a \rvert - \lambda,\, 0).
+$$
+
+With $a = 0.3$, $\lambda = 0.5$: the $\ell_1$ answer is $w^\star = 0$ exactly, while the $\ell_2$ answer is $0.3/1.5 = 0.2$. The $\ell_1$ penalty **switches small weights off**; the $\ell_2$ penalty only **turns everything down**. This soft-thresholding step is the core of lasso solvers such as coordinate descent and proximal gradient methods.
+</Solution>
+</Problem>

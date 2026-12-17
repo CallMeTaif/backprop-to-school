@@ -1,0 +1,398 @@
+---
+title: 'Limits & Derivatives'
+tier: foundations
+area: 'Calculus'
+order: 8
+summary: 'Limits, continuity and the derivative as the best local linear approximation, with the rules and activation-function derivatives that every backward pass relies on.'
+minutes: 50
+prerequisites: [algebra-and-functions, exponents-and-logarithms]
+origins:
+  - term: 'Derivative'
+    era: '1665–1684'
+    name: 'From Latin *derivare*, "to draw off (water from a stream)"; Joseph-Louis Lagrange named it *fonction dérivée* ("derived function") in 1797 and introduced the prime notation $f''(x)$. Newton had called it a *fluxion*, the rate at which a flowing quantity changes.'
+    story: 'Isaac Newton developed his method of fluxions in 1665–66, while Cambridge was closed because of the plague, but published little of it for decades. Gottfried Wilhelm Leibniz independently developed differential calculus from 1675 and published first, in 1684. A bitter priority dispute followed; historians now agree that each found calculus independently.'
+  - term: 'Leibniz notation $\frac{dy}{dx}$'
+    era: '1675'
+    name: 'Named after Gottfried Wilhelm Leibniz (1646–1716), German philosopher, diplomat and mathematician. The $d$ stands for the Latin *differentia*, "difference": $dy/dx$ is a ratio of infinitely small differences.'
+    story: 'Leibniz worked out his notation in manuscripts of autumn 1675, deliberately designing symbols that would do part of the reasoning for you. It makes rules such as the chain rule, $\frac{dz}{dx} = \frac{dz}{dy}\frac{dy}{dx}$, look like cancelling fractions. Continental mathematicians adopted it while Britain largely kept Newton''s dot notation $\dot x$, which is often blamed for British mathematics falling behind in the 18th century.'
+  - term: 'Limit and the epsilon-delta definition'
+    era: '1817–1860s'
+    name: 'From Latin *limes*, "boundary"; the abbreviation "lim." was introduced in the 1780s by the Swiss mathematician Simon L''Huilier. The letters $\varepsilon$ and $\delta$ appear in Augustin-Louis Cauchy''s lectures of the 1820s.'
+    story: 'Early calculus used "infinitely small" quantities that were somehow zero and not zero at once, which Bishop George Berkeley mocked in 1734 as "ghosts of departed quantities". Bernard Bolzano (1817) and Cauchy (1821) defined limits and continuity in terms of getting arbitrarily close. Karl Weierstrass, in his Berlin lectures from the 1860s, turned this into the precise "for every $\varepsilon$ there is a $\delta$" definition used today.'
+  - term: 'Chain rule $(f \circ g)'' = f''(g)\, g''$'
+    era: '1676'
+    name: 'Called the chain rule because it handles a chain of functions, each feeding the next. It carries no person''s name, though Leibniz was the first to use it.'
+    story: 'Leibniz used it in a 1676 memoir to differentiate the square root of a quadratic expression (with a sign error in the calculation), and his $dy/dx$ notation makes it look almost automatic. Guillaume de l''Hôpital used it implicitly in the first calculus textbook (1696). Applying the chain rule backwards through a long composition is reverse-mode automatic differentiation, described by Seppo Linnainmaa in 1970 and popularized for neural networks as backpropagation by Rumelhart, Hinton and Williams in 1986.'
+  - term: 'Critical points $f''(c) = 0$'
+    era: 'c. 1636'
+    name: 'From Greek *krisis*, "decision, turning point": a place where the function may turn around. The result that an interior maximum or minimum of a differentiable function has zero derivative is often called Fermat''s theorem, after Pierre de Fermat (1601–1665), a French lawyer and amateur mathematician.'
+    story: 'Decades before Newton and Leibniz, Fermat devised a method he called *adequality* for finding maxima and minima: compare $f(x)$ with $f(x + e)$, treat them as nearly equal, divide by $e$ and then discard $e$. In effect this sets the derivative to zero. Fermat circulated the method in manuscript around 1636 and used similar reasoning to find tangent lines.'
+  - term: 'L''Hôpital''s rule'
+    era: '1694–1696'
+    name: 'Named after Guillaume de l''Hôpital (1661–1704), a French marquis, who published it in 1696. A classic Stigler''s-law case: the rule is due to his tutor, Johann Bernoulli.'
+    story: 'In 1694 l''Hôpital agreed to pay Johann Bernoulli a regular fee in exchange for his mathematical discoveries and the right to use them. The rule appeared in l''Hôpital''s *Analyse des infiniment petits* (1696), the first textbook of differential calculus, whose preface acknowledged a general debt to Bernoulli and Leibniz. Bernoulli''s later claims of authorship were confirmed when their correspondence was published in the 20th century.'
+realLife:
+  - icon: '🚗'
+    title: 'Your speedometer is a derivative'
+    text: 'Average-speed cameras compute $\Delta s / \Delta t$ over a long stretch: 2 km in 80 s is 90 km/h. Your speedometer shows the instantaneous speed, the limit of that ratio as $\Delta t \to 0$, which is the derivative $s''(t)$ of position.'
+  - icon: '🏦'
+    title: 'Where e comes from in banking'
+    text: 'One euro at 100% annual interest grows to $(1 + 1/n)^n$ euros when compounded $n$ times a year: about 2.613 monthly and 2.715 daily. As $n \to \infty$ the limit is $e \approx 2.718$, which is what "continuous compounding" means.'
+  - icon: '📦'
+    title: 'The biggest box from a sheet'
+    text: 'Cut squares of side $x$ from the corners of a 30 cm square card and fold up the sides: $V(x) = x(30 - 2x)^2$. Setting $V''(x) = (30 - 2x)(30 - 6x) = 0$ gives $x = 5$ cm and the maximum volume, 2000 cm³.'
+  - icon: '🧮'
+    title: 'Square roots in your head'
+    text: 'Linear approximation with $f(x) = \sqrt x$ and $f''(x) = \tfrac{1}{2\sqrt x}$ gives $\sqrt{101} \approx 10 + \tfrac{1}{20} = 10.05$. The true value is 10.04988, so one derivative got you within about 0.0001.'
+flashcards:
+  - front: 'Definition of the derivative $f''(x)$'
+    back: '$f''(x) = \lim_{h \to 0} \dfrac{f(x+h) - f(x)}{h}$, if the limit exists: the slope of the tangent line.'
+  - front: 'Product rule and quotient rule'
+    back: '$(fg)'' = f''g + fg''$ and $\left(\dfrac{f}{g}\right)'' = \dfrac{f''g - fg''}{g^2}$.'
+  - front: 'Chain rule'
+    back: '$\dfrac{d}{dx} f(g(x)) = f''(g(x))\, g''(x)$: outer derivative evaluated at the inner function, times the inner derivative.'
+  - front: 'Derivative of the sigmoid $\sigma(x) = \frac{1}{1+e^{-x}}$'
+    back: '$\sigma''(x) = \sigma(x)\,(1 - \sigma(x))$, with maximum $\tfrac14$ at $x = 0$.'
+  - front: 'Derivative of $\tanh x$'
+    back: '$1 - \tanh^2 x$, with maximum $1$ at $x = 0$.'
+  - front: 'Derivative of softplus $\log(1 + e^x)$'
+    back: 'The sigmoid: $\dfrac{e^x}{1+e^x} = \sigma(x)$.'
+  - front: 'Second derivative test at a critical point $f''(c) = 0$'
+    back: '$f''''(c) > 0$: local minimum. $f''''(c) < 0$: local maximum. $f''''(c) = 0$: the test is inconclusive.'
+  - front: 'L''Hôpital''s rule'
+    back: 'If $f/g$ has the form $\tfrac00$ or $\tfrac{\infty}{\infty}$ at $a$, then $\lim_{x\to a} \frac{f}{g} = \lim_{x\to a} \frac{f''}{g''}$, provided the right-hand limit exists.'
+  - front: 'Linear approximation of $f$ near $a$'
+    back: '$f(a + h) \approx f(a) + f''(a)\, h$, with error of order $h^2$ for twice-differentiable $f$.'
+  - front: 'Central difference and its error'
+    back: '$f''(x) \approx \dfrac{f(x+h) - f(x-h)}{2h}$, error $O(h^2)$. The one-sided forward difference only has error $O(h)$.'
+quiz:
+  - q: 'What is $\sigma''(0)$ for the logistic sigmoid?'
+    numeric: 0.25
+    explain: '$\sigma(0) = \tfrac12$, so $\sigma''(0) = \tfrac12 \cdot \tfrac12 = \tfrac14$. This is the largest the sigmoid''s slope ever gets.'
+  - q: 'What is $\dfrac{d}{dx} \log(1 + e^x)$?'
+    choices: ['$e^x$', '$\tanh(x)$', '$\dfrac{1}{1+e^{x}}$', '$\sigma(x)$']
+    answer: 3
+    explain: 'Chain rule: $\frac{1}{1+e^x} \cdot e^x = \frac{e^x}{1+e^x} = \frac{1}{1 + e^{-x}} = \sigma(x)$. The option $\frac{1}{1+e^x}$ is $\sigma(-x) = 1 - \sigma(x)$, a sign slip away.'
+  - q: 'Evaluate $\displaystyle \lim_{x \to 0} \frac{\sin 3x}{x}$.'
+    numeric: 3
+    explain: 'It is $\tfrac00$, so by L''Hôpital the limit is $\lim 3\cos 3x / 1 = 3$. Or: $\frac{\sin 3x}{x} = 3 \cdot \frac{\sin 3x}{3x} \to 3 \cdot 1$.'
+  - q: 'For $f(x) = x^3$, the critical point $x = 0$ is…'
+    choices: ['a local minimum', 'a local maximum', 'neither: an inflection point', 'not a critical point']
+    answer: 2
+    explain: '$f''(0) = 0$, so it is critical, and $f''''(0) = 0$, so the second derivative test is inconclusive. Since $f$ is negative just left of $0$ and positive just right, it is neither a minimum nor a maximum.'
+  - q: 'What is the derivative of $(3x^2 + 1)^4$ at $x = 1$?'
+    numeric: 1536
+    explain: 'Chain rule: $4(3x^2+1)^3 \cdot 6x$. At $x = 1$: $4 \cdot 4^3 \cdot 6 = 1536$.'
+  - q: 'Which statement about $\operatorname{ReLU}(x) = \max(0, x)$ at $x = 0$ is true?'
+    choices: ['It is continuous but not differentiable there', 'It is differentiable with derivative $\tfrac12$', 'It is neither continuous nor differentiable there', 'It is differentiable with derivative $0$']
+    answer: 0
+    explain: 'Both one-sided limits of ReLU at $0$ equal $0$, so it is continuous. The left slope is $0$ and the right slope is $1$, so the derivative does not exist. Frameworks simply pick a value (usually $0$) there.'
+  - q: 'Use the linear approximation of $\sqrt{x}$ at $x = 4$ to estimate $\sqrt{4.1}$ (to 3 decimals).'
+    numeric: 2.025
+    tol: 0.001
+    explain: '$f''(x) = \frac{1}{2\sqrt x}$, so $f''(4) = \tfrac14$ and $\sqrt{4.1} \approx 2 + \tfrac14 \cdot 0.1 = 2.025$. The true value is $2.02485\ldots$'
+exercises:
+  - id: central-difference
+    title: 'Numerical derivatives'
+    prompt: 'Implement `central_diff(f, x, h=1e-5)` that returns the central-difference estimate $\frac{f(x+h) - f(x-h)}{2h}$. It should work when `x` is a NumPy array (apply it elementwise, which happens automatically if `f` is vectorized).'
+    starter: |
+      import numpy as np
+
+      def central_diff(f, x, h=1e-5):
+          # TODO: return the central-difference estimate of f'(x)
+          pass
+
+      print(central_diff(np.sin, 0.0))  # should be close to cos(0) = 1
+    solution: |
+      import numpy as np
+
+      def central_diff(f, x, h=1e-5):
+          return (f(x + h) - f(x - h)) / (2 * h)
+
+      print(central_diff(np.sin, 0.0))  # should be close to cos(0) = 1
+    test: |
+      import numpy as np
+      r = central_diff(np.sin, 0.0)
+      assert r is not None, "central_diff returned None"
+      assert abs(r - 1.0) < 1e-8, f"d/dx sin at 0 should be 1, got {r}"
+      xs = np.linspace(-2, 2, 9)
+      assert np.allclose(central_diff(np.exp, xs), np.exp(xs), atol=1e-7), "derivative of exp should be exp (elementwise)"
+      cube = lambda x: x ** 3
+      err = abs(central_diff(cube, 2.0, h=0.01) - 12.0)
+      assert abs(err - 1e-4) < 1e-9, f"for x^3 at 2 with h = 0.01 the error should be exactly h^2 = 1e-4, got {err}"
+  - id: stable-sigmoid-grad
+    title: 'A stable sigmoid and its gradient'
+    prompt: 'Write `sigmoid_and_grad(x)` returning a tuple `(s, ds)` with $s = \sigma(x)$ and $ds = \sigma(x)(1 - \sigma(x))$, elementwise for an array `x`. It must not overflow for large $\lvert x \rvert$: compute $z = e^{-\lvert x \rvert}$ (always at most $1$), then use $\frac{1}{1+z}$ where $x \ge 0$ and $\frac{z}{1+z}$ where $x$ is negative.'
+    starter: |
+      import numpy as np
+
+      def sigmoid_and_grad(x):
+          x = np.asarray(x, dtype=float)
+          # TODO: stable sigmoid s, then ds = s * (1 - s)
+          pass
+
+      print(sigmoid_and_grad(np.array([-2.0, 0.0, 2.0])))
+    solution: |
+      import numpy as np
+
+      def sigmoid_and_grad(x):
+          x = np.asarray(x, dtype=float)
+          z = np.exp(-np.abs(x))
+          s = np.where(x >= 0, 1.0 / (1.0 + z), z / (1.0 + z))
+          return s, s * (1.0 - s)
+
+      print(sigmoid_and_grad(np.array([-2.0, 0.0, 2.0])))
+    test: |
+      import numpy as np
+      out = sigmoid_and_grad(np.array([0.0]))
+      assert out is not None, "sigmoid_and_grad returned None"
+      s, ds = out
+      assert np.allclose(s, 0.5) and np.allclose(ds, 0.25), "sigma(0) = 0.5 and sigma'(0) = 0.25"
+      xs = np.linspace(-6, 6, 25)
+      s, ds = sigmoid_and_grad(xs)
+      assert np.allclose(s, 1 / (1 + np.exp(-xs))), "sigmoid values are wrong"
+      h = 1e-5
+      fd = (sigmoid_and_grad(xs + h)[0] - sigmoid_and_grad(xs - h)[0]) / (2 * h)
+      assert np.allclose(ds, fd, atol=1e-9), "gradient does not match a finite-difference check"
+      assert ds.max() <= 0.25 + 1e-12, "the sigmoid's slope never exceeds 1/4"
+      with np.errstate(over="raise"):
+          s_big, ds_big = sigmoid_and_grad(np.array([-1000.0, 1000.0]))
+      assert np.allclose(s_big, [0.0, 1.0]) and np.all(np.isfinite(ds_big)), "must handle large |x| without overflow"
+---
+
+## The big picture
+
+A derivative answers one question: **if I nudge the input a little, how much does the output move?** Zoom in far enough on a smooth curve and it looks like a straight line; the derivative is that line's slope. Training a neural network is nothing more than computing this sensitivity for millions of parameters and stepping against it.
+
+Limits are the machinery that makes "zoom in" precise, continuity says the curve has no jumps, and a handful of rules (product, quotient, chain) let you differentiate anything built from simple pieces. Backpropagation is the chain rule applied systematically.
+
+## Recap
+
+### Limits and continuity
+
+$\lim_{x \to a} f(x) = L$ means $f(x)$ gets arbitrarily close to $L$ as $x$ gets close to $a$ (but $x \ne a$; the value $f(a)$ itself is irrelevant). One-sided limits $x \to a^-$ and $x \to a^+$ approach from the left and right; the two-sided limit exists exactly when both exist and agree.
+
+$f$ is **continuous** at $a$ if $\lim_{x\to a} f(x) = f(a)$: no jump, hole or blow-up. Polynomials, $e^x$, $\sin$, $\cos$, $\log$ (on $x > 0$), sigmoid, tanh and ReLU are all continuous on their domains, and sums, products, quotients (where the denominator is nonzero) and compositions of continuous functions are continuous.
+
+Limits worth knowing: $\lim_{x\to0} \frac{\sin x}{x} = 1$, $\lim_{x\to0} \frac{e^x - 1}{x} = 1$, $\lim_{n\to\infty}\left(1 + \frac{x}{n}\right)^n = e^x$, and $\lim_{x \to 0^+} x \log x = 0$.
+
+### The derivative
+
+<KeyIdea title="Derivative as a limit">
+$$
+f'(x) = \lim_{h \to 0} \frac{f(x + h) - f(x)}{h}.
+$$
+
+If it exists, $f$ is **differentiable** at $x$, and near $x$
+
+$$
+f(x + h) \approx f(x) + f'(x)\, h .
+$$
+
+The derivative is the slope of the best linear approximation.
+</KeyIdea>
+
+Differentiable implies continuous, but **not** the other way round: $\lvert x \rvert$ and $\operatorname{ReLU}(x)$ are continuous at $0$ with a corner, so they have no derivative there.
+
+**Rules**
+
+| Rule | Formula |
+|---|---|
+| Linearity | $(af + bg)' = af' + bg'$ |
+| Product | $(fg)' = f'g + fg'$ |
+| Quotient | $(f/g)' = (f'g - fg')/g^2$ |
+| Chain | $(f \circ g)'(x) = f'(g(x))\, g'(x)$ |
+
+**Derivatives worth memorizing**
+
+| $f(x)$ | $f'(x)$ |
+|---|---|
+| $x^n$ | $n x^{n-1}$ |
+| $e^x$ | $e^x$ |
+| $a^x$ | $a^x \ln a$ |
+| $\ln x$ | $1/x$ |
+| $\sin x$, $\cos x$ | $\cos x$, $-\sin x$ |
+| $\sigma(x) = \frac{1}{1+e^{-x}}$ | $\sigma(x)(1 - \sigma(x))$ |
+| $\tanh x$ | $1 - \tanh^2 x$ |
+| $\operatorname{softplus}(x) = \ln(1 + e^x)$ | $\sigma(x)$ |
+| $\operatorname{ReLU}(x) = \max(0, x)$ | $0$ for negative $x$, $1$ for positive $x$, undefined at $0$ |
+
+### Critical points and the second derivative
+
+A **critical point** is where $f'(c) = 0$ (or $f'$ does not exist). For an interior local minimum or maximum of a differentiable function, $f'(c) = 0$ is **necessary** but not sufficient. The **second derivative test**:
+
+- $f''(c) > 0$: curving up, a local **minimum**;
+- $f''(c) < 0$: curving down, a local **maximum**;
+- $f''(c) = 0$: inconclusive (look at the sign of $f'$ around $c$, or at higher derivatives).
+
+### L'Hôpital's rule
+
+If $\lim_{x\to a} f(x) = \lim_{x\to a} g(x) = 0$ (or both are $\pm\infty$), then
+
+$$
+\lim_{x\to a} \frac{f(x)}{g(x)} = \lim_{x\to a} \frac{f'(x)}{g'(x)}
+$$
+
+whenever the right-hand limit exists. You may apply it repeatedly: $\lim_{x\to0} \frac{e^x - 1 - x}{x^2} = \lim \frac{e^x - 1}{2x} = \lim \frac{e^x}{2} = \frac12$.
+
+### Linear approximation
+
+$f(a + h) \approx f(a) + f'(a) h$ is the degree-1 Taylor polynomial. Raise the degree in the demo below and watch the approximation improve near the center (and fail far away).
+
+<Demo name="taylor" />
+
+## Worked examples
+
+<Example title="The sigmoid's derivative">
+Write $\sigma(x) = (1 + e^{-x})^{-1}$. By the chain rule,
+
+$$
+\sigma'(x) = -(1 + e^{-x})^{-2} \cdot (-e^{-x}) = \frac{e^{-x}}{(1 + e^{-x})^2} = \underbrace{\frac{1}{1 + e^{-x}}}_{\sigma(x)} \cdot \underbrace{\frac{e^{-x}}{1 + e^{-x}}}_{1 - \sigma(x)} .
+$$
+
+So $\sigma' = \sigma(1 - \sigma)$. The product $s(1-s)$ with $s \in (0, 1)$ is largest at $s = \tfrac12$, i.e. $x = 0$, where it equals $\tfrac14$. At $x = 5$ it is already only $\approx 0.0066$. Saturated sigmoids pass almost no gradient.
+</Example>
+
+<Example title="Gradient of binary cross-entropy with respect to the logit">
+For a logit $z$, prediction $p = \sigma(z)$ and label $y \in \{0, 1\}$, the loss is $L = -\big[y \log \sigma(z) + (1 - y)\log(1 - \sigma(z))\big]$.
+
+Use $\frac{d}{dz}\log\sigma(z) = \frac{\sigma(1-\sigma)}{\sigma} = 1 - \sigma(z)$ and $\frac{d}{dz}\log(1-\sigma(z)) = \frac{-\sigma(1-\sigma)}{1-\sigma} = -\sigma(z)$:
+
+$$
+\frac{dL}{dz} = -\big[y(1 - \sigma(z)) - (1-y)\sigma(z)\big] = \sigma(z) - y .
+$$
+
+The gradient is simply "prediction minus label". For $z = 0.3$ and $y = 1$: $\sigma(0.3) - 1 \approx -0.4256$, which a finite-difference check confirms.
+</Example>
+
+<Example title="Classifying critical points">
+Let $f(x) = x^3 - 3x$. Then $f'(x) = 3x^2 - 3 = 0$ at $x = \pm 1$, and $f''(x) = 6x$.
+
+- $x = 1$: $f''(1) = 6 > 0$, a local **minimum** with $f(1) = -2$.
+- $x = -1$: $f''(-1) = -6 < 0$, a local **maximum** with $f(-1) = 2$.
+
+Neither is global: $f(x) \to \pm\infty$ as $x \to \pm\infty$. "Local" really means local.
+</Example>
+
+<Pitfall title="Zero derivative does not mean extremum">
+$f(x) = x^3$ has $f'(0) = 0$ but no minimum or maximum at $0$. In many dimensions the analogue is the **saddle point**, which is far more common in neural-network losses than bad local minima.
+</Pitfall>
+
+<Pitfall title="Misusing L'Hôpital">
+The rule only applies to $\tfrac00$ or $\tfrac{\infty}{\infty}$ forms. $\lim_{x\to0} \frac{x+1}{x+2} = \frac12$ by plugging in, but blindly differentiating gives $\frac11 = 1$. Also differentiate numerator and denominator **separately**, not as a quotient.
+</Pitfall>
+
+## Where it shows up in ML
+
+<MLConnection>
+- **Backpropagation is the chain rule.** A network $f_L \circ \dots \circ f_1$ has derivative equal to the product of the local derivatives, computed from the output backwards. Every framework's autograd is an implementation of the rules table above.
+- **Vanishing gradients:** since $\sigma' \le \tfrac14$, a chain of 10 sigmoids multiplies the gradient by at most $(\tfrac14)^{10} \approx 10^{-6}$ (with unit weights). $\tanh' \le 1$ is better, and ReLU's slope of exactly $1$ on its active side is a big reason deep nets became trainable.
+- **ReLU at $0$:** ReLU is not differentiable at $0$, but the kink is hit with probability zero for continuous inputs, so frameworks just define the derivative there (usually as $0$). Mathematically this is a **subgradient**: any value in $[0, 1]$ is valid. "Dead" ReLUs are units stuck in the region where the derivative is $0$.
+- **Softplus and smooth relatives:** softplus $\log(1 + e^x)$ is a smooth ReLU whose derivative is exactly $\sigma$. GELU and SiLU ($x\sigma(x)$) are other smooth variants; their derivatives come from the product rule.
+- **Gradient checking:** to test a hand-written backward pass, compare it with the central difference $\frac{f(x+h) - f(x-h)}{2h}$, using $h \approx 10^{-5}$ in float64 and the relative error $\frac{\lvert g_{\text{analytic}} - g_{\text{numeric}} \rvert}{\max(\lvert g_{\text{analytic}} \rvert, \lvert g_{\text{numeric}} \rvert)}$. Values around $10^{-7}$ or smaller are good; around $10^{-2}$ means a bug.
+- **Gradient descent** is justified by the linear approximation: $f(x - \eta f'(x)) \approx f(x) - \eta f'(x)^2$, which decreases $f$ when $\eta$ is small enough for the approximation to hold. Too large a learning rate leaves the region where the line is a good model.
+- **Limits in losses:** $\lim_{p\to0^+} p\log p = 0$ is why entropy formulas use the convention $0 \log 0 = 0$.
+</MLConnection>
+
+## Going deeper
+
+<DeepDive title="The epsilon-delta definition, and why differentiable implies continuous">
+Precisely, $\lim_{x\to a} f(x) = L$ means: for every $\varepsilon > 0$ there is a $\delta > 0$ such that $0 < \lvert x - a \rvert < \delta$ implies $\lvert f(x) - L \rvert < \varepsilon$. You name the tolerance on the output, and the definition promises an input window that achieves it.
+
+Now suppose $f'(a)$ exists. For $x \ne a$,
+
+$$
+f(x) - f(a) = \frac{f(x) - f(a)}{x - a} \cdot (x - a) \longrightarrow f'(a) \cdot 0 = 0 \quad \text{as } x \to a,
+$$
+
+so $\lim_{x\to a} f(x) = f(a)$: $f$ is continuous at $a$. The converse fails, as $\lvert x \rvert$ at $0$ shows: the difference quotient is $+1$ from the right and $-1$ from the left, so it has no limit.
+</DeepDive>
+
+<DeepDive title="Why central differences are more accurate, and how to pick h">
+Taylor-expand around $x$:
+
+$$
+f(x \pm h) = f(x) \pm h f'(x) + \tfrac{h^2}{2} f''(x) \pm \tfrac{h^3}{6} f'''(x) + \dots
+$$
+
+The forward difference $\frac{f(x+h) - f(x)}{h} = f'(x) + \tfrac{h}{2} f''(x) + \dots$ has error $O(h)$. Subtracting the two expansions cancels the even terms:
+
+$$
+\frac{f(x+h) - f(x-h)}{2h} = f'(x) + \tfrac{h^2}{6} f'''(x) + \dots,
+$$
+
+so the error is $O(h^2)$. For $f(x) = x^3$ at $x = 2$ with $h = 0.01$: forward gives $12.0601$ (error $0.06$), central gives $12.0001$ (error $10^{-4} = h^2$, since $f''' = 6$).
+
+But $h$ cannot be tiny: subtracting nearly equal floats loses digits, adding a rounding error of about $\epsilon_{\text{mach}} \lvert f \rvert / h$. Balancing $h^2$ against $\epsilon_{\text{mach}}/h$ gives $h \approx \epsilon_{\text{mach}}^{1/3} \approx 6 \times 10^{-6}$ in float64. That is where the usual $h = 10^{-5}$ comes from, and why gradient checks should run in float64, not float32.
+</DeepDive>
+
+## Practice problems
+
+<Problem level="warm-up">
+Differentiate $f(x) = 3x^4 - 2x + 5$ and $g(x) = x^2 e^x$.
+
+<Solution>
+$f'(x) = 12x^3 - 2$. By the product rule, $g'(x) = 2x e^x + x^2 e^x = x(x + 2)e^x$.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Show that $\frac{d}{dx}\tanh x = 1 - \tanh^2 x$, where $\tanh x = \frac{e^x - e^{-x}}{e^x + e^{-x}}$.
+
+<Hint>Quotient rule. The derivative of the numerator is the denominator, and vice versa.</Hint>
+<Solution>
+With $u = e^x - e^{-x}$ and $v = e^x + e^{-x}$, we have $u' = v$ and $v' = u$, so
+
+$$
+\tanh'(x) = \frac{u'v - uv'}{v^2} = \frac{v^2 - u^2}{v^2} = 1 - \frac{u^2}{v^2} = 1 - \tanh^2 x .
+$$
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Evaluate $\lim_{x\to0^+} x \ln x$.
+
+<Hint>Rewrite it as $\frac{\ln x}{1/x}$, which has the form $\frac{-\infty}{\infty}$.</Hint>
+<Solution>
+By L'Hôpital,
+
+$$
+\lim_{x\to0^+} \frac{\ln x}{1/x} = \lim_{x\to0^+} \frac{1/x}{-1/x^2} = \lim_{x\to0^+} (-x) = 0 .
+$$
+
+This is the justification for $0 \log 0 = 0$ in entropy.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Find and classify the critical points of $f(x) = e^{-x^2/2}$ (the unnormalized Gaussian bell).
+
+<Hint>Chain rule: $f'(x) = -x\, e^{-x^2/2}$.</Hint>
+<Solution>
+$f'(x) = -x e^{-x^2/2}$ is zero only at $x = 0$, since the exponential is never zero. By the product rule, $f''(x) = (x^2 - 1)e^{-x^2/2}$, so $f''(0) = -1 < 0$: a maximum, with $f(0) = 1$. (The inflection points are at $x = \pm 1$, where $f''$ changes sign: for the standard normal, the bell switches from curving down to curving up exactly one standard deviation from the mean.)
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Use a linear approximation to estimate $\ln(1.05)$. Compare with the true value $0.04879\ldots$
+
+<Hint>Linearize $\ln x$ at $x = 1$.</Hint>
+<Solution>
+$\ln 1 = 0$ and $\frac{d}{dx}\ln x = 1$ at $x = 1$, so $\ln(1.05) \approx 0 + 1 \cdot 0.05 = 0.05$. The error is about $0.0012$, close to the next Taylor term $-\tfrac{h^2}{2} = -0.00125$. This is why $\log(1 + r) \approx r$ for small growth rates.
+</Solution>
+</Problem>
+
+<Problem level="challenge">
+Show that for every real $x$, $\displaystyle \lim_{\beta \to \infty} \frac{1}{\beta}\ln\!\big(1 + e^{\beta x}\big) = \max(0, x)$, and find the limit of its derivative with respect to $x$. (So softplus with a sharpness parameter $\beta$ interpolates to ReLU.)
+
+<Hint>For positive $x$, factor $e^{\beta x}$ out of the logarithm. For negative $x$, use $\ln(1 + t) \le t$.</Hint>
+<Solution>
+**Positive $x$:** $\frac{1}{\beta}\ln\!\big(e^{\beta x}(1 + e^{-\beta x})\big) = x + \frac{1}{\beta}\ln(1 + e^{-\beta x}) \to x$, since the last term is at most $\frac{\ln 2}{\beta}$.
+
+**Negative $x$:** $0 \le \frac1\beta\ln(1 + e^{\beta x}) \le \frac1\beta e^{\beta x} \to 0$.
+
+**$x = 0$:** the expression is $\frac{\ln 2}{\beta} \to 0$.
+
+So the limit is $\max(0, x)$. The derivative in $x$ is $\frac1\beta \cdot \frac{\beta e^{\beta x}}{1 + e^{\beta x}} = \sigma(\beta x)$, which tends to $1$ for positive $x$, $0$ for negative $x$, and stays $\tfrac12$ at $x = 0$: the smooth curves converge to ReLU and their slopes to a step function, with the kink at $0$ left "undecided".
+</Solution>
+</Problem>

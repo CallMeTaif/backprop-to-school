@@ -1,0 +1,117 @@
+---
+import { renderRich } from '../lib/math';
+interface Props { slug: string; items: any[] }
+const { slug, items } = Astro.props;
+const L = 'ABCDEFGH';
+---
+<section class="quiz" data-quiz={slug} data-total={items.length}>
+  {items.map((it, i) => (
+    <div class="quiz-item" data-i={i} data-answer={it.answer ?? ''} data-numeric={it.numeric ?? ''} data-tol={it.tol ?? ''}>
+      <div class="quiz-q"><span class="qn">Q{i + 1}.</span><span set:html={renderRich(it.q)} /></div>
+      {it.choices ? (
+        <div class="choices">
+          {it.choices.map((c: string, j: number) => (
+            <button type="button" class="choice" data-j={j}><span class="letter">{L[j]}</span><span set:html={renderRich(c)} /></button>
+          ))}
+        </div>
+      ) : (
+        <div class="row">
+          <input class="numeric-in" type="text" inputmode="decimal" placeholder="Your answer (e.g. 0.25, 1/4, sqrt(2))" />
+        </div>
+      )}
+      <div class="explain hidden"><span class="verdict"></span><span set:html={renderRich(it.explain)} /></div>
+    </div>
+  ))}
+  <div class="row">
+    <button type="button" class="btn primary" data-check>Check answers</button>
+    <button type="button" class="btn ghost" data-reset>Try again</button>
+    <span class="score-box" data-score></span>
+    <span class="spacer"></span>
+    <span class="muted small" data-best></span>
+  </div>
+</section>
+
+<script>
+  import { update, load } from '../scripts/store';
+  import { evalNumber, closeEnough, fmtNum } from '../scripts/numparse';
+
+  for (const quiz of document.querySelectorAll<HTMLElement>('[data-quiz]')) {
+    const slug = quiz.dataset.quiz!;
+    const total = Number(quiz.dataset.total);
+    const items = [...quiz.querySelectorAll<HTMLElement>('.quiz-item')];
+    const bestEl = quiz.querySelector<HTMLElement>('[data-best]')!;
+    const scoreEl = quiz.querySelector<HTMLElement>('[data-score]')!;
+    let checked = false;
+
+    const showBest = () => {
+      const q = load().quizzes[slug];
+      bestEl.textContent = q ? `Best: ${q.best}/${q.total} · ${q.attempts} attempt${q.attempts === 1 ? '' : 's'}` : '';
+    };
+    showBest();
+
+    for (const it of items) {
+      it.querySelectorAll<HTMLButtonElement>('.choice').forEach((b) =>
+        b.addEventListener('click', () => {
+          if (checked) return;
+          it.querySelectorAll('.choice').forEach((x) => x.classList.remove('picked'));
+          b.classList.add('picked');
+        }),
+      );
+      it.querySelector<HTMLInputElement>('.numeric-in')?.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') quiz.querySelector<HTMLButtonElement>('[data-check]')!.click();
+      });
+    }
+
+    quiz.querySelector('[data-check]')!.addEventListener('click', () => {
+      if (checked) return;
+      let score = 0;
+      for (const it of items) {
+        let ok = false;
+        const ex = it.querySelector<HTMLElement>('.explain')!;
+        if (it.dataset.numeric !== '') {
+          const inp = it.querySelector<HTMLInputElement>('.numeric-in')!;
+          const v = evalNumber(inp.value);
+          ok = v !== null && closeEnough(v, Number(it.dataset.numeric), it.dataset.tol ? Number(it.dataset.tol) : undefined);
+          inp.classList.add(ok ? 'right' : 'wrong');
+          inp.disabled = true;
+        } else {
+          const ans = Number(it.dataset.answer);
+          const picked = it.querySelector<HTMLElement>('.choice.picked');
+          ok = !!picked && Number(picked.dataset.j) === ans;
+          it.querySelectorAll<HTMLElement>('.choice').forEach((c) => {
+            if (Number(c.dataset.j) === ans) c.classList.add('right');
+            else if (c === picked) c.classList.add('wrong');
+          });
+        }
+        if (ok) score++;
+        const verdict = ex.querySelector<HTMLElement>('.verdict')!;
+        verdict.textContent = ok ? 'Correct.' : it.dataset.numeric !== '' ? `Not quite. Answer ≈ ${fmtNum(Number(it.dataset.numeric))}.` : 'Not quite.';
+        verdict.className = 'verdict ' + (ok ? 'ok' : 'no');
+        ex.classList.remove('hidden');
+      }
+      checked = true;
+      const pct = Math.round((100 * score) / total);
+      scoreEl.textContent = `${score} / ${total} (${pct}%) ${pct === 100 ? '🎉' : pct >= 80 ? '💪' : pct >= 50 ? '🙂' : '📚'}`;
+      update((p) => {
+        const prev = p.quizzes[slug];
+        p.quizzes[slug] = {
+          best: Math.max(prev?.best ?? 0, score),
+          total,
+          attempts: (prev?.attempts ?? 0) + 1,
+          last: score,
+        };
+        if (!p.topics[slug] || p.topics[slug].status === 'not-started') p.topics[slug] = { status: 'learning' };
+      });
+      showBest();
+      window.dispatchEvent(new CustomEvent('bts:toast', { detail: `Quiz saved: ${score}/${total}` }));
+    });
+
+    quiz.querySelector('[data-reset]')!.addEventListener('click', () => {
+      checked = false;
+      scoreEl.textContent = '';
+      quiz.querySelectorAll('.choice').forEach((c) => c.classList.remove('picked', 'right', 'wrong'));
+      quiz.querySelectorAll<HTMLInputElement>('.numeric-in').forEach((i) => { i.disabled = false; i.value = ''; i.classList.remove('right', 'wrong'); });
+      quiz.querySelectorAll('.explain').forEach((e) => e.classList.add('hidden'));
+    });
+  }
+</script>

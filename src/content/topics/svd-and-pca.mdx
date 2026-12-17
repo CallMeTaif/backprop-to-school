@@ -1,0 +1,373 @@
+---
+title: 'SVD & PCA'
+tier: core
+area: 'Linear Algebra'
+order: 17
+summary: 'Every matrix is a rotation, a stretch and another rotation. Keep the biggest stretches and you get compression, denoising and PCA.'
+minutes: 55
+prerequisites: [orthogonality-and-projections, eigenvalues-and-eigenvectors]
+origins:
+  - term: 'Singular value decomposition $A = U \Sigma V^\top$'
+    era: '1873–1936'
+    name: 'Named for the *singular values* $\sigma_i$, a term that entered mathematics in the early 1900s from the theory of integral equations, where operators play the role of infinite matrices.'
+    story: 'Eugenio Beltrami (1873) and Camille Jordan (1874) independently discovered the decomposition for square real matrices while studying bilinear forms; Sylvester found it again in 1889, and Erhard Schmidt (1907) developed the analogue for integral operators. Carl Eckart and Gale Young treated general rectangular matrices in 1936. It became a practical everyday tool only after Gene Golub and William Kahan published a stable way to compute it in 1965, refined by Golub and Christian Reinsch in 1970 into the algorithm still used today.'
+  - term: 'Eckart–Young theorem'
+    era: '1936'
+    name: 'Named after the American physicist Carl Eckart (1902–1973) and his collaborator Gale Young, who published it in the journal *Psychometrika*. Leon Mirsky extended it in 1960 to every unitarily invariant norm, including the spectral norm, hence the longer name Eckart–Young–Mirsky.'
+    story: 'The question came from psychology, where factor analysis tries to explain a large table of test-score correlations by a few underlying factors, so one wants the best low-rank approximation of a matrix. Eckart and Young proved that truncating the SVD is optimal in the least-squares (Frobenius) sense; Schmidt had proved an analogous result for integral operators in 1907. The theorem is why keeping the top singular values is the right way to compress.'
+  - term: 'Principal component analysis'
+    era: '1901; 1933'
+    name: 'The American statistician Harold Hotelling (1895–1973) coined *principal components* in 1933: they are the principal (main) axes of the data cloud, like the principal axes of an ellipsoid.'
+    story: 'Karl Pearson introduced the method in 1901 in "On lines and planes of closest fit to systems of points in space", looking for the line or plane that minimizes the perpendicular distances to the data points. Hotelling reinvented it in 1933 from a different starting point, seeking uncorrelated combinations of variables that capture the most variance, to analyse batteries of psychological tests. These are exactly the two definitions, minimum reconstruction error and maximum variance, that this lesson shows are equivalent.'
+  - term: 'Latent semantic analysis'
+    era: '1988–1990'
+    name: '*Latent* is from the Latin *latere*, "to lie hidden": the truncated SVD uncovers hidden "semantic" dimensions that explain which words occur in which documents.'
+    story: 'Scott Deerwester, Susan Dumais, George Furnas, Thomas Landauer and Richard Harshman, working largely at Bellcore, developed the method for information retrieval and published it in 1990 as "Indexing by Latent Semantic Analysis". Their target was the synonym problem: a search for "car" should also find documents that only say "automobile". A truncated SVD of the term–document matrix places words that occur in similar contexts close together, an early form of word embeddings.'
+realLife:
+  - icon: '🧬'
+    title: 'Your DNA draws a map'
+    text: 'In a 2008 study, PCA on about 200,000 DNA positions from over a thousand Europeans placed each person in 2D using just the top two components. After a small rotation, the cloud looked strikingly like a map of Europe, with people landing near where their grandparents came from.'
+  - icon: '📉'
+    title: 'Interest rates move three ways'
+    text: 'Run PCA on daily changes in government bond yields across maturities and the top three components have clear shapes: level (all rates move together), slope (short and long rates move apart) and curvature (the middle moves against the ends). Together they typically explain well over 90% of the variance, which is why rate risk is often summarized by just these three.'
+  - icon: '🌊'
+    title: 'Spotting El Niño'
+    text: 'Climate scientists run PCA, which they call EOF analysis, on decades of monthly sea-surface temperature maps, each map flattened into one long vector of grid points. In the tropical Pacific the leading component is the El Niño pattern, a warm band along the equator, and its score over time serves as an index of El Niño and La Niña years.'
+  - icon: '📲'
+    title: '3D scans and surface normals'
+    text: 'Scanning apps turn a cloud of measured points into a surface by running a tiny PCA on each point''s neighbours. The two large-variance directions lie along the surface, and the smallest one, the last right singular vector of the centered neighbours, is the surface normal that shading and meshing need.'
+flashcards:
+  - front: 'The singular value decomposition of an $m \times n$ matrix $A$'
+    back: '$A = U \Sigma V^\top$ with $U$ ($m \times m$) and $V$ ($n \times n$) orthogonal and $\Sigma$ diagonal with $\sigma_1 \ge \sigma_2 \ge \dots \ge 0$. It exists for **every** real matrix.'
+  - front: 'How singular values relate to eigenvalues'
+    back: '$\sigma_i^2$ are the eigenvalues of $A^\top A$ (and the nonzero ones also of $AA^\top$). $V$ holds eigenvectors of $A^\top A$, $U$ holds eigenvectors of $AA^\top$.'
+  - front: 'Geometric meaning of $A = U\Sigma V^\top$'
+    back: 'Rotate (or reflect) with $V^\top$, stretch the axes by the $\sigma_i$, rotate (or reflect) with $U$. The unit sphere maps to an ellipsoid with semi-axes $\sigma_i u_i$.'
+  - front: 'Rank of $A$ from its SVD'
+    back: 'The number of nonzero singular values.'
+  - front: 'Eckart–Young theorem'
+    back: 'The truncated SVD $A_k = \sum_{i \le k} \sigma_i u_i v_i^\top$ is the best rank-$k$ approximation in both the spectral and Frobenius norms. Errors: $\sigma_{k+1}$ and $\sqrt{\sum_{i > k} \sigma_i^2}$.'
+  - front: 'PCA in one line'
+    back: 'Center the data, then the principal directions are the eigenvectors of the covariance matrix, equivalently the right singular vectors of the centered data matrix.'
+  - front: 'Explained variance ratio of the first $k$ components'
+    back: '$\dfrac{\lambda_1 + \dots + \lambda_k}{\lambda_1 + \dots + \lambda_d}$ with $\lambda_i$ the covariance eigenvalues, equal to $\sigma_i^2/(n-1)$ for the centered data matrix.'
+  - front: 'PCA whitening'
+    back: '$z = \Lambda^{-1/2} V^\top (x - \mu)$. The result has identity covariance: decorrelated, unit variance in every direction.'
+  - front: 'Spectral and Frobenius norms via singular values'
+    back: '$\|A\|_2 = \sigma_1$ and $\|A\|_F = \sqrt{\sum_i \sigma_i^2}$.'
+quiz:
+  - q: 'The singular values of a real matrix $A$ are…'
+    choices: ['the eigenvalues of $A$', 'the absolute values of the diagonal entries of $A$', 'the eigenvalues of $AA^\top$', 'the square roots of the eigenvalues of $A^\top A$']
+    answer: 3
+    explain: '$A^\top A = V\Sigma^\top\Sigma V^\top$, so its eigenvalues are $\sigma_i^2$. Singular values are not the eigenvalues of $A$ (those can be negative or complex), and the eigenvalues of $AA^\top$ are $\sigma_i^2$, not $\sigma_i$.'
+  - q: 'What is the largest singular value of $\begin{bmatrix} 0 & 2 \\ -3 & 0 \end{bmatrix}$?'
+    numeric: 3
+    explain: '$A^\top A = \begin{bmatrix} 9 & 0 \\ 0 & 4 \end{bmatrix}$, so the singular values are $3$ and $2$. Note $A$ itself has no real eigenvalues ($\lambda^2 = -6$).'
+  - q: 'A covariance matrix has eigenvalues $6, 3, 1$. What fraction of the variance do the first two principal components explain?'
+    numeric: 0.9
+    explain: '$(6 + 3)/(6 + 3 + 1) = 0.9$.'
+  - q: 'A $1000 \times 800$ image is stored as a rank-50 truncated SVD (keep $u_i$, $v_i$ and $\sigma_i$). How many numbers is that?'
+    choices: ['$40{,}000$', '$90{,}050$', '$800{,}000$', '$2{,}500$']
+    answer: 1
+    explain: 'Each of the 50 terms stores $u_i$ (1000 numbers), $v_i$ (800) and $\sigma_i$ (1): $50 \times 1801 = 90{,}050$, about $11\%$ of the $800{,}000$ pixels.'
+  - q: 'A matrix has singular values $5, 4, 3$. What is the Frobenius-norm error of its best rank-1 approximation?'
+    numeric: 5
+    explain: 'By Eckart–Young the error is $\sqrt{4^2 + 3^2} = 5$. (The spectral-norm error would be $\sigma_2 = 4$.)'
+  - q: 'Why do you center the data before PCA?'
+    choices: ['To make the covariance matrix invertible', 'Otherwise the first direction tends to point at the mean instead of along the spread', 'To make all features have unit variance', 'To make the singular values distinct']
+    answer: 1
+    explain: 'PCA looks for directions of largest **variance** around the mean. On uncentered data the top singular vector mostly captures the offset of the cloud from the origin. Scaling to unit variance is standardization, a separate choice.'
+  - q: 'What is the **smallest** singular value of $\begin{bmatrix} 1 & 2 \\ 2 & 1 \end{bmatrix}$?'
+    numeric: 1
+    explain: 'For a symmetric matrix the singular values are the absolute values of the eigenvalues. The eigenvalues are $3$ and $-1$, so the singular values are $3$ and $1$.'
+exercises:
+  - id: pca-via-svd
+    title: 'PCA via the SVD'
+    prompt: 'Implement `pca(X, k)` for a data matrix `X` of shape $(n, d)$ (rows are samples). Center the columns, take the SVD of the centered data, and return `(components, ratio, Z)`: the top-$k$ principal directions as a $(k, d)$ array with orthonormal rows, the explained variance ratio of each of those $k$ components (shape `(k,)`), and the projected data `Z` of shape $(n, k)$.'
+    starter: |
+      import numpy as np
+
+      def pca(X, k):
+          X = np.asarray(X, dtype=float)
+          # TODO: center, SVD, pick the top k directions, project
+          pass
+
+      X = np.array([[3, 1], [1, 3], [-1, -3], [-3, -1]])
+      print(pca(X, 1))
+    solution: |
+      import numpy as np
+
+      def pca(X, k):
+          X = np.asarray(X, dtype=float)
+          Xc = X - X.mean(axis=0)
+          U, s, Vt = np.linalg.svd(Xc, full_matrices=False)
+          components = Vt[:k]
+          ratio = (s ** 2 / np.sum(s ** 2))[:k]
+          Z = Xc @ components.T
+          return components, ratio, Z
+
+      X = np.array([[3, 1], [1, 3], [-1, -3], [-3, -1]])
+      print(pca(X, 1))
+    test: |
+      import numpy as np
+      X = np.array([[3, 1], [1, 3], [-1, -3], [-3, -1]], dtype=float)
+      comp, ratio, Z = pca(X, 1)
+      assert comp.shape == (1, 2), "components should have shape (k, d)"
+      assert np.allclose(np.abs(comp[0]), [1 / np.sqrt(2), 1 / np.sqrt(2)]), "first direction should be (1,1)/sqrt(2) up to sign"
+      assert np.allclose(ratio, [0.8]), f"explained variance ratio should be 0.8, got {ratio}"
+      assert np.allclose(np.abs(Z[:, 0]), 2 * np.sqrt(2)), "every projected point should be at +-2*sqrt(2)"
+      rng = np.random.default_rng(0)
+      Y = rng.normal(size=(200, 4)) @ rng.normal(size=(4, 4)) + 5.0
+      comp, ratio, Z = pca(Y, 2)
+      assert np.allclose(comp @ comp.T, np.eye(2)), "component rows must be orthonormal"
+      lam, V = np.linalg.eigh(np.cov(Y, rowvar=False))
+      lam, V = lam[::-1], V[:, ::-1]
+      assert np.allclose(ratio, lam[:2] / lam.sum()), "ratios disagree with the covariance eigenvalues"
+      assert np.allclose(np.abs(comp @ V[:, :2]), np.eye(2), atol=1e-6), "directions disagree with the covariance eigenvectors"
+      assert np.allclose(Z, (Y - Y.mean(axis=0)) @ comp.T), "Z should be the centered data projected on the components"
+  - id: truncated-svd
+    title: 'Best rank-k approximation'
+    prompt: 'Write `low_rank(A, k)` that returns the rank-$k$ truncated SVD approximation $A_k = \sum_{i=1}^{k} \sigma_i u_i v_i^\top$ as an array the same shape as `A`.'
+    starter: |
+      import numpy as np
+
+      def low_rank(A, k):
+          # TODO: SVD, keep the k largest singular triplets, rebuild
+          pass
+    solution: |
+      import numpy as np
+
+      def low_rank(A, k):
+          A = np.asarray(A, dtype=float)
+          U, s, Vt = np.linalg.svd(A, full_matrices=False)
+          return (U[:, :k] * s[:k]) @ Vt[:k]
+    test: |
+      import numpy as np
+      A = np.array([[3.0, 0.0], [4.0, 5.0]])
+      A1 = low_rank(A, 1)
+      assert np.allclose(A1, [[1.5, 1.5], [4.5, 4.5]]), f"rank-1 approximation of [[3,0],[4,5]] is wrong: {A1}"
+      rng = np.random.default_rng(0)
+      B = rng.normal(size=(30, 20))
+      s = np.linalg.svd(B, compute_uv=False)
+      for k in (1, 5, 12):
+          Bk = low_rank(B, k)
+          assert Bk.shape == B.shape, "output must have the shape of A"
+          assert np.linalg.matrix_rank(Bk) == k, f"rank should be {k}"
+          assert np.isclose(np.linalg.norm(B - Bk), np.sqrt(np.sum(s[k:] ** 2))), "Frobenius error should match Eckart-Young"
+          assert np.isclose(np.linalg.norm(B - Bk, 2), s[k]), "spectral error should be sigma_(k+1)"
+---
+
+## The big picture
+
+Eigendecomposition only works for some square matrices. The **singular value decomposition** works for every matrix, of any shape, and it tells you everything about it: its rank, its norm, its best low-rank summary, the directions it stretches most and the directions it kills.
+
+The picture is simple. Any linear map does three things: it rotates the input, stretches along perpendicular axes, and rotates again into the output space. The stretch factors are the singular values. Sort them, keep the large ones, drop the tiny ones, and you have the best possible compressed version of the matrix. Apply that idea to a centered data matrix and you get **principal component analysis**, the default first move for visualizing, compressing or denoising high-dimensional data.
+
+Use the demo below to see the rotate-stretch-rotate picture: pick a matrix, and watch the grid's unit square turn into a parallelogram. Any $2\times 2$ matrix sends the unit circle to an ellipse. The SVD finds the perpendicular input directions that land on the ellipse's axes, and the semi-axis lengths are the singular values. (The dashed lines show *eigen*vectors, which coincide with the singular directions only for symmetric matrices with nonnegative eigenvalues, such as the "Symmetric" preset.)
+
+<Demo name="matrix-transform" />
+
+## Recap
+
+<KeyIdea title="Singular value decomposition">
+Every real $m \times n$ matrix factors as
+
+$$
+A = U \Sigma V^\top = \sum_{i=1}^{r} \sigma_i\, u_i v_i^\top ,
+$$
+
+where $U$ ($m \times m$) and $V$ ($n \times n$) are orthogonal, $\Sigma$ is $m \times n$ and diagonal with $\sigma_1 \ge \sigma_2 \ge \dots \ge \sigma_r > 0$, and $r = \operatorname{rank}(A)$. Equivalently $A v_i = \sigma_i u_i$: $A$ sends each right singular vector to a stretched left singular vector.
+</KeyIdea>
+
+**Connection to eigenvalues.** $A^\top A = V (\Sigma^\top \Sigma) V^\top$ and $AA^\top = U (\Sigma\Sigma^\top) U^\top$. So
+
+- the $v_i$ are eigenvectors of $A^\top A$, the $u_i$ are eigenvectors of $AA^\top$,
+- $\sigma_i = \sqrt{\lambda_i(A^\top A)}$,
+- for a symmetric matrix, $\sigma_i = \lvert \lambda_i \rvert$; for a symmetric PSD matrix the SVD **is** the eigendecomposition.
+
+**Facts worth memorizing**
+
+| Fact | Formula |
+|---|---|
+| Rank | number of nonzero $\sigma_i$ |
+| Spectral norm | $\|A\|_2 = \sigma_1$ |
+| Frobenius norm | $\|A\|_F^2 = \sum_i \sigma_i^2$ |
+| Condition number | $\kappa(A) = \sigma_{\max} / \sigma_{\min}$ |
+| Determinant (square) | $\lvert \det A \rvert = \prod_i \sigma_i$ |
+| Pseudoinverse | $A^{+} = V \Sigma^{+} U^\top$ (invert the nonzero $\sigma_i$) |
+| Column space | spanned by $u_1, \dots, u_r$ |
+| Null space | spanned by $v_{r+1}, \dots, v_n$ |
+
+<KeyIdea title="Eckart–Young: truncation is optimal">
+The truncated SVD $A_k = \sum_{i=1}^{k} \sigma_i u_i v_i^\top$ is the closest rank-$k$ matrix to $A$:
+
+$$
+\|A - A_k\|_2 = \sigma_{k+1}, \qquad \|A - A_k\|_F = \sqrt{\sigma_{k+1}^2 + \dots + \sigma_r^2},
+$$
+
+and no rank-$k$ matrix does better in either norm.
+</KeyIdea>
+
+**PCA.** Stack $n$ samples as the rows of $X \in \mathbb{R}^{n \times d}$, subtract the column means to get $X_c$, and form the sample covariance $C = \tfrac{1}{n-1} X_c^\top X_c$.
+
+- The **principal directions** are the eigenvectors $v_1, v_2, \dots$ of $C$, sorted by eigenvalue.
+- Eigenvalue $\lambda_i$ is the variance of the data along $v_i$. The **explained variance ratio** of component $i$ is $\lambda_i / \sum_j \lambda_j$.
+- Via the SVD $X_c = U\Sigma V^\top$: the same $V$, with $\lambda_i = \sigma_i^2/(n-1)$. The **scores** (projected data) are $Z = X_c V_k = U_k \Sigma_k$.
+- **Reconstruction** from $k$ components: $\hat X = Z V_k^\top + \mu$.
+- **Whitening**: $z = \Lambda^{-1/2} V^\top (x - \mu)$ gives identity covariance.
+
+<Pitfall title="Signs, centering and scaling">
+Singular vectors are only defined up to sign (and up to rotation within a repeated singular value), so two libraries can return $v_1$ and $-v_1$. Never compare components without fixing signs. Forgetting to center makes the first component chase the mean. And PCA is not scale-invariant: if one feature is in millimetres and another in kilometres, the millimetre feature dominates. Standardize first when the units are arbitrary.
+</Pitfall>
+
+## Worked examples
+
+<Example title="An SVD by hand">
+Find the SVD of $A = \begin{bmatrix} 3 & 0 \\ 4 & 5 \end{bmatrix}$.
+
+**Step 1: eigen of $A^\top A$.** $A^\top A = \begin{bmatrix} 25 & 20 \\ 20 & 25 \end{bmatrix}$, with eigenvalues $45$ (eigenvector $(1, 1)$) and $5$ (eigenvector $(-1, 1)$). So
+
+$$
+\sigma_1 = \sqrt{45} = 3\sqrt5, \quad \sigma_2 = \sqrt5, \quad v_1 = \tfrac{1}{\sqrt2}(1, 1), \quad v_2 = \tfrac{1}{\sqrt2}(-1, 1).
+$$
+
+**Step 2: $u_i = A v_i / \sigma_i$.**
+
+$$
+u_1 = \frac{1}{3\sqrt5}\cdot\frac{1}{\sqrt2}(3, 9) = \tfrac{1}{\sqrt{10}}(1, 3), \qquad u_2 = \frac{1}{\sqrt5}\cdot\frac{1}{\sqrt2}(-3, 1) = \tfrac{1}{\sqrt{10}}(-3, 1).
+$$
+
+Checks: $u_1^\top u_2 = (-3 + 3)/10 = 0$ ✓, and $\sigma_1\sigma_2 = 15 = \lvert\det A\rvert$ ✓. The unit circle is mapped to an ellipse with semi-axes of length $3\sqrt5 \approx 6.71$ and $\sqrt5 \approx 2.24$.
+</Example>
+
+<Example title="Best rank-1 approximation">
+Continuing with the same $A$, the best rank-1 approximation is
+
+$$
+A_1 = \sigma_1 u_1 v_1^\top = 3\sqrt5 \cdot \frac{1}{\sqrt{10}\sqrt2} \begin{bmatrix} 1 \\ 3 \end{bmatrix}\begin{bmatrix} 1 & 1 \end{bmatrix} = \frac32 \begin{bmatrix} 1 & 1 \\ 3 & 3 \end{bmatrix} = \begin{bmatrix} 1.5 & 1.5 \\ 4.5 & 4.5 \end{bmatrix}.
+$$
+
+The error is $A - A_1 = \begin{bmatrix} 1.5 & -1.5 \\ -0.5 & 0.5 \end{bmatrix}$, with $\|A - A_1\|_F^2 = 2.25 + 2.25 + 0.25 + 0.25 = 5 = \sigma_2^2$ ✓, exactly as Eckart–Young predicts.
+</Example>
+
+<Example title="PCA on four points">
+Data (already centered): $(3, 1), (1, 3), (-1, -3), (-3, -1)$. Using the $\tfrac1n$ convention,
+
+$$
+C = \frac14 \sum_i x_i x_i^\top = \begin{bmatrix} 5 & 3 \\ 3 & 5 \end{bmatrix}, \qquad \lambda_1 = 8 \text{ along } \tfrac{1}{\sqrt2}(1, 1), \quad \lambda_2 = 2 \text{ along } \tfrac{1}{\sqrt2}(1, -1).
+$$
+
+The first component explains $8/10 = 80\%$ of the variance. The scores on PC1 are $x_i^\top v_1 = \pm 4/\sqrt2 = \pm 2\sqrt2$, whose mean square is $8 = \lambda_1$ ✓. With the $\tfrac{1}{n-1}$ convention both eigenvalues scale by $4/3$ (to $32/3$ and $8/3$), but the directions and the $80\%$ ratio are unchanged.
+</Example>
+
+## Where it shows up in ML
+
+<MLConnection>
+- **Dimensionality reduction and visualization**: project embeddings, gene-expression profiles or image features onto the top 2–50 principal components before plotting, clustering or fitting a simpler model. Choosing $k$ from the cumulative explained variance (say $95\%$) is standard practice.
+- **Image compression and denoising**: a grayscale image is a matrix. Keeping the top $k$ singular triplets stores $k(m + n + 1)$ numbers instead of $mn$, and since noise spreads thinly across many small singular values, truncation also removes much of it.
+- **Latent semantic analysis**: a truncated SVD of a term–document count (or TF-IDF) matrix maps words and documents into a shared low-dimensional "topic" space where synonyms end up close together. It is an ancestor of modern embeddings.
+- **Low-rank weight compression**: replace a dense $m \times n$ layer $W$ by $U_k \Sigma_k V_k^\top$, i.e. two thinner layers with $k(m + n)$ parameters. Low-rank adapters for fine-tuning use the same idea in reverse: they learn a low-rank update $\Delta W = BA$ instead of a full matrix.
+- **Whitening**: decorrelating inputs (PCA or ZCA whitening) can speed up optimization by making the loss surface better conditioned.
+- **Diagnostics**: the singular values of a weight matrix or Jacobian give its spectral norm (used in spectral normalization for GANs) and its condition number. The pseudoinverse $A^{+} = V\Sigma^{+}U^\top$ gives the minimum-norm least-squares solution.
+</MLConnection>
+
+## Going deeper
+
+<DeepDive title="Why the SVD always exists">
+$A^\top A$ is symmetric and positive semidefinite ($x^\top A^\top A x = \|Ax\|^2 \ge 0$), so the spectral theorem gives $A^\top A = V \Lambda V^\top$ with orthonormal $v_i$ and $\lambda_i \ge 0$. Set $\sigma_i = \sqrt{\lambda_i}$ and, for each $\sigma_i > 0$, define $u_i = A v_i / \sigma_i$. These are orthonormal:
+
+$$
+u_i^\top u_j = \frac{v_i^\top A^\top A v_j}{\sigma_i \sigma_j} = \frac{\lambda_j\, v_i^\top v_j}{\sigma_i \sigma_j} = \begin{cases} 1 & i = j \\ 0 & i \ne j. \end{cases}
+$$
+
+Extend the $u_i$ to an orthonormal basis of $\mathbb{R}^m$ any way you like. Then $A v_i = \sigma_i u_i$ for all $i$ (for $\sigma_i = 0$, $\|Av_i\|^2 = \lambda_i = 0$ so $Av_i = 0$), which in matrix form is $AV = U\Sigma$, i.e. $A = U\Sigma V^\top$.
+
+This is also how you **should not** compute it numerically: forming $A^\top A$ squares the condition number. Real SVD routines work on $A$ directly.
+</DeepDive>
+
+<DeepDive title="Sketch of Eckart–Young (spectral norm)">
+Let $B$ be any matrix of rank at most $k$. Its null space has dimension at least $n - k$. The span of $v_1, \dots, v_{k+1}$ has dimension $k + 1$. Two subspaces of $\mathbb{R}^n$ whose dimensions add to more than $n$ must share a nonzero vector, so pick a unit $w$ in both. Write $w = \sum_{i \le k+1} c_i v_i$ with $\sum c_i^2 = 1$. Then
+
+$$
+\|A - B\|_2^2 \ge \|(A - B)w\|^2 = \|Aw\|^2 = \sum_{i \le k+1} \sigma_i^2 c_i^2 \ge \sigma_{k+1}^2 .
+$$
+
+The truncated SVD achieves exactly $\sigma_{k+1}$, so it is optimal. The Frobenius version follows from a similar but longer argument.
+</DeepDive>
+
+<DeepDive title="Why PCA maximizes variance and minimizes reconstruction error at the same time">
+For a unit vector $w$ and centered data, the variance of the projections is $w^\top C w$. By the Rayleigh quotient this is maximized by the top eigenvector of $C$, with value $\lambda_1$.
+
+The reconstruction of $x$ from its projection is $ww^\top x$, and by Pythagoras
+
+$$
+\|x - ww^\top x\|^2 = \|x\|^2 - (w^\top x)^2 .
+$$
+
+Averaging over the data, $\|x\|^2$ does not depend on $w$, so **minimizing** the mean squared reconstruction error is the same as **maximizing** the mean of $(w^\top x)^2$, the variance. The two classic definitions of PCA agree. The same argument with a $k$-column orthonormal $W$ shows the top-$k$ eigenvectors are optimal for both.
+</DeepDive>
+
+## Practice problems
+
+<Problem level="warm-up">
+Give an SVD of $A = \begin{bmatrix} -3 & 0 \\ 0 & 2 \end{bmatrix}$.
+
+<Hint>Singular values must be nonnegative. Where can the minus sign go?</Hint>
+<Solution>
+The singular values are $3$ and $2$. One SVD is $U = I$, $\Sigma = \operatorname{diag}(3, 2)$, $V = \begin{bmatrix} -1 & 0 \\ 0 & 1 \end{bmatrix}$: the sign moves into a singular vector. Check $U\Sigma V^\top = \operatorname{diag}(-3, 2)$ ✓.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Find the singular values of $A = \begin{bmatrix} 1 & 1 \\ 0 & 0 \end{bmatrix}$, its rank, and write it as $\sigma_1 u_1 v_1^\top$.
+
+<Solution>
+$A^\top A = \begin{bmatrix} 1 & 1 \\ 1 & 1 \end{bmatrix}$ has eigenvalues $2$ and $0$, so $\sigma_1 = \sqrt2$, $\sigma_2 = 0$ and the rank is $1$. With $v_1 = \tfrac{1}{\sqrt2}(1, 1)$, $u_1 = Av_1/\sigma_1 = (1, 0)$, and indeed $\sqrt2 \cdot (1, 0)\,\tfrac{1}{\sqrt2}(1, 1)^\top = \begin{bmatrix} 1 & 1 \\ 0 & 0 \end{bmatrix}$ ✓.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Run PCA (with the $\tfrac1n$ covariance) on the centered points $(3, 3), (-3, -3), (1, -1), (-1, 1)$. Give the principal directions, their variances and the explained variance ratio of PC1.
+
+<Hint>Compute $\tfrac14 \sum_i x_i x_i^\top$. The matrix has the form $\begin{bmatrix} a & b \\ b & a \end{bmatrix}$.</Hint>
+<Solution>
+$C = \tfrac14 \begin{bmatrix} 20 & 16 \\ 16 & 20 \end{bmatrix} = \begin{bmatrix} 5 & 4 \\ 4 & 5 \end{bmatrix}$. For this form the eigenvalues are $a \pm b$: $9$ along $\tfrac{1}{\sqrt2}(1, 1)$ and $1$ along $\tfrac{1}{\sqrt2}(1, -1)$. PC1 explains $9/10 = 90\%$.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Show that $\|A\|_F^2 = \sum_i \sigma_i^2$.
+
+<Hint>$\|A\|_F^2 = \operatorname{tr}(A^\top A)$, and the trace is invariant under $M \mapsto V M V^\top$ for orthogonal $V$.</Hint>
+<Solution>
+$\|A\|_F^2 = \sum_{ij} a_{ij}^2 = \operatorname{tr}(A^\top A) = \operatorname{tr}(V \Sigma^\top\Sigma V^\top) = \operatorname{tr}(\Sigma^\top\Sigma\, V^\top V) = \operatorname{tr}(\Sigma^\top\Sigma) = \sum_i \sigma_i^2$, using the cyclic property of the trace.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+The covariance of some 2D data is $C = \begin{bmatrix} 5 & 3 \\ 3 & 5 \end{bmatrix}$. Find a PCA whitening matrix $W$ (so that $WCW^\top = I$).
+
+<Hint>Use $W = \Lambda^{-1/2} V^\top$ with the eigenpairs $8, \tfrac{1}{\sqrt2}(1,1)$ and $2, \tfrac{1}{\sqrt2}(1,-1)$.</Hint>
+<Solution>
+The rows of $W$ are $v_i^\top / \sqrt{\lambda_i}$:
+
+$$
+W = \begin{bmatrix} \tfrac{1}{\sqrt8}\cdot\tfrac{1}{\sqrt2}(1, 1) \\ \tfrac{1}{\sqrt2}\cdot\tfrac{1}{\sqrt2}(1, -1) \end{bmatrix} = \begin{bmatrix} 1/4 & 1/4 \\ 1/2 & -1/2 \end{bmatrix}.
+$$
+
+Check the first diagonal entry: $C(1, 1) = (8, 8)$, so $\tfrac14(1,1) \cdot \tfrac14(8, 8) = 1$ ✓. Similarly the second is $\tfrac12(1,-1)\cdot\tfrac12(2,-2) = 1$, and the off-diagonal entries vanish because $v_1 \perp v_2$.
+</Solution>
+</Problem>
+
+<Problem level="challenge">
+Let $X_c \in \mathbb{R}^{n \times d}$ be centered data with SVD $X_c = U\Sigma V^\top$. Show that (a) the covariance eigenvalues are $\lambda_i = \sigma_i^2/(n-1)$ with eigenvectors $v_i$, (b) the score matrix $Z = X_c V$ equals $U\Sigma$, and (c) the columns of $Z$ are uncorrelated.
+
+<Hint>Substitute the SVD into $\tfrac{1}{n-1}X_c^\top X_c$ and into $Z^\top Z$.</Hint>
+<Solution>
+(a) $\tfrac{1}{n-1}X_c^\top X_c = \tfrac{1}{n-1} V\Sigma^\top U^\top U \Sigma V^\top = V \,\tfrac{\Sigma^\top\Sigma}{n-1}\, V^\top$. This is an eigendecomposition with eigenvectors $v_i$ and eigenvalues $\sigma_i^2/(n-1)$.
+
+(b) $Z = X_c V = U\Sigma V^\top V = U\Sigma$.
+
+(c) The columns of $Z$ have mean zero (they are linear combinations of centered columns) and $\tfrac{1}{n-1}Z^\top Z = \tfrac{1}{n-1}\Sigma^\top U^\top U\Sigma = \tfrac{1}{n-1}\Sigma^\top\Sigma$, which is diagonal. So the scores are uncorrelated, with variances $\lambda_i$. PCA is a rotation that decorrelates the data.
+</Solution>
+</Problem>

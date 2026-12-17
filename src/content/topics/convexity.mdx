@@ -1,0 +1,366 @@
+---
+title: 'Convexity'
+tier: core
+area: 'Optimization'
+order: 27
+summary: 'Convex sets and functions, the three equivalent tests, and why convexity turns "a local minimum" into "the global minimum", plus why deep learning works anyway without it.'
+minutes: 45
+prerequisites: [jacobians-hessians-taylor, eigenvalues-and-eigenvectors]
+origins:
+  - term: 'Convex set'
+    era: 'c. 1900'
+    name: 'From Latin *convexus*, "vaulted, arched", describing a surface that bulges outward like the outside of a dome.'
+    story: 'Convex figures were studied since antiquity, Archimedes included, but the general theory of convex sets in any dimension was founded by Hermann Minkowski (1864–1909) around 1900. He developed it for his "geometry of numbers", where convex bodies are used to prove results about whole-number solutions. That geometric viewpoint, with segments staying inside sets, is the definition used in this lesson.'
+  - term: 'Convex function and Jensen''s inequality'
+    era: '1906'
+    name: 'Named after Johan Jensen (1859–1925), a Danish mathematician who worked his whole career as an engineer for the Copenhagen Telephone Company and never held a university post.'
+    story: 'In a 1906 paper Jensen proposed convex functions as a basic object of analysis and proved that $f$ of an average is at most the average of $f$, unifying many known inequalities between means. Otto Hölder had proved a version for twice-differentiable functions in 1889. Jensen''s paper is usually taken as the start of the systematic theory of convex functions.'
+  - term: 'AM–GM inequality'
+    era: '1821'
+    name: 'Short for "arithmetic mean – geometric mean". Both names come from the ancient Greek theory of means: $\frac{a+b}{2}$ is the middle term of an arithmetic progression $a, m, b$, and $\sqrt{ab}$ the middle term of a geometric progression ($a : g = g : b$).'
+    story: 'The two-number case can be read off a classical semicircle figure going back to Greek geometry, where the radius (the arithmetic mean) is never shorter than the half-chord (the geometric mean). Augustin-Louis Cauchy gave a famous proof for any number of terms in his 1821 *Cours d''analyse*, using an unusual forward-and-backward induction. As this lesson shows, Jensen''s inequality for $\log$ proves it in one line.'
+  - term: 'Linear programming'
+    era: '1939–1947'
+    name: '"Programming" here means planning or scheduling, as in a military "program" of activities, not writing computer code. The name was settled in the late 1940s by George Dantzig and Tjalling Koopmans.'
+    story: 'Leonid Kantorovich (1912–1986) formulated such problems in 1939 to plan production in Soviet industry, and George Dantzig (1914–2005) invented the simplex method in 1947 while working on planning for the U.S. Air Force. George Stigler''s 1945 "diet problem", the cheapest diet meeting nutritional needs, was an early test case. Because the feasible set is convex and the objective linear, a local optimum is global, which is what makes these problems reliably solvable.'
+  - term: 'Convex analysis'
+    era: '1950s–1970'
+    name: 'The study of convex sets and functions as a branch of mathematics in its own right, named after its central object.'
+    story: 'Werner Fenchel''s Princeton lecture notes of the early 1950s, *Convex Cones, Sets, and Functions*, developed the duality theory (now called Fenchel duality) that links convexity with optimization. R. Tyrrell Rockafellar''s 1970 book *Convex Analysis* made the field standard. Its results underpin the guarantees for convex losses such as least squares, logistic regression and SVMs.'
+realLife:
+  - icon: '📉'
+    title: 'Why volatility eats returns'
+    text: 'An investment that gains 50% one year and loses 50% the next has an average yearly return of 0% but ends at $1.5 \times 0.5 = 0.75$ of where it started, a typical yearly growth factor of $\sqrt{0.75} \approx 0.866$. That is Jensen''s inequality for the concave $\log$: $\mathbb{E}[\log(1 + r)] \le \log(1 + \mathbb{E}[r])$.'
+  - icon: '🚗'
+    title: 'Averaging fuel economy'
+    text: 'Drive 10 miles at 20 mpg and 10 miles at 60 mpg and you used $0.5 + 0.17 = 0.67$ gallons for 20 miles: 30 mpg, not 40. Fuel per mile is $1/x$, a convex function of mpg, so by Jensen the average of $1/x$ is at least $1/\bar x$.'
+  - icon: '🥗'
+    title: 'The cheapest healthy diet'
+    text: 'Choosing amounts of foods to meet calorie, protein and vitamin targets at the lowest cost is a linear program. Its feasible set is an intersection of half-spaces, hence convex, so any local optimum the solver finds is the true cheapest diet.'
+flashcards:
+  - front: 'Convex set'
+    back: 'A set $C$ such that for any $x, y \in C$ and $\theta \in [0, 1]$, the point $\theta x + (1 - \theta) y$ is also in $C$: every segment between two members stays inside.'
+  - front: 'Convex function (Jensen / chord definition)'
+    back: '$f(\theta x + (1 - \theta) y) \le \theta f(x) + (1 - \theta) f(y)$ for all $x, y$ and $\theta \in [0, 1]$: the chord lies on or above the graph.'
+  - front: 'First-order condition for convexity (differentiable $f$)'
+    back: '$f(y) \ge f(x) + \nabla f(x)^\top (y - x)$ for all $x, y$: every tangent plane is a global under-estimator.'
+  - front: 'Second-order condition for convexity (twice differentiable $f$)'
+    back: 'The Hessian is positive semidefinite everywhere: $\nabla^2 f(x) \succeq 0$, i.e. all its eigenvalues are $\ge 0$.'
+  - front: '$\mu$-strong convexity'
+    back: '$f(y) \ge f(x) + \nabla f(x)^\top (y - x) + \tfrac{\mu}{2} \Vert y - x \Vert^2$ with $\mu > 0$; for twice differentiable $f$, $\nabla^2 f \succeq \mu I$. Guarantees a unique minimizer.'
+  - front: 'Why convexity matters for optimization'
+    back: 'Every local minimum is a global minimum, and for differentiable convex $f$, $\nabla f(x) = 0$ is enough to certify a global minimum.'
+  - front: 'Jensen''s inequality (probabilistic form)'
+    back: 'For convex $f$: $f(\mathbb{E}[X]) \le \mathbb{E}[f(X)]$. For concave $f$ such as $\log$, the inequality flips.'
+  - front: 'Operations that preserve convexity'
+    back: 'Nonnegative weighted sums, composition with an affine map $f(Ax + b)$, pointwise maximum, and $h(g(x))$ with $h$ convex nondecreasing and $g$ convex.'
+quiz:
+  - q: 'Which function is **not** convex on all of $\mathbb{R}$?'
+    choices: ['$e^x$', '$\lvert x \rvert$', '$\sin x$', '$x^2 + 3x$']
+    answer: 2
+    explain: '$(\sin x)^{\prime\prime} = -\sin x$ is negative on $(0, \pi)$, so the graph bends downward there. The others have nonnegative second derivative ($e^x$, $2$) or are a norm ($\lvert x \rvert$).'
+  - q: 'What is the strong-convexity constant $\mu$ of $f(x, y) = x^2 + xy + y^2$ (the largest $\mu$ with $\nabla^2 f \succeq \mu I$)?'
+    numeric: 1
+    explain: 'The Hessian is $\begin{bmatrix} 2 & 1 \\ 1 & 2 \end{bmatrix}$ with eigenvalues $1$ and $3$. The smallest eigenvalue is $\mu = 1$.'
+  - q: 'Is $f(x, y) = x^2 + 3xy + y^2$ convex?'
+    choices: ['Yes, every entry of the Hessian is positive', 'No, its Hessian has a negative eigenvalue', 'Yes, it is a sum of squares', 'Only on the region $x, y \ge 0$']
+    answer: 1
+    explain: 'The Hessian $\begin{bmatrix} 2 & 3 \\ 3 & 2 \end{bmatrix}$ has eigenvalues $5$ and $-1$. Along $(1, -1)$, $f(t, -t) = -t^2$ curves down. Positive entries do not imply positive semidefinite.'
+  - q: '$X$ is $1$ or $3$ with probability $\tfrac12$ each. What is the Jensen gap $\mathbb{E}[X^2] - (\mathbb{E}[X])^2$?'
+    numeric: 1
+    explain: '$\mathbb{E}[X^2] = (1 + 9)/2 = 5$ and $(\mathbb{E}X)^2 = 2^2 = 4$, so the gap is $1$. For $f(x) = x^2$ the Jensen gap is exactly the variance, which is why it is never negative.'
+  - q: 'For a differentiable convex $f$ on $\mathbb{R}^n$, a point with $\nabla f(x^\star) = 0$ is…'
+    choices: ['possibly a saddle point', 'a local minimum, but maybe not global', 'the unique global minimizer', 'a global minimizer (not necessarily unique)']
+    answer: 3
+    explain: 'The first-order condition gives $f(y) \ge f(x^\star) + 0$ for every $y$. Uniqueness needs strict convexity: $f(x, y) = x^2$ is convex with a whole line of minimizers.'
+  - q: 'Which set is **not** guaranteed to be convex, for convex sets $A$ and $B$?'
+    choices: ['$A \cup B$', '$A \cap B$', '$\lbrace Mx : x \in A \rbrace$ for a matrix $M$', '$\lbrace x : \Vert x \Vert \le 1 \rbrace$']
+    answer: 0
+    explain: 'Two disjoint intervals form a union with a gap, so a segment between them leaves the set. Intersections and linear images of convex sets are convex, and norm balls are convex by the triangle inequality.'
+  - q: 'For which largest value of $a$ is $f(x, y) = x^2 + a\,xy + y^2$ still convex?'
+    numeric: 2
+    explain: 'The Hessian $\begin{bmatrix} 2 & a \\ a & 2 \end{bmatrix}$ has eigenvalues $2 \pm a$, which are both $\ge 0$ exactly when $\lvert a \rvert \le 2$. At $a = 2$, $f = (x + y)^2$: convex but not strictly.'
+exercises:
+  - id: jensen-violation
+    title: 'Hunting for convexity violations'
+    prompt: 'Implement `max_jensen_violation(f, dim, n_pairs=2000, seed=0)`. Using `rng = np.random.default_rng(seed)`, draw `n_pairs` pairs of points $x, y$ from a normal distribution with standard deviation $3$ in $\mathbb{R}^{dim}$ and a weight $\theta$ uniform on $[0, 1]$ for each pair. Return the largest value of $f(\theta x + (1 - \theta)y) - \theta f(x) - (1 - \theta) f(y)$ as a float. For a convex $f$ this is never meaningfully above $0$; a clearly positive value proves $f$ is not convex.'
+    starter: |
+      import numpy as np
+
+      def max_jensen_violation(f, dim, n_pairs=2000, seed=0):
+          rng = np.random.default_rng(seed)
+          # TODO: sample x, y, theta; return the max of f(mix) - (theta f(x) + (1-theta) f(y))
+          pass
+    solution: |
+      import numpy as np
+
+      def max_jensen_violation(f, dim, n_pairs=2000, seed=0):
+          rng = np.random.default_rng(seed)
+          worst = -np.inf
+          for _ in range(n_pairs):
+              x = rng.normal(scale=3.0, size=dim)
+              y = rng.normal(scale=3.0, size=dim)
+              t = rng.uniform()
+              gap = f(t * x + (1 - t) * y) - (t * f(x) + (1 - t) * f(y))
+              worst = max(worst, gap)
+          return float(worst)
+    test: |
+      import numpy as np
+      lse = lambda v: np.log(np.sum(np.exp(v)))
+      norm = lambda v: np.linalg.norm(v)
+      A = np.array([[2.0, 1.0, 0.0], [1.0, 2.0, 0.0], [0.0, 0.0, 0.5]])
+      quad = lambda v: v @ A @ v
+      for name, f in [('log-sum-exp', lse), ('norm', norm), ('PSD quadratic', quad)]:
+          v = max_jensen_violation(f, 3)
+          assert v is not None, "return a float"
+          assert v < 1e-9, f"{name} is convex, but you reported a violation of {v}"
+      net = lambda w: (w[0] * w[1] - 1.0) ** 2
+      assert max_jensen_violation(net, 2) > 0.1, "the tiny-network loss (w1*w2 - 1)^2 is not convex; you should find a clear violation"
+      wavy = lambda v: np.sum(np.sin(v))
+      assert max_jensen_violation(wavy, 2) > 0.1, "sum(sin(v)) is not convex; you should find a clear violation"
+  - id: logistic-hessian
+    title: 'The logistic loss has a PSD Hessian'
+    prompt: 'For the mean logistic loss $L(w) = \frac1n \sum_i \big[-y_i \log \sigma(x_i^\top w) - (1 - y_i)\log(1 - \sigma(x_i^\top w))\big]$ with labels in $\lbrace 0, 1 \rbrace$, implement `logistic_hessian(X, w)` returning $\frac1n X^\top \operatorname{diag}\big(s(1 - s)\big) X$ where $s = \sigma(Xw)$. `X` has shape `(n, d)`; return a `(d, d)` array. (The labels do not appear in the Hessian.)'
+    starter: |
+      import numpy as np
+
+      def logistic_hessian(X, w):
+          # TODO: s = sigmoid(X w); H = X^T diag(s (1 - s)) X / n
+          pass
+    solution: |
+      import numpy as np
+
+      def logistic_hessian(X, w):
+          n = X.shape[0]
+          s = 1.0 / (1.0 + np.exp(-(X @ w)))
+          weights = s * (1.0 - s)
+          return (X * weights[:, None]).T @ X / n
+    test: |
+      import numpy as np
+      X = np.array([[1.0, 2.0], [1.0, -1.0]])
+      H = logistic_hessian(X, np.zeros(2))
+      assert H is not None and np.shape(H) == (2, 2), "return a (d, d) array"
+      assert np.allclose(H, [[0.25, 0.125], [0.125, 0.625]]), f"at w = 0 every weight s(1-s) is 1/4; expected [[0.25,0.125],[0.125,0.625]], got {H}"
+      rng = np.random.default_rng(0)
+      X = rng.normal(size=(30, 4)); y = (rng.uniform(size=30) < 0.5).astype(float); w = rng.normal(size=4)
+      grad = lambda w: X.T @ (1 / (1 + np.exp(-(X @ w))) - y) / len(y)
+      H = logistic_hessian(X, w)
+      eps = 1e-6
+      num = np.column_stack([(grad(w + eps * e) - grad(w - eps * e)) / (2 * eps) for e in np.eye(4)])
+      assert np.allclose(H, num, atol=1e-7), "Hessian disagrees with finite differences of the gradient"
+      assert np.allclose(H, H.T), "the Hessian should be symmetric"
+      assert np.linalg.eigvalsh(H).min() > -1e-12, "the logistic-loss Hessian must be positive semidefinite"
+---
+
+## The big picture
+
+Optimization is easy when the landscape is a single bowl: wherever you start, going downhill takes you to the bottom, and once the slope is zero you are done. **Convex** functions are exactly the functions with this property. There are no false valleys to get stuck in, no saddles to stall on, and a zero gradient is a certificate that you have found the best possible answer.
+
+That is why so much of classical ML is built from convex pieces: least squares, ridge, lasso, logistic regression and SVMs all have convex losses, with guarantees to match. Deep networks are *not* convex, and understanding precisely what breaks (and what, surprisingly, still works) is a large part of modern optimization theory.
+
+<Demo name="gradient-descent" />
+
+The two bowls in the demo are convex, so gradient descent with a small enough step always reaches the star. The banana-shaped valley and the saddle-shaped surface are not convex: the path, the speed and (for the saddle) even the final destination depend on where you start.
+
+## Recap
+
+**Convex sets.** $C$ is convex if the segment between any two of its points stays inside: $\theta x + (1 - \theta) y \in C$ for all $x, y \in C$ and $\theta \in [0, 1]$. Examples: lines, half-spaces $\lbrace x : a^\top x \le b \rbrace$, norm balls, polyhedra, the set of positive semidefinite matrices. Intersections of convex sets are convex; unions usually are not.
+
+<KeyIdea title="Three equivalent definitions of a convex function">
+On a convex domain, the following are equivalent (the second needs $f$ differentiable, the third twice differentiable):
+
+1. **Chord (Jensen) form:** $f(\theta x + (1 - \theta) y) \le \theta f(x) + (1 - \theta) f(y)$ for all $x, y$ and $\theta \in [0, 1]$.
+2. **First-order form:** $f(y) \ge f(x) + \nabla f(x)^\top (y - x)$ for all $x, y$. Every tangent plane lies below the graph.
+3. **Second-order form:** $\nabla^2 f(x) \succeq 0$ for all $x$, i.e. the Hessian has no negative eigenvalues anywhere.
+
+**Strictly convex** means strict inequality in (1) for $x \neq y$ and $\theta \in (0, 1)$. **$\mu$-strongly convex** means $f(y) \ge f(x) + \nabla f(x)^\top (y - x) + \tfrac{\mu}{2}\Vert y - x \Vert^2$, equivalently $\nabla^2 f \succeq \mu I$: the function curves up at least as fast as a quadratic.
+</KeyIdea>
+
+<KeyIdea title="Local is global">
+If $f$ is convex, every local minimum is a global minimum, and the set of minimizers is convex. If $f$ is differentiable, $\nabla f(x^\star) = 0$ alone certifies that $x^\star$ is a global minimizer. Strict convexity makes the minimizer unique (if one exists), and strong convexity guarantees that it exists and is unique.
+</KeyIdea>
+
+**Jensen's inequality.** The chord form extends from two points to any average: for convex $f$ and a random variable $X$,
+
+$$
+f(\mathbb{E}[X]) \le \mathbb{E}[f(X)] .
+$$
+
+For concave $f$ the inequality flips. Example: if $X$ is $1$ or $4$ with equal probability, then $\mathbb{E}[\log X] = \tfrac12 \log 4 \approx 0.693$ while $\log \mathbb{E}[X] = \log 2.5 \approx 0.916$. The log of an average beats the average of logs.
+
+**Building convex functions.** Instead of checking Hessians every time, combine known convex pieces with rules that preserve convexity:
+
+| Rule | Example |
+|---|---|
+| nonnegative weighted sum | data loss $+\ \lambda \Vert w \Vert^2$ |
+| composition with an affine map, $f(Ax + b)$ | $\Vert Xw - y \Vert^2$, $\log(1 + e^{-y\, x^\top w})$ in $w$ |
+| pointwise maximum | hinge $\max(0, 1 - t)$, ReLU $\max(0, x)$ |
+| $h(g(x))$, $h$ convex nondecreasing, $g$ convex | $e^{g(x)}$, $\log(1 + e^{g(x)})$ |
+| every norm | $\Vert x \Vert_1$, $\Vert x \Vert_2$, $\Vert x \Vert_\infty$ |
+
+Products, differences, minima and general compositions of convex functions do **not** preserve convexity.
+
+**Why it pays off.** For smooth convex losses gradient descent provably reaches the optimum. If $f$ is also $L$-smooth (gradient is $L$-Lipschitz) and $\mu$-strongly convex, gradient descent with step $1/L$ shrinks $f(x_k) - f^\star$ by a factor of at least $1 - \mu/L$ per step: linear convergence governed by the condition number $L/\mu$. Without strong convexity the guaranteed rate drops to $O(1/k)$.
+
+<Pitfall title="Convex versus concave, and maximizing versus minimizing">
+Maximizing a concave function is the same problem as minimizing a convex one. The log-likelihood of logistic regression is **concave**, so its negative (the cross-entropy loss) is **convex**. Mixing up the two signs leads to "the loss is concave, so gradient descent fails" style confusion. Also, convexity is a property **with respect to particular variables**: the logistic loss is convex in the weights $w$, but a network's loss is not convex in all of its layer weights jointly.
+</Pitfall>
+
+<Pitfall title="A minimizer might not exist">
+Strict convexity promises *at most one* minimizer, not that one exists. $f(x) = e^x$ is strictly convex on $\mathbb{R}$ but has no minimum; it just keeps decreasing toward $0$. The same happens to unregularized logistic regression on linearly separable data: the loss can be pushed toward $0$ forever by scaling up $w$. Adding $\lambda \Vert w \Vert^2$ makes the loss strongly convex and fixes it.
+</Pitfall>
+
+## Worked examples
+
+<Example title="Testing quadratics with the Hessian">
+- $f(x, y) = x^2 + xy + y^2$ has Hessian $\begin{bmatrix} 2 & 1 \\ 1 & 2 \end{bmatrix}$ with eigenvalues $1$ and $3$. It is positive definite everywhere, so $f$ is **strongly convex** with $\mu = 1$.
+- $g(x, y) = x^2 + 3xy + y^2$ has Hessian $\begin{bmatrix} 2 & 3 \\ 3 & 2 \end{bmatrix}$ with eigenvalues $5$ and $-1$. It is **not convex**: along $(1, -1)$, $g(t, -t) = -t^2$.
+
+The only difference is the size of the cross term. All entries being positive tells you nothing; the eigenvalues do.
+</Example>
+
+<Example title="The logistic loss is convex in the weights">
+With labels $y \in \lbrace -1, +1 \rbrace$, the per-example loss is $\ell(w) = \log(1 + e^{-y\, x^\top w})$. Write it as $\phi(t)$ with $\phi(t) = \log(1 + e^{-t})$ and $t = y\, x^\top w$.
+
+- $\phi^{\prime}(t) = -\sigma(-t)$ and $\phi^{\prime\prime}(t) = \sigma(t)(1 - \sigma(t)) \ge 0$, so $\phi$ is convex.
+- $t$ is an affine (in fact linear) function of $w$, and composing with an affine map preserves convexity.
+- The mean over examples is a nonnegative weighted sum.
+
+So the training loss is convex. Directly, its Hessian is $\frac1n \sum_i \sigma_i(1 - \sigma_i)\, x_i x_i^\top$, a nonnegative combination of rank-one PSD matrices. Any $w$ with zero gradient is a global minimizer.
+</Example>
+
+<Example title="A two-parameter network that is not convex">
+Fit $y = x$ with the "network" $\hat y = w_2 w_1 x$ on a single example $x = 1$, $y = 1$. The loss is $f(w_1, w_2) = (w_1 w_2 - 1)^2$.
+
+Both $(1, 1)$ and $(-1, -1)$ give a perfect fit, $f = 0$. Their midpoint is $(0, 0)$, where $f = 1$. The chord form would demand $f(0, 0) \le \tfrac12 \cdot 0 + \tfrac12 \cdot 0 = 0$, which fails, so $f$ is not convex.
+
+The cause is **symmetry**: flipping the sign of both weights (or, in a real network, permuting hidden units) gives a different parameter vector with the same function. Any loss with several isolated, separated minima of equal value cannot be convex, because the segment between two of them must rise somewhere.
+</Example>
+
+## Where it shows up in ML
+
+<MLConnection>
+- **Convex losses for linear models.** Least squares, ridge ($\Vert Xw - y \Vert^2 + \lambda \Vert w \Vert^2$), lasso ($+\ \lambda \Vert w \Vert_1$), logistic regression, softmax regression and the SVM hinge loss are all convex in the weights. That is why they come with global optimality guarantees, why different solvers agree on the answer, and why their tuning is far less finicky than for deep nets.
+- **Regularization buys strong convexity.** Adding $\tfrac{\lambda}{2} \Vert w \Vert^2$ shifts every Hessian eigenvalue up by $\lambda$, so the minimizer becomes unique and gradient descent converges linearly.
+- **Jensen's inequality and the ELBO.** In variational inference and VAEs, $\log p(x) = \log \mathbb{E}_{q(z)}[p(x, z)/q(z)] \ge \mathbb{E}_{q(z)}[\log p(x, z) - \log q(z)]$, because $\log$ is concave. The right side is the evidence lower bound that VAEs maximize. The same inequality shows KL divergence is nonnegative and underlies the EM algorithm.
+- **Non-convexity of deep learning.** Hidden-unit permutations and sign or scale symmetries create many equivalent minima, so network losses are non-convex. In practice, wide overparameterized nets trained with SGD still find good solutions: most bad critical points are saddles that noisy gradient steps escape, and many minima are connected by low-loss paths.
+- **Convex surrogates.** The 0-1 classification loss is non-convex and has zero gradient almost everywhere, so we train on convex upper bounds such as the hinge or logistic loss instead.
+</MLConnection>
+
+## Going deeper
+
+<DeepDive title="Proof: for convex functions, local minima are global">
+Suppose $x^\star$ is a local minimum of a convex $f$ but some $y$ has $f(y) < f(x^\star)$. For any $\theta \in (0, 1]$, the point $z_\theta = \theta y + (1 - \theta) x^\star$ satisfies, by the chord form,
+
+$$
+f(z_\theta) \le \theta f(y) + (1 - \theta) f(x^\star) < f(x^\star).
+$$
+
+As $\theta \to 0$, $z_\theta$ gets arbitrarily close to $x^\star$, so there are points in every neighborhood of $x^\star$ with smaller value. That contradicts $x^\star$ being a local minimum. Hence no such $y$ exists.
+
+**Uniqueness under strict convexity.** If $x_1 \neq x_2$ were both global minimizers with value $m$, strict convexity would give $f(\tfrac12 x_1 + \tfrac12 x_2) < \tfrac12 m + \tfrac12 m = m$, contradicting minimality.
+
+**Zero gradient suffices.** With the first-order form, $\nabla f(x^\star) = 0$ gives $f(y) \ge f(x^\star)$ for every $y$ in one line.
+</DeepDive>
+
+<DeepDive title="Why the Hessian test works">
+Restrict $f$ to a line: $g(t) = f(x + t d)$. A function is convex exactly when its restriction to every line is convex, because the chord inequality only ever involves points on one line. By the chain rule, $g^{\prime\prime}(t) = d^\top \nabla^2 f(x + t d)\, d$.
+
+- If $\nabla^2 f \succeq 0$ everywhere, then $g^{\prime\prime} \ge 0$, so each $g$ has a nondecreasing derivative, which makes it lie above its tangent lines and below its chords: convex.
+- Conversely, if $d^\top \nabla^2 f(x)\, d < 0$ for some $x$ and $d$, then $g^{\prime\prime}(0) < 0$ and $g$ is strictly concave near $0$, so a short chord around $t = 0$ lies *below* the graph: not convex.
+
+The same argument with $g^{\prime\prime} \ge \mu \Vert d \Vert^2$ gives the Hessian test for strong convexity.
+</DeepDive>
+
+<DeepDive title="Jensen's inequality from the first-order condition">
+Let $f$ be convex and differentiable, and put $m = \mathbb{E}[X]$. The tangent plane at $m$ lies below $f$ everywhere:
+
+$$
+f(X) \ge f(m) + \nabla f(m)^\top (X - m).
+$$
+
+Take expectations of both sides. The last term averages to $\nabla f(m)^\top (\mathbb{E}[X] - m) = 0$, leaving $\mathbb{E}[f(X)] \ge f(\mathbb{E}[X])$. The gap $\mathbb{E}[f(X)] - f(\mathbb{E}X)$ is larger when $X$ is more spread out and $f$ more curved; for $f(x) = x^2$ it is exactly $\operatorname{Var}(X)$. In the ELBO, the gap is exactly $\operatorname{KL}(q(z) \Vert p(z \mid x))$, which is why a better approximate posterior gives a tighter bound.
+</DeepDive>
+
+## Practice problems
+
+<Problem level="warm-up">
+Which of these are convex on the stated domain? (a) $e^{2x}$ on $\mathbb{R}$, (b) $-\log x$ on $x > 0$, (c) $x^3$ on $\mathbb{R}$, (d) $\lvert x - 3 \rvert$ on $\mathbb{R}$, (e) $\max(x, 0)$ on $\mathbb{R}$.
+
+<Hint>Use second derivatives for the smooth ones and the composition rules for the rest.</Hint>
+<Solution>
+(a) Convex: second derivative $4e^{2x} > 0$. (b) Convex: second derivative $1/x^2 > 0$; $-\log$ is the negative of a concave function. (c) **Not** convex on $\mathbb{R}$: $6x < 0$ for $x < 0$ (it is convex only on $x \ge 0$). (d) Convex: a norm composed with an affine map. (e) Convex: a pointwise maximum of two linear functions, so ReLU itself is convex. (A network is non-convex in its *weights* for other reasons.)
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Show that $f(x, y) = e^{x + y} + x^2$ is strictly convex on $\mathbb{R}^2$.
+
+<Hint>Compute the Hessian; for a $2 \times 2$ symmetric matrix, positive trace and positive determinant mean positive definite.</Hint>
+<Solution>
+With $s = e^{x + y}$,
+
+$$
+\nabla^2 f = \begin{bmatrix} s + 2 & s \\ s & s \end{bmatrix}, \qquad \det = (s + 2)s - s^2 = 2s > 0, \qquad \operatorname{tr} = 2s + 2 > 0 .
+$$
+
+Both eigenvalues are positive at every point, so the Hessian is positive definite everywhere and $f$ is strictly convex. (It is not strongly convex: as $x + y \to -\infty$ the smaller eigenvalue tends to $0$.)
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Show that the ridge loss $L(w) = \Vert Xw - y \Vert^2 + \lambda \Vert w \Vert^2$ with $\lambda > 0$ is strongly convex with $\mu \ge 2\lambda$, whatever $X$ is.
+
+<Solution>
+$\nabla^2 L = 2X^\top X + 2\lambda I$. For any $v$, $v^\top \nabla^2 L\, v = 2\Vert Xv \Vert^2 + 2\lambda \Vert v \Vert^2 \ge 2\lambda \Vert v \Vert^2$, so $\nabla^2 L \succeq 2\lambda I$. The precise constant is $\mu = 2\lambda_{\min}(X^\top X) + 2\lambda$, which equals $2\lambda$ when $X^\top X$ is singular (for example when there are more features than examples). Either way the minimizer exists and is unique.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Prove directly from the chord definition that if $f_1$ and $f_2$ are convex, then $g(x) = \max(f_1(x), f_2(x))$ is convex. Conclude that the hinge loss $\max(0, 1 - y\, w^\top x)$ is convex in $w$.
+
+<Solution>
+Fix $x, y$ and $\theta \in [0, 1]$, and let $z = \theta x + (1 - \theta)y$. For each $i$,
+
+$$
+f_i(z) \le \theta f_i(x) + (1 - \theta) f_i(y) \le \theta g(x) + (1 - \theta) g(y).
+$$
+
+Since both $f_1(z)$ and $f_2(z)$ are below the right-hand side, so is their maximum $g(z)$. For the hinge loss, $0$ and $1 - y\, w^\top x$ are both affine (hence convex) in $w$, so their maximum is convex in $w$.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Use Jensen's inequality with the concave function $\log$ to prove the AM–GM inequality $\frac{a + b}{2} \ge \sqrt{ab}$ for $a, b > 0$.
+
+<Hint>Apply Jensen to a random variable that is $a$ or $b$ with probability $\tfrac12$ each.</Hint>
+<Solution>
+For concave $\log$, Jensen gives $\log \mathbb{E}[X] \ge \mathbb{E}[\log X]$, i.e.
+
+$$
+\log \frac{a + b}{2} \ge \frac{\log a + \log b}{2} = \log \sqrt{ab} .
+$$
+
+Since $\log$ is increasing, $\frac{a + b}{2} \ge \sqrt{ab}$, with equality only when $a = b$. With $a = 1$ and $b = 4$: $2.5 \ge 2$.
+</Solution>
+</Problem>
+
+<Problem level="challenge">
+For the tiny-network loss $f(w_1, w_2) = (w_1 w_2 - 1)^2$, find **all** critical points and classify them using the Hessian. What does the set of global minima look like, and why is that impossible for a strictly convex function?
+
+<Hint>$\nabla f = 2(w_1 w_2 - 1)\,(w_2,\ w_1)$. Either the first factor or the vector is zero.</Hint>
+<Solution>
+$\nabla f = 0$ requires either $w_1 w_2 = 1$ or $w_1 = w_2 = 0$.
+
+- **The hyperbola $w_1 w_2 = 1$:** $f = 0$ there, so every point on it is a global minimum.
+- **The origin:** the Hessian is
+
+$$
+\nabla^2 f = \begin{bmatrix} 2w_2^2 & 4w_1 w_2 - 2 \\ 4 w_1 w_2 - 2 & 2w_1^2 \end{bmatrix} \;\Rightarrow\; \nabla^2 f(0, 0) = \begin{bmatrix} 0 & -2 \\ -2 & 0 \end{bmatrix},
+$$
+
+with eigenvalues $\pm 2$: a **saddle** with $f = 1$. Along $(1, 1)$ the loss goes down toward the good solutions; along $(1, -1)$ it goes up.
+
+The minimizers form a hyperbola with two separate branches. For a convex function the set of minimizers must be convex (a segment between two minimizers consists of minimizers), and for a strictly convex function it has at most one point. A disconnected curve fails both, so $f$ cannot be convex. This "valley of equivalent solutions plus saddles in between" picture is a small-scale model of deep-network landscapes.
+</Solution>
+</Problem>

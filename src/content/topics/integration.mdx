@@ -1,0 +1,419 @@
+---
+title: 'Integration'
+tier: foundations
+area: 'Calculus'
+order: 9
+summary: 'Antiderivatives, the fundamental theorem, substitution, integration by parts, the Gaussian integral and numerical integration: the tools behind every probability, expectation and normalizing constant.'
+minutes: 50
+prerequisites: [limits-and-derivatives]
+origins:
+  - term: 'Method of exhaustion: area as a sum of pieces'
+    era: '4th century BCE – c. 1000'
+    name: 'Named in the 17th century for how it works: a shape is "exhausted" by filling it with ever more polygons whose areas are known.'
+    story: 'Eudoxus of Cnidus (4th century BCE) developed the method, and Archimedes used it brilliantly, showing for instance that a parabolic segment has $\tfrac43$ the area of a certain inscribed triangle. In 3rd-century China Liu Hui approximated the circle and $\pi$ with polygons of more and more sides, and around 1000 Ibn al-Haytham summed fourth powers to find the volume of a paraboloid. These are early versions of the idea behind Riemann sums: integration as adding up many thin pieces.'
+  - term: 'Integral sign $\int$'
+    era: '1675; 1690'
+    name: 'The $\int$ is an elongated S, the long s of Latin *summa* ("sum"), chosen by Leibniz in a manuscript of 29 October 1675. The word "integral", from Latin *integer* ("whole"), was first used in print by Jacob Bernoulli in 1690, though his brother Johann also claimed it.'
+    story: 'Leibniz pictured an integral as a sum of infinitely many infinitely thin strips $f(x)\,dx$, and his notation records exactly that picture. He first called the subject *calculus summatorius* but adopted the Bernoullis'' *calculus integralis*. The notation for limits of integration, $\int_a^b$, was introduced later by Joseph Fourier, around 1820.'
+  - term: 'Fundamental theorem of calculus'
+    era: '1668–1823'
+    name: 'Called "fundamental" because it links the two halves of calculus, rates of change and accumulated area, showing that they are inverse operations.'
+    story: 'Geometric forms of the theorem were published by James Gregory (1668) and by Isaac Barrow, Newton''s predecessor as Lucasian Professor at Cambridge (1670). Newton and Leibniz grasped its power: to find an area, look for a function whose derivative is the curve, which turned laborious summation into a mechanical procedure. Augustin-Louis Cauchy gave the first rigorous proof for continuous functions in 1823.'
+  - term: 'Riemann sum $\sum_i f(x_i)\,\Delta x_i$'
+    era: '1823; 1854'
+    name: 'Named after Bernhard Riemann (1826–1866), the German mathematician also known for Riemannian geometry and the Riemann hypothesis. Cauchy had already used limits of such sums for continuous functions.'
+    story: 'Riemann defined the integral as a limit of these sums in his 1854 habilitation thesis on trigonometric series, published only in 1868 after his death. His definition handled functions with many discontinuities and came with a criterion for deciding which functions can be integrated. In 1902 Henri Lebesgue gave a more powerful definition, the one on which modern probability theory is built.'
+  - term: 'Gaussian integral $\int_{-\infty}^{\infty} e^{-x^2}\,dx = \sqrt{\pi}$'
+    era: '1733–1809'
+    name: 'Named after Carl Friedrich Gauss (1777–1855), who used the normal curve for errors of measurement in 1809. A Stigler''s-law case: Abraham de Moivre met the curve in 1733 and Pierre-Simon Laplace evaluated the integral in 1774, as Gauss himself acknowledged.'
+    story: 'De Moivre found the bell curve as an approximation to binomial probabilities for many coin tosses, with the constant $\sqrt{2\pi}$ supplied by James Stirling''s work. Laplace computed the integral explicitly in 1774. Gauss derived the normal distribution from the assumption that the average of measurements is the most probable value, and used it for astronomy and least squares. The squaring-and-polar-coordinates proof is usually credited to Siméon Denis Poisson.'
+  - term: 'Monte Carlo integration'
+    era: '1946–1949'
+    name: 'Named after the Monte Carlo casino in Monaco: the code name was suggested by Nicholas Metropolis because Stanislaw Ulam''s uncle liked to gamble there.'
+    story: 'In 1946 Ulam, recovering from an illness and playing solitaire, wondered whether he could estimate his chances of winning by playing many random games instead of computing them. With John von Neumann he turned this into a method for neutron-diffusion problems at Los Alamos, run on the early ENIAC computer, and Metropolis and Ulam published it in 1949. A famous precursor is Buffon''s needle problem (1777), whose answer involves $\pi$ and was later used to estimate $\pi$ by experiment.'
+realLife:
+  - icon: '🚆'
+    title: 'Distance from a speed graph'
+    text: 'A train speeding up steadily from 0 to 30 m/s over a minute has $v(t) = 0.5t$, so it covers $\int_0^{60} 0.5t\,dt = 900$ m. That is the area of the triangle under its speed graph.'
+  - icon: '☀️'
+    title: 'A solar panel''s daily energy'
+    text: 'In a simple model, a rooftop array produces $P(t) = 4\sin(\pi t/12)$ kW over 12 hours of daylight. Its daily energy is $\int_0^{12} P(t)\,dt = 96/\pi \approx 30.6$ kWh, and your electricity meter likewise integrates power over time.'
+  - icon: '💊'
+    title: 'Drug exposure as an area'
+    text: 'Pharmacologists measure total exposure to a drug as the area under the blood-concentration curve (AUC). For a concentration decaying as $C_0 e^{-kt}$, the improper integral is $\int_0^\infty C_0 e^{-kt}\,dt = C_0/k$, e.g. 50 mg·h/L for $C_0 = 10$ mg/L and $k = 0.2$ per hour.'
+  - icon: '🍦'
+    title: 'Volume of an ice-cream cone'
+    text: 'Stack thin circular slices of radius $rx/h$ and integrate: $\int_0^h \pi (rx/h)^2\,dx = \tfrac13\pi r^2 h$. A cone with a 3 cm radius and 12 cm height holds $36\pi \approx 113$ cm³.'
+flashcards:
+  - front: 'Fundamental theorem of calculus'
+    back: 'If $F'' = f$ on $[a, b]$ (and $f$ is continuous), then $\int_a^b f(x)\,dx = F(b) - F(a)$. Also $\frac{d}{dx}\int_a^x f(t)\,dt = f(x)$.'
+  - front: 'Substitution rule'
+    back: '$\int f(g(x))\, g''(x)\,dx = \int f(u)\,du$ with $u = g(x)$. For definite integrals, change the limits to $g(a)$ and $g(b)$.'
+  - front: 'Integration by parts'
+    back: '$\int u\,dv = uv - \int v\,du$ (the product rule run backwards).'
+  - front: 'The Gaussian integral'
+    back: '$\int_{-\infty}^{\infty} e^{-x^2}\,dx = \sqrt{\pi}$, hence $\int_{-\infty}^{\infty} e^{-(x-\mu)^2/(2\sigma^2)}\,dx = \sigma\sqrt{2\pi}$.'
+  - front: 'When does $\int_1^\infty x^{-p}\,dx$ converge?'
+    back: 'Exactly when $p > 1$ (value $\frac{1}{p-1}$). In contrast, $\int_0^1 x^{-p}\,dx$ converges exactly when $p < 1$.'
+  - front: 'Expectation of $g(X)$ for a density $p$'
+    back: '$\mathbb{E}[g(X)] = \int g(x)\,p(x)\,dx$. Probabilities are the special case $g = \mathbb{1}_A$: $P(X \in A) = \int_A p(x)\,dx$.'
+  - front: 'Normalizing constant'
+    back: 'If $p(x) \propto \tilde p(x)$, then $p(x) = \tilde p(x)/Z$ with $Z = \int \tilde p(x)\,dx$, so that $p$ integrates to $1$.'
+  - front: 'Error of the composite trapezoid rule with step $h$'
+    back: '$O(h^2)$ for smooth $f$: halving $h$ cuts the error by about $4$.'
+  - front: 'Error of plain Monte Carlo integration with $N$ samples'
+    back: '$\sigma/\sqrt{N}$, where $\sigma$ is the standard deviation of the integrand under the sampling distribution. The rate does **not** depend on the dimension.'
+quiz:
+  - q: 'Compute $\int_0^2 3x^2\,dx$.'
+    numeric: 8
+    explain: 'An antiderivative is $x^3$, so the integral is $2^3 - 0^3 = 8$.'
+  - q: 'Compute $\int_0^1 x e^x\,dx$.'
+    numeric: 1
+    explain: 'By parts with $u = x$, $dv = e^x dx$: $\big[x e^x\big]_0^1 - \int_0^1 e^x\,dx = e - (e - 1) = 1$.'
+  - q: 'For which $p$ does $\int_1^\infty \frac{1}{x^p}\,dx$ converge?'
+    choices: ['$p > 1$', '$p \ge 1$', '$p > 0$', '$p < 1$']
+    answer: 0
+    explain: 'For $p \ne 1$ the antiderivative is $\frac{x^{1-p}}{1-p}$, which stays bounded as $x \to \infty$ only if $p > 1$. The borderline $p = 1$ gives $\ln x \to \infty$, so it diverges.'
+  - q: 'For which constant $c$ is $p(x) = c\,x(1 - x)$ on $[0, 1]$ a probability density?'
+    numeric: 6
+    explain: '$\int_0^1 (x - x^2)\,dx = \tfrac12 - \tfrac13 = \tfrac16$, so $c = 6$.'
+  - q: 'How does the error of plain Monte Carlo integration scale with the number of samples $N$?'
+    choices: ['$O(1/N)$', '$O(1/N^2)$', '$O(e^{-N})$', '$O(1/\sqrt{N})$']
+    answer: 3
+    explain: 'The estimate is an average of $N$ independent terms, so its standard deviation is $\sigma/\sqrt{N}$. To gain one more decimal digit you need $100$ times as many samples.'
+  - q: 'An exponential random variable has density $2e^{-2x}$ for $x \ge 0$. What is $\mathbb{E}[X]$?'
+    numeric: 0.5
+    explain: '$\int_0^\infty x \cdot \lambda e^{-\lambda x}\,dx = 1/\lambda$ by parts, so with $\lambda = 2$ the mean is $0.5$.'
+  - q: 'What is $\int_{-\infty}^{\infty} e^{-x^2}\,dx$?'
+    choices: ['$1$', '$\sqrt{\pi}$', '$\sqrt{2\pi}$', '$\pi$']
+    answer: 1
+    explain: 'The Gaussian integral is $\sqrt\pi$. The tempting $\sqrt{2\pi}$ belongs to $e^{-x^2/2}$, the exponent used in the normal density.'
+exercises:
+  - id: trapezoid-rule
+    title: 'The composite trapezoid rule'
+    prompt: 'Implement `trapezoid(f, a, b, n)` that approximates $\int_a^b f(x)\,dx$ with $n$ equal sub-intervals: with $h = (b - a)/n$ and grid points $x_0, \dots, x_n$, return $h\left(\tfrac12 f(x_0) + f(x_1) + \dots + f(x_{n-1}) + \tfrac12 f(x_n)\right)$. Assume `f` is vectorized; use `np.linspace` and do not call `np.trapz` or `np.trapezoid`.'
+    starter: |
+      import numpy as np
+
+      def trapezoid(f, a, b, n):
+          # TODO: build the n + 1 grid points, evaluate f, apply the weights
+          pass
+
+      print(trapezoid(lambda x: x ** 2, 0.0, 1.0, 4))  # 0.34375
+    solution: |
+      import numpy as np
+
+      def trapezoid(f, a, b, n):
+          x = np.linspace(a, b, n + 1)
+          y = f(x)
+          h = (b - a) / n
+          return float(h * (0.5 * y[0] + y[1:-1].sum() + 0.5 * y[-1]))
+
+      print(trapezoid(lambda x: x ** 2, 0.0, 1.0, 4))  # 0.34375
+    test: |
+      import numpy as np
+      r = trapezoid(lambda x: x ** 2, 0.0, 1.0, 4)
+      assert r is not None, "trapezoid returned None"
+      assert abs(r - 0.34375) < 1e-12, f"x^2 on [0, 1] with n = 4 should give 0.34375, got {r}"
+      assert abs(trapezoid(lambda x: x ** 2, 0.0, 1.0, 2) - 0.375) < 1e-12, "n = 2 should give 0.375"
+      assert abs(trapezoid(lambda x: 3 * x + 1, 0.0, 2.0, 1) - 8.0) < 1e-12, "the rule is exact for straight lines"
+      assert abs(trapezoid(np.sin, 0.0, np.pi, 1000) - 2.0) < 1e-5, "integral of sin over [0, pi] should be 2"
+      e1 = 2.0 - trapezoid(np.sin, 0.0, np.pi, 10)
+      e2 = 2.0 - trapezoid(np.sin, 0.0, np.pi, 20)
+      assert 3.9 < e1 / e2 < 4.1, f"halving h should cut the error by about 4 (got ratio {e1 / e2:.3f})"
+  - id: monte-carlo-integration
+    title: 'Monte Carlo integration'
+    prompt: 'Implement `mc_integrate(f, a, b, n, seed=0)`: draw $n$ points $U_i$ uniformly on $[a, b]$ with `np.random.default_rng(seed)`, and return $(b - a)\cdot\frac1n\sum_i f(U_i)$ as a float. This works because $\int_a^b f(x)\,dx = (b - a)\,\mathbb{E}[f(U)]$ for $U \sim \operatorname{Uniform}(a, b)$.'
+    starter: |
+      import numpy as np
+
+      def mc_integrate(f, a, b, n, seed=0):
+          rng = np.random.default_rng(seed)
+          # TODO: sample uniformly on [a, b], average f, scale by the length
+          pass
+
+      print(mc_integrate(lambda x: 4 / (1 + x ** 2), 0.0, 1.0, 100_000))  # close to pi
+    solution: |
+      import numpy as np
+
+      def mc_integrate(f, a, b, n, seed=0):
+          rng = np.random.default_rng(seed)
+          u = rng.uniform(a, b, size=n)
+          return float((b - a) * np.mean(f(u)))
+
+      print(mc_integrate(lambda x: 4 / (1 + x ** 2), 0.0, 1.0, 100_000))  # close to pi
+    test: |
+      import numpy as np
+      r = mc_integrate(lambda x: 4 / (1 + x ** 2), 0.0, 1.0, 200_000)
+      assert r is not None, "mc_integrate returned None"
+      assert abs(r - np.pi) < 0.01, f"the integral of 4/(1+x^2) on [0, 1] is pi, got {r}"
+      r2 = mc_integrate(lambda x: 3 * x ** 2, 0.0, 2.0, 200_000)
+      assert abs(r2 - 8.0) < 0.1, f"the integral of 3x^2 on [0, 2] is 8, got {r2} (did you scale by b - a?)"
+      assert mc_integrate(np.cos, 0.0, 1.0, 1000, seed=3) == mc_integrate(np.cos, 0.0, 1.0, 1000, seed=3), "same seed must give the same estimate"
+      assert abs(mc_integrate(lambda x: np.ones_like(x), -1.0, 4.0, 10) - 5.0) < 1e-12, "a constant 1 should integrate to the interval length"
+---
+
+## The big picture
+
+Differentiation zooms in; integration **adds up**. $\int_a^b f(x)\,dx$ accumulates infinitely many thin slices $f(x)\,dx$, which you can picture as the signed area under the curve. The surprise that makes calculus work is that adding up and differentiating are inverse operations, so many integrals can be computed by finding a function whose derivative you already know.
+
+In ML, integrals are everywhere you have a continuous random variable: a probability is an area under a density, an expectation is a weighted integral, and the normalizing constant that makes a density integrate to $1$ is itself an integral. When those integrals have no closed form, which is the usual case in high dimensions, you are in the land of Monte Carlo, MCMC and variational inference.
+
+## Recap
+
+### Antiderivatives
+
+$F$ is an **antiderivative** of $f$ if $F' = f$. It is only determined up to a constant, so $\int f(x)\,dx = F(x) + C$.
+
+| $f(x)$ | $\int f(x)\,dx$ |
+|---|---|
+| $x^n$ ($n \ne -1$) | $\frac{x^{n+1}}{n+1} + C$ |
+| $\frac1x$ | $\ln \lvert x \rvert + C$ |
+| $e^{ax}$ | $\frac{1}{a} e^{ax} + C$ |
+| $\sin x$, $\cos x$ | $-\cos x + C$, $\sin x + C$ |
+| $\frac{1}{1+x^2}$ | $\arctan x + C$ |
+| $\sigma(x)$ | $\ln(1 + e^x) + C$ (softplus) |
+
+### Definite integrals and the fundamental theorem
+
+The definite integral is the limit of Riemann sums: chop $[a, b]$ into pieces of width $\Delta x$, add up $f(x_i)\,\Delta x$, and let $\Delta x \to 0$. Area below the $x$-axis counts as negative.
+
+<KeyIdea title="Fundamental theorem of calculus">
+If $f$ is continuous on $[a, b]$ and $F' = f$, then
+
+$$
+\int_a^b f(x)\,dx = F(b) - F(a) .
+$$
+
+Conversely, the running integral $A(x) = \int_a^x f(t)\,dt$ satisfies $A'(x) = f(x)$. Accumulating and differentiating undo each other.
+</KeyIdea>
+
+In probability: the CDF $F(x) = \int_{-\infty}^x p(t)\,dt$ has derivative $F'(x) = p(x)$, the density.
+
+### Two techniques
+
+**Substitution** (the chain rule backwards): if $u = g(x)$ then $du = g'(x)\,dx$, and
+
+$$
+\int_a^b f(g(x))\, g'(x)\,dx = \int_{g(a)}^{g(b)} f(u)\,du .
+$$
+
+**Integration by parts** (the product rule backwards):
+
+$$
+\int_a^b u\,dv = \big[uv\big]_a^b - \int_a^b v\,du .
+$$
+
+Choose $u$ to be the factor that gets simpler when differentiated (a polynomial, $\ln x$) and $dv$ the factor that is easy to integrate ($e^x$, $\sin x$).
+
+### Improper integrals
+
+When a limit of integration is infinite, or the integrand blows up, define the integral as a limit: $\int_1^\infty f = \lim_{b\to\infty}\int_1^b f$. It **converges** if the limit is finite. The key benchmarks:
+
+$$
+\int_1^\infty \frac{dx}{x^p} < \infty \iff p > 1, \qquad \int_0^1 \frac{dx}{x^p} < \infty \iff p < 1, \qquad \int_0^\infty e^{-\lambda x}\,dx = \frac1\lambda \ (\lambda > 0).
+$$
+
+<KeyIdea title="The Gaussian integral">
+$$
+\int_{-\infty}^{\infty} e^{-x^2}\,dx = \sqrt\pi
+\qquad\Longrightarrow\qquad
+\int_{-\infty}^{\infty} e^{-\frac{(x-\mu)^2}{2\sigma^2}}\,dx = \sigma\sqrt{2\pi} .
+$$
+
+That is exactly why the normal density carries the factor $\frac{1}{\sigma\sqrt{2\pi}}$. The function $e^{-x^2}$ has no elementary antiderivative, yet this definite integral has a closed form.
+</KeyIdea>
+
+### Numerical integration
+
+- **Trapezoid rule:** replace $f$ by straight segments on a grid with step $h$. Error $O(h^2)$ for smooth $f$, so halving $h$ cuts the error by about $4$.
+- **Monte Carlo:** $\int_a^b f(x)\,dx = (b - a)\,\mathbb{E}[f(U)]$ with $U$ uniform on $[a, b]$, so average $f$ at $N$ random points. More generally, $\mathbb{E}_p[g(X)] \approx \frac1N\sum_i g(x_i)$ with $x_i \sim p$. The error is about $\sigma/\sqrt N$ **in any dimension**.
+
+## Worked examples
+
+<Example title="Normalizing a density, then using it">
+Suppose $p(x) = c\, x^2(1 - x)$ on $[0, 1]$. Find $c$, $P(X \le \tfrac12)$ and $\mathbb{E}[X]$.
+
+**Normalize:** $\int_0^1 (x^2 - x^3)\,dx = \frac13 - \frac14 = \frac1{12}$, so $c = 12$.
+
+**Probability:**
+
+$$
+P\!\left(X \le \tfrac12\right) = 12\int_0^{1/2} (x^2 - x^3)\,dx = 12\left(\frac{1}{24} - \frac{1}{64}\right) = 12 \cdot \frac{5}{192} = \frac{5}{16} = 0.3125 .
+$$
+
+**Mean:** $\mathbb{E}[X] = 12\int_0^1 (x^3 - x^4)\,dx = 12\left(\frac14 - \frac15\right) = 0.6$.
+
+(This is the $\operatorname{Beta}(3, 2)$ distribution, and $0.6 = \frac{3}{3+2}$ matches its known mean.)
+</Example>
+
+<Example title="The mean of an exponential, by parts">
+For $p(x) = \lambda e^{-\lambda x}$ on $x \ge 0$, take $u = x$ and $dv = \lambda e^{-\lambda x}dx$, so $du = dx$ and $v = -e^{-\lambda x}$:
+
+$$
+\mathbb{E}[X] = \Big[-x e^{-\lambda x}\Big]_0^\infty + \int_0^\infty e^{-\lambda x}\,dx = 0 + \frac1\lambda = \frac1\lambda .
+$$
+
+The boundary term vanishes because $x e^{-\lambda x} \to 0$ as $x \to \infty$ (exponentials beat polynomials). For $\lambda = 2$, the mean is $0.5$.
+</Example>
+
+<Example title="The Gaussian normalizer, by substitution">
+Compute $Z = \int_{-\infty}^{\infty} e^{-(x-\mu)^2/(2\sigma^2)}\,dx$. Substitute $u = \frac{x - \mu}{\sigma\sqrt2}$, so $dx = \sigma\sqrt2\,du$ and the limits stay $\pm\infty$:
+
+$$
+Z = \sigma\sqrt2 \int_{-\infty}^{\infty} e^{-u^2}\,du = \sigma\sqrt2\cdot\sqrt\pi = \sigma\sqrt{2\pi}.
+$$
+
+So $\mathcal{N}(x;\mu,\sigma^2) = \frac{1}{\sigma\sqrt{2\pi}} e^{-(x-\mu)^2/(2\sigma^2)}$ integrates to $1$. Notice the factor $\sigma$: wider bells need a smaller peak to keep the area fixed.
+</Example>
+
+<Pitfall title="Forgetting to transform dx and the limits">
+In a substitution, $dx$ becomes $\frac{du}{g'(x)}$, and definite limits must become $g(a)$ and $g(b)$. Writing $\int_0^1 e^{x^2} 2x\,dx = \int_0^1 e^u\,du$ only works because $u = x^2$ happens to map $0 \mapsto 0$ and $1 \mapsto 1$; with $u = x^2 + 1$ the limits would be $1$ and $2$.
+</Pitfall>
+
+<Pitfall title="Integrating straight through a singularity">
+$\int_{-1}^{1} \frac{dx}{x^2}$ is **not** $\big[-\frac1x\big]_{-1}^{1} = -2$ (a positive function cannot have a negative integral). The integrand blows up at $0$, so split it there: each half is $\int_0^1 x^{-2}\,dx$, which diverges. The fundamental theorem needs $f$ continuous on the whole interval.
+</Pitfall>
+
+<Pitfall title="Density values are not probabilities">
+A density can exceed $1$: $\operatorname{Uniform}(0, 0.1)$ has density $10$. Only **areas** under $p$ are probabilities, and $P(X = x) = 0$ for any single point of a continuous variable.
+</Pitfall>
+
+## Where it shows up in ML
+
+<MLConnection>
+- **Probabilities and CDFs:** $P(a \le X \le b) = \int_a^b p(x)\,dx$. The ROC AUC is literally the area under a curve, usually computed with the trapezoid rule over the curve's points.
+- **Expectations are integrals:** the risk $\mathbb{E}_{(x,y)\sim p}[\ell(f(x), y)]$ is an integral over the data distribution; training replaces it with an average over samples, which is exactly Monte Carlo integration. The same goes for the ELBO in VAEs and for policy-gradient objectives in RL.
+- **Normalizing constants:** energy-based models, Boltzmann machines and Gibbs distributions write $p(x) = e^{-E(x)}/Z$ with $Z = \int e^{-E(x)}\,dx$. Softmax is the discrete version: its denominator is a sum instead of an integral. Computing or avoiding $Z$ drives a lot of method design (contrastive divergence, score matching, noise-contrastive estimation).
+- **Why marginal likelihoods are hard:** Bayesian inference needs $p(\mathcal D) = \int p(\mathcal D \mid \theta)\, p(\theta)\, d\theta$ over **all** parameters. Except in conjugate cases there is no closed form; a grid with $m$ points per axis costs $m^d$ evaluations (hopeless for $d$ in the thousands), and naive Monte Carlo from the prior has enormous variance because the likelihood is concentrated in a tiny region. This one integral is the reason MCMC, variational inference and the Laplace approximation exist.
+- **The reparameterization trick is a substitution:** $\mathbb{E}_{z \sim \mathcal{N}(\mu, \sigma^2)}[f(z)] = \mathbb{E}_{\varepsilon \sim \mathcal{N}(0,1)}[f(\mu + \sigma\varepsilon)]$. Changing variables moves the parameters out of the distribution and into the integrand, so gradients can flow through samples.
+- **Marginalization:** "integrating out" a latent variable, $p(x) = \int p(x \mid z)\,p(z)\,dz$, is how mixture models, VAEs and diffusion models define the density of the data.
+</MLConnection>
+
+## Going deeper
+
+<DeepDive title="Why the fundamental theorem holds">
+Let $A(x) = \int_a^x f(t)\,dt$. For a small $h$, $A(x + h) - A(x) = \int_x^{x+h} f(t)\,dt$ is the area of a thin strip of width $h$. Since $f$ is continuous, $f(t)$ stays within any tolerance $\varepsilon$ of $f(x)$ on that strip once $h$ is small, so the strip's area is between $(f(x) - \varepsilon)h$ and $(f(x) + \varepsilon)h$. Dividing by $h$:
+
+$$
+\frac{A(x + h) - A(x)}{h} \longrightarrow f(x) \quad \text{as } h \to 0,
+$$
+
+which says $A' = f$. Now if $F$ is any antiderivative, $F - A$ has derivative $0$ and is therefore a constant, and evaluating at $x = a$ (where $A(a) = 0$) shows the constant is $F(a)$. So $\int_a^b f = A(b) = F(b) - F(a)$.
+</DeepDive>
+
+<DeepDive title="The Gaussian integral via polar coordinates">
+Call $I = \int_{-\infty}^\infty e^{-x^2}\,dx$. The trick is to square it and read the square as a 2D integral:
+
+$$
+I^2 = \int_{-\infty}^\infty\!\int_{-\infty}^\infty e^{-(x^2 + y^2)}\,dx\,dy .
+$$
+
+Switch to polar coordinates, $x^2 + y^2 = r^2$ and $dx\,dy = r\,dr\,d\theta$ (the extra $r$ is the Jacobian):
+
+$$
+I^2 = \int_0^{2\pi}\!\int_0^\infty e^{-r^2}\, r\,dr\,d\theta = 2\pi \left[-\tfrac12 e^{-r^2}\right]_0^\infty = 2\pi \cdot \tfrac12 = \pi .
+$$
+
+Since $I > 0$, $I = \sqrt\pi$. The extra factor $r$ is what turns an impossible antiderivative into an easy one.
+</DeepDive>
+
+<DeepDive title="Grids versus Monte Carlo: the curse of dimensionality">
+A tensor-product grid with $m$ points per axis in $d$ dimensions has $N = m^d$ points, so its spacing is $h \sim N^{-1/d}$. The trapezoid rule's $O(h^2)$ error becomes $O(N^{-2/d})$: excellent in 1D, but for $d = 10$ it is $O(N^{-0.2})$, and for large $d$ the grid is useless.
+
+Monte Carlo's error $\sigma/\sqrt N$ comes from the central limit theorem and never mentions $d$. That is why high-dimensional integrals (expected losses, posteriors, partition functions) are estimated by sampling. The catch is $\sigma$: if the integrand is concentrated in a tiny region that uniform or prior samples rarely hit, $\sigma$ is huge. **Importance sampling** fixes this by sampling from a better distribution $q$ and reweighting: $\mathbb{E}_p[g] = \mathbb{E}_q\!\left[g\,\frac{p}{q}\right]$.
+</DeepDive>
+
+## Practice problems
+
+<Problem level="warm-up">
+Compute $\int_1^e \frac1x\,dx$ and $\int_0^\pi \sin x\,dx$.
+
+<Solution>
+$\big[\ln x\big]_1^e = 1 - 0 = 1$ and $\big[-\cos x\big]_0^\pi = -(-1) - (-1) = 2$.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Compute $\int_0^1 2x\,e^{x^2}\,dx$.
+
+<Hint>Substitute $u = x^2$.</Hint>
+<Solution>
+With $u = x^2$, $du = 2x\,dx$, and the limits $0, 1$ map to $0, 1$:
+
+$$
+\int_0^1 e^u\,du = e - 1 \approx 1.718 .
+$$
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Compute $\int_1^e \ln x\,dx$.
+
+<Hint>By parts with $u = \ln x$ and $dv = dx$.</Hint>
+<Solution>
+$du = \frac{dx}{x}$ and $v = x$, so
+
+$$
+\int_1^e \ln x\,dx = \big[x\ln x\big]_1^e - \int_1^e 1\,dx = (e - 0) - (e - 1) = 1 .
+$$
+
+In general $\int \ln x\,dx = x\ln x - x + C$.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+The Laplace density is $p(x) = c\,e^{-\lvert x\rvert/b}$ for $b > 0$. Find $c$, then compute $P(\lvert X \rvert > b)$.
+
+<Hint>The integrand is symmetric, so integrate over $[0, \infty)$ and double.</Hint>
+<Solution>
+$\int_{-\infty}^\infty e^{-\lvert x\rvert/b}\,dx = 2\int_0^\infty e^{-x/b}\,dx = 2b$, so $c = \frac{1}{2b}$.
+
+$$
+P(\lvert X\rvert > b) = 2\cdot\frac{1}{2b}\int_b^\infty e^{-x/b}\,dx = \frac1b \cdot b\,e^{-1} = e^{-1} \approx 0.368 ,
+$$
+
+for every $b$. (The Laplace prior on weights is what the L1 penalty corresponds to in MAP estimation.)
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Apply the trapezoid rule to $\int_0^1 x^2\,dx$ with $n = 2$ and $n = 4$ sub-intervals. Compare the errors.
+
+<Hint>With $n = 2$ the grid is $0, \tfrac12, 1$ and $h = \tfrac12$.</Hint>
+<Solution>
+$n = 2$: $\tfrac12\left(\tfrac12 \cdot 0 + \tfrac14 + \tfrac12 \cdot 1\right) = 0.375$, error $0.375 - \tfrac13 \approx 0.0417$.
+
+$n = 4$: $\tfrac14\left(\tfrac12 \cdot 0 + \tfrac1{16} + \tfrac14 + \tfrac9{16} + \tfrac12\cdot 1\right) = \tfrac14 \cdot 1.375 = 0.34375$, error $\approx 0.0104$.
+
+Halving $h$ divided the error by exactly $4$, as the $O(h^2)$ rate predicts. (For $x^2$ the error is exactly $\frac{h^2}{6}$.)
+</Solution>
+</Problem>
+
+<Problem level="challenge">
+Show that $\int_{-\infty}^\infty x^2 e^{-x^2/2}\,dx = \sqrt{2\pi}$, and conclude that a standard normal variable has variance $1$.
+
+<Hint>By parts with $u = x$ and $dv = x e^{-x^2/2}\,dx$, so $v = -e^{-x^2/2}$.</Hint>
+<Solution>
+$$
+\int_{-\infty}^\infty x \cdot x e^{-x^2/2}\,dx = \Big[-x e^{-x^2/2}\Big]_{-\infty}^{\infty} + \int_{-\infty}^\infty e^{-x^2/2}\,dx = 0 + \sqrt{2\pi} .
+$$
+
+The boundary term vanishes because $e^{-x^2/2}$ decays much faster than $x$ grows. Dividing by the normalizer $\sqrt{2\pi}$ gives $\mathbb{E}[X^2] = 1$, and since $\mathbb{E}[X] = 0$ by symmetry, $\operatorname{Var}(X) = 1$.
+</Solution>
+</Problem>
+
+<Problem level="challenge">
+A coin with unknown bias $\theta$ has a uniform prior on $[0, 1]$. You observe the sequence heads, heads, tails. Compute the marginal likelihood $p(\mathcal D) = \int_0^1 \theta^2(1 - \theta)\,d\theta$ and the posterior density $p(\theta \mid \mathcal D)$. Why is this easy here but hard for a neural network?
+
+<Hint>The integral is a polynomial. The posterior is the likelihood times the prior, divided by $p(\mathcal D)$.</Hint>
+<Solution>
+$$
+p(\mathcal D) = \int_0^1 (\theta^2 - \theta^3)\,d\theta = \frac13 - \frac14 = \frac1{12} .
+$$
+
+So $p(\theta \mid \mathcal D) = \frac{\theta^2(1-\theta)\cdot 1}{1/12} = 12\,\theta^2(1 - \theta)$, the $\operatorname{Beta}(3, 2)$ density from the first worked example. (In general $\int_0^1 \theta^k(1-\theta)^{n-k}\,d\theta = \frac{k!\,(n-k)!}{(n+1)!}$.)
+
+Here the parameter is one-dimensional and the integrand is a polynomial. For a neural network, $\theta$ has millions of dimensions and the likelihood is a complicated non-polynomial function, so the integral has no closed form, grids are impossible and naive sampling almost never hits the region where the likelihood is large. Hence approximate inference.
+</Solution>
+</Problem>

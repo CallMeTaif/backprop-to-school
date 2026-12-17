@@ -1,0 +1,478 @@
+---
+title: 'Graphs & Spectral Methods'
+tier: next
+area: 'Graphs & Networks'
+order: 36
+summary: 'Graphs as matrices: adjacency, degree and the Laplacian, what their eigenvalues reveal about walks, connectivity and clusters, and how graph neural networks are built from them.'
+minutes: 55
+prerequisites: [eigenvalues-and-eigenvectors, orthogonality-and-projections, fourier-and-convolution]
+origins:
+  - term: 'The Seven Bridges of Königsberg'
+    era: '1736'
+    name: 'Named after the Prussian city of Königsberg (now Kaliningrad, Russia), where seven bridges joined two river islands and the two banks of the Pregel. Leonhard Euler (1707–1783) described the problem as belonging to the *geometry of position*, a phrase going back to Leibniz.'
+    story: 'Locals reportedly wondered whether one could walk through the city crossing every bridge exactly once. Euler showed it is impossible: each time a walk passes through a land mass it uses two bridges, so all land masses except the start and end must touch an even number of bridges, yet all four touch an odd number (5, 3, 3 and 3). He presented the solution to the St Petersburg Academy in 1735, and it was published in a volume dated 1736. It is counted as the first theorem of graph theory, although Euler argued in words and never drew the dots-and-lines diagram now used to illustrate it.'
+  - term: 'Graph'
+    era: '1878'
+    name: 'Coined by James Joseph Sylvester (1814–1897), short for the "graphic notation" chemists used to draw molecules as atoms joined by bonds. From the Greek *graphein*, "to write" or "to draw"; it has nothing to do with the graph of a function.'
+    story: 'In an 1878 note in *Nature* on chemistry and algebra, Sylvester compared the diagrams of invariant theory with the chemists'' structural diagrams of molecules, which he called *graphs*. The name stuck for the abstract object. Dénes Kőnig''s 1936 book was the first textbook of graph theory, and the field grew quickly after the Second World War with operations research and computing.'
+  - term: 'Laplacian matrix $L = D - A$'
+    era: '1847'
+    name: 'Named after the Laplace operator $\nabla^2$ of Pierre-Simon Laplace (1749–1827): $(Lx)_i = \sum_j A_{ij}(x_i - x_j)$ is a discrete version of $-\nabla^2$, comparing each value with its neighbours. It is also called the Kirchhoff matrix, after Gustav Kirchhoff (1824–1887).'
+    story: 'Kirchhoff wrote down the equations of current flow in networks of wires in 1847: at each junction the currents balance, which in matrix form is a Laplacian system. His paper is credited with the matrix-tree theorem (the number of spanning trees equals any cofactor of $L$), though historians note the result is more implicit there than the name suggests. The same matrix reappeared in the 20th century in chemistry, Markov chains and, from the 1970s, spectral graph theory.'
+  - term: 'Algebraic connectivity and the Fiedler vector'
+    era: '1973; 1975'
+    name: 'Named after the Czech mathematician Miroslav Fiedler (1926–2015). *Algebraic* connectivity contrasts with the older, combinatorial notions of connectivity, the number of vertices or edges you must delete to disconnect a graph.'
+    story: 'In 1973 Fiedler showed that the second-smallest Laplacian eigenvalue $\lambda_2$ is positive exactly when the graph is connected, and that it is bounded by the combinatorial connectivities, so it measures how well connected the graph is. In 1975 he proved that thresholding the corresponding eigenvector splits the graph into pieces that each stay connected, which is the theoretical basis for spectral partitioning.'
+  - term: 'Spectral clustering'
+    era: '1970s; 2000'
+    name: '*Spectral* because it uses the spectrum, the set of eigenvalues and eigenvectors, of a graph matrix, a word that goes back to Hilbert''s work on integral equations.'
+    story: 'Kenneth Hall (1970) placed graph nodes using eigenvectors, and William Donath and Alan Hoffman at IBM (1973) linked eigenvalues to the problem of partitioning circuits into chips. The idea entered machine learning with Jianbo Shi and Jitendra Malik''s 2000 *normalized cuts* for image segmentation and the 2001 algorithm of Andrew Ng, Michael Jordan and Yair Weiss, which embeds points with Laplacian eigenvectors and then runs k-means.'
+  - term: 'Graph convolutional network (GCN)'
+    era: '2005–2017'
+    name: '*Graph convolution* by analogy with image convolution: each node mixes the features of its neighbourhood with shared weights, and spectrally the layer is a filter in the graph Fourier basis.'
+    story: 'Marco Gori, Gabriele Monfardini and Franco Scarselli introduced the term *graph neural network* in 2005. Joan Bruna and colleagues (2014) defined convolutions through Laplacian eigenvectors, Michaël Defferrard and colleagues (2016) made them local and cheap with Chebyshev polynomials, and Thomas Kipf and Max Welling simplified this to the one-hop layer $\sigma(\hat A H W)$, presented at ICLR 2017, which became the standard baseline.'
+realLife:
+  - icon: '👥'
+    title: '"People you may know"'
+    text: 'Write the friendship network as an adjacency matrix $A$. The entry $(A^2)_{ij}$ counts the friends that $i$ and $j$ have in common, the simplest signal behind friend suggestions: someone who shares 12 friends with you but is not yet your friend is a strong candidate.'
+  - icon: '⚡'
+    title: 'Circuits are Laplacian systems'
+    text: 'In a network of resistors, Kirchhoff''s current law at every junction reads $L v = i$, with $L$ the weighted Laplacian (weights are conductances), $v$ the node voltages and $i$ the currents injected. For two $1\,\Omega$ resistors in a row, pushing 1 A in at one end and out at the other gives $v = (2, 1, 0)$ V: an effective resistance of $2\,\Omega$, as expected for resistors in series.'
+  - icon: '✏️'
+    title: 'Drawing a house without lifting the pen'
+    text: 'A drawing can be traced in one stroke, using every line once, only if 0 or 2 corners meet an odd number of lines. In the classic house (a square with both diagonals and a roof) the two bottom corners have degree 3 and the rest are even, so you must start at one bottom corner and finish at the other.'
+  - icon: '🗺️'
+    title: 'Sat-nav route planning'
+    text: 'A road map is a weighted graph: intersections are nodes and road segments are edges weighted by travel time. Your phone finds the fastest route with shortest-path algorithms descended from Dijkstra''s (1959), sped up with precomputed shortcuts because national road graphs have tens of millions of nodes.'
+flashcards:
+  - front: 'Adjacency matrix $A$ and degree matrix $D$ of an undirected graph'
+    back: '$A_{ij} = 1$ (or the edge weight) if $i$ and $j$ are joined, else $0$; $A$ is symmetric. $D = \operatorname{diag}(d_1, \dots, d_n)$ with $d_i = \sum_j A_{ij}$.'
+  - front: 'What does $(A^k)_{ij}$ count?'
+    back: 'The number of walks of length $k$ from $i$ to $j$. So $(A^2)_{ii} = d_i$ and the number of triangles is $\operatorname{tr}(A^3)/6$.'
+  - front: 'Graph Laplacian and its quadratic form'
+    back: '$L = D - A$, and $x^\top L x = \sum_{(i,j) \in E} A_{ij}(x_i - x_j)^2 \ge 0$. So $L$ is symmetric PSD and $L \mathbf 1 = 0$.'
+  - front: 'Multiplicity of the eigenvalue $0$ of $L$'
+    back: 'The number of connected components. The indicator vector of each component is a null vector.'
+  - front: 'Algebraic connectivity'
+    back: '$\lambda_2(L)$, the second-smallest eigenvalue. It is positive iff the graph is connected; small $\lambda_2$ means a bottleneck. Its eigenvector is the Fiedler vector.'
+  - front: 'Normalized Laplacians'
+    back: '$L_{\text{sym}} = I - D^{-1/2} A D^{-1/2}$ and $L_{\text{rw}} = I - D^{-1}A$. Same eigenvalues, all in $[0, 2]$; $2$ appears iff a component is bipartite.'
+  - front: 'Random walk on a graph and its stationary distribution'
+    back: '$P = D^{-1}A$ (row-stochastic). On a connected undirected graph, $\pi_i = d_i / (2\lvert E \rvert)$.'
+  - front: 'GCN layer (Kipf and Welling)'
+    back: '$H^{(l+1)} = \sigma\big(\tilde D^{-1/2} \tilde A \tilde D^{-1/2} H^{(l)} W^{(l)}\big)$ with $\tilde A = A + I$ (self-loops) and $\tilde D$ its degree matrix.'
+  - front: 'Graph Fourier transform'
+    back: 'With $L = U \Lambda U^\top$: $\hat x = U^\top x$. Small eigenvalues are smooth, low-frequency patterns; $x^\top L x = \sum_k \lambda_k \hat x_k^2$.'
+  - front: 'Over-smoothing'
+    back: 'Stacking many averaging layers is like power iteration with $\hat A$: features converge to the top eigenvector (proportional to $\sqrt{\tilde d_i}$), so all nodes look alike.'
+quiz:
+  - q: 'In an undirected graph without self-loops, node $i$ has degree $3$. What is $(A^2)_{ii}$?'
+    numeric: 3
+    explain: '$(A^2)_{ii} = \sum_j A_{ij} A_{ji}$ counts walks of length 2 from $i$ back to $i$: out along an edge and straight back. There is one per neighbour, so it equals the degree.'
+  - q: 'A graph has three connected components. How many zero eigenvalues does its Laplacian have?'
+    choices: ['$1$', '$2$', '$3$', 'It depends on the number of edges']
+    answer: 2
+    explain: 'The multiplicity of $0$ equals the number of connected components; the indicator vectors of the three components span the null space. Edges inside the components do not change this.'
+  - q: 'What is the largest Laplacian eigenvalue of the complete graph $K_4$?'
+    numeric: 4
+    explain: 'For $K_n$, $L = nI - J$ where $J$ is the all-ones matrix. $J$ has eigenvalues $n$ (on $\mathbf 1$) and $0$, so $L$ has eigenvalues $0$ and $n$ with multiplicity $n - 1$: here $0, 4, 4, 4$.'
+  - q: 'A star graph has one centre joined to 4 leaves. What is the stationary probability of the centre for the simple random walk?'
+    numeric: 0.5
+    explain: '$\pi_i = d_i / (2\lvert E \rvert)$. The centre has degree $4$ and there are $4$ edges, so $\pi = 4/8 = 0.5$. (The walk is periodic here, since it alternates centre and leaf, so $\pi$ is stationary but the walk does not converge to it; the time-average still equals $0.5$.)'
+  - q: 'For a graph Laplacian $L = D - A$ and any vector $x$, the quadratic form $x^\top L x$ equals…'
+    choices: ['$\sum_i d_i x_i^2$', '$\sum_{(i,j) \in E} A_{ij} (x_i - x_j)^2$', '$\sum_{(i,j) \in E} A_{ij}\, x_i x_j$', '$\lVert x \rVert^2 \lambda_{\max}$']
+    answer: 1
+    explain: 'Each edge contributes $A_{ij}(x_i - x_j)^2$, summing over each undirected edge once. This is why $L$ is PSD and why small $x^\top L x$ means $x$ is smooth across edges. The first choice is only the $D$ part.'
+  - q: 'In the 4-cycle $1 - 2 - 3 - 4 - 1$, how many walks of length 2 go from node 1 to node 3?'
+    numeric: 2
+    explain: '$1 \to 2 \to 3$ and $1 \to 4 \to 3$. Equivalently $(A^2)_{13} = 2$, the number of common neighbours.'
+  - q: 'Why does the GCN layer use $\tilde A = A + I$ rather than $A$?'
+    choices: ['To make $\tilde A$ invertible', 'To make the matrix row-stochastic', 'To remove the need for the weight matrix $W$', 'So that each node keeps its own features in the average, not only its neighbours'' features']
+    answer: 3
+    explain: 'Without self-loops, $AH$ replaces a node''s features by a sum over its neighbours only, losing its own. Adding $I$ includes the node itself. The symmetric normalization (not the self-loops) keeps the scale under control; $\tilde A$ need not be invertible and $\tilde D^{-1/2}\tilde A \tilde D^{-1/2}$ is not row-stochastic.'
+  - q: 'Why do very deep plain GCNs tend to perform worse?'
+    choices: ['Repeated multiplication by $\hat A$ is power iteration, so node features converge towards one vector and become indistinguishable', 'The adjacency matrix becomes singular after many layers', 'The Laplacian has negative eigenvalues', 'Deeper networks cannot use self-loops']
+    answer: 0
+    explain: 'On a connected graph with self-loops, $\hat A$ has eigenvalue $1$ once and all others in $(-1, 1)$. So $\hat A^k H$ converges to the projection onto the top eigenvector: every node''s features become proportional to $\sqrt{\tilde d_i}$ times a shared vector. This is over-smoothing.'
+exercises:
+  - id: fiedler-split
+    title: 'Spectral bipartition with the Fiedler vector'
+    prompt: 'Implement `fiedler_split(A)` for a symmetric adjacency matrix `A` of a connected graph. Build $L = D - A$, compute its eigen-decomposition with `np.linalg.eigh` (eigenvalues come sorted ascending), and return `(lam2, labels)`: the second-smallest eigenvalue and a boolean array that is `True` where the Fiedler vector is $\ge 0$.'
+    starter: |
+      import numpy as np
+
+      def fiedler_split(A):
+          # TODO: L = D - A, eigh, take index 1
+          pass
+
+      # two triangles joined by one edge (2-3)
+      A = np.zeros((6, 6))
+      for i, j in [(0, 1), (0, 2), (1, 2), (3, 4), (3, 5), (4, 5), (2, 3)]:
+          A[i, j] = A[j, i] = 1
+      print(fiedler_split(A))
+    solution: |
+      import numpy as np
+
+      def fiedler_split(A):
+          L = np.diag(A.sum(axis=1)) - A
+          w, V = np.linalg.eigh(L)
+          return w[1], V[:, 1] >= 0
+
+      A = np.zeros((6, 6))
+      for i, j in [(0, 1), (0, 2), (1, 2), (3, 4), (3, 5), (4, 5), (2, 3)]:
+          A[i, j] = A[j, i] = 1
+      print(fiedler_split(A))
+    test: |
+      import numpy as np
+      A = np.zeros((6, 6))
+      for i, j in [(0, 1), (0, 2), (1, 2), (3, 4), (3, 5), (4, 5), (2, 3)]:
+          A[i, j] = A[j, i] = 1
+      out = fiedler_split(A)
+      assert out is not None, "fiedler_split returned None"
+      lam2, labels = out
+      assert abs(lam2 - (5 - np.sqrt(17)) / 2) < 1e-8, f"lambda_2 should be (5 - sqrt(17))/2 = 0.4384, got {lam2}"
+      labels = np.asarray(labels, dtype=bool)
+      assert labels[0] == labels[1] == labels[2], "nodes 0, 1, 2 (first triangle) should be on the same side"
+      assert labels[3] == labels[4] == labels[5], "nodes 3, 4, 5 (second triangle) should be on the same side"
+      assert labels[0] != labels[3], "the two triangles should be on opposite sides"
+      P = np.zeros((6, 6))
+      for i in range(5):
+          P[i, i + 1] = P[i + 1, i] = 1
+      lam_p, lab_p = fiedler_split(P)
+      assert abs(lam_p - (2 - 2 * np.cos(np.pi / 6))) < 1e-8, "lambda_2 of the 6-node path should be 2 - 2cos(pi/6)"
+      lab_p = np.asarray(lab_p, dtype=bool)
+      assert len(set(lab_p[:3])) == 1 and len(set(lab_p[3:])) == 1 and lab_p[0] != lab_p[5], "the path should split in the middle"
+  - id: gcn-layer
+    title: 'One graph convolution layer'
+    prompt: 'Implement `gcn_layer(A, H, W)` returning $\operatorname{ReLU}\big(\tilde D^{-1/2} \tilde A \tilde D^{-1/2} H W\big)$, where $\tilde A = A + I$ and $\tilde D$ is the diagonal degree matrix of $\tilde A$. `A` is $n \times n$, `H` is $n \times f$ and `W` is $f \times g$; return an $n \times g$ array.'
+    starter: |
+      import numpy as np
+
+      def gcn_layer(A, H, W):
+          # TODO: add self-loops, symmetric-normalize, propagate, apply ReLU
+          pass
+
+      A = np.array([[0.0, 1.0, 0.0], [1.0, 0.0, 1.0], [0.0, 1.0, 0.0]])
+      print(gcn_layer(A, np.eye(3), np.eye(3)))
+    solution: |
+      import numpy as np
+
+      def gcn_layer(A, H, W):
+          A_t = A + np.eye(A.shape[0])
+          d = A_t.sum(axis=1)
+          d_inv_sqrt = 1.0 / np.sqrt(d)
+          A_hat = d_inv_sqrt[:, None] * A_t * d_inv_sqrt[None, :]
+          return np.maximum(A_hat @ H @ W, 0.0)
+
+      A = np.array([[0.0, 1.0, 0.0], [1.0, 0.0, 1.0], [0.0, 1.0, 0.0]])
+      print(gcn_layer(A, np.eye(3), np.eye(3)))
+    test: |
+      import numpy as np
+      A = np.array([[0.0, 1.0, 0.0], [1.0, 0.0, 1.0], [0.0, 1.0, 0.0]])
+      out = gcn_layer(A, np.eye(3), np.eye(3))
+      assert out is not None, "gcn_layer returned None"
+      s = 1 / np.sqrt(6)
+      expected = np.array([[0.5, s, 0.0], [s, 1 / 3, s], [0.0, s, 0.5]])
+      assert np.allclose(out, expected), f"with H = W = I you should get the normalized adjacency\n{expected}\ngot\n{out}"
+      rng = np.random.default_rng(0)
+      n, f, g = 7, 4, 3
+      M = (rng.random((n, n)) < 0.4).astype(float)
+      A2 = np.triu(M, 1); A2 = A2 + A2.T
+      H = rng.normal(size=(n, f)); W = rng.normal(size=(f, g))
+      At = A2 + np.eye(n); Dm = np.diag(1 / np.sqrt(At.sum(1)))
+      ref = np.maximum(Dm @ At @ Dm @ H @ W, 0)
+      res = gcn_layer(A2, H, W)
+      assert res.shape == (n, g), f"output shape should be {(n, g)}, got {res.shape}"
+      assert np.allclose(res, ref), "random graph: output does not match the GCN formula"
+      assert (res >= 0).all(), "apply ReLU"
+---
+
+## The big picture
+
+Molecules, social networks, road maps, citation networks, knowledge bases and meshes are all **graphs**: things (nodes) and relationships (edges). They do not live on a grid, so the tools of images and sequences do not apply directly. The trick of this topic is to turn a graph into a matrix, and then let linear algebra do the work. Powers of the adjacency matrix count paths. The **Laplacian** measures how much a signal on the nodes varies across edges, and its eigenvalues and eigenvectors (the graph's **spectrum**) reveal whether it is connected, where it has bottlenecks, and what "smooth" and "high-frequency" mean on it.
+
+That spectrum is the backbone of spectral clustering, of random walks and PageRank, and of graph neural networks: a GCN layer is multiplication by a normalized adjacency matrix, i.e. a low-pass filter in the graph's Fourier basis.
+
+## Recap
+
+### Graphs as matrices
+
+A graph $G = (V, E)$ has $n$ nodes and $\lvert E \rvert$ edges. Edges can be **undirected** or **directed**, and **weighted** ($w_{ij} \gt 0$) or not. Unless said otherwise, below graphs are undirected, possibly weighted, without self-loops.
+
+- **Adjacency matrix**: $A_{ij} = w_{ij}$ if $i$ and $j$ are joined, else $0$. Undirected means $A = A^\top$.
+- **Degree**: $d_i = \sum_j A_{ij}$, collected in $D = \operatorname{diag}(d_1, \dots, d_n)$. Counting each edge from both ends gives the **handshake lemma** $\sum_i d_i = 2\lvert E \rvert$ for unweighted graphs.
+- **Walks**: $(A^k)_{ij}$ is the number of walks of length $k$ from $i$ to $j$ (with weights: the sum over walks of the products of the weights). Proof by induction: $(A^{k+1})_{ij} = \sum_m (A^k)_{im} A_{mj}$ splits each walk by its last step. Consequences: $(A^2)_{ii} = d_i$, $(A^2)_{ij}$ is the number of common neighbours, and the number of triangles is $\operatorname{tr}(A^3)/6$ (each triangle is a closed walk from each of its 3 corners in 2 directions).
+
+### The graph Laplacian
+
+<KeyIdea title="The Laplacian measures roughness across edges">
+The (combinatorial) **graph Laplacian** is $L = D - A$, so $(Lx)_i = \sum_j A_{ij}(x_i - x_j)$. For any vector $x$ of values on the nodes,
+
+$$
+x^\top L x = \sum_{(i, j) \in E} A_{ij}\, (x_i - x_j)^2 \;\ge\; 0 .
+$$
+
+So $L$ is symmetric positive semidefinite, $L\mathbf 1 = 0$, and its eigenvalues are $0 = \lambda_1 \le \lambda_2 \le \dots \le \lambda_n$. **The number of zero eigenvalues equals the number of connected components.**
+</KeyIdea>
+
+The second-smallest eigenvalue $\lambda_2$ is the **algebraic connectivity**: it is positive iff the graph is connected, and a small $\lambda_2$ means the graph almost falls apart into two pieces. Its eigenvector is the **Fiedler vector**, and its signs suggest where to cut. Adding an edge adds a PSD matrix to $L$, so no eigenvalue can decrease.
+
+**Normalized Laplacians.** Degrees vary wildly in real graphs (a celebrity versus a typical user), so we often rescale:
+
+$$
+L_{\text{sym}} = I - D^{-1/2} A D^{-1/2}, \qquad L_{\text{rw}} = I - D^{-1} A .
+$$
+
+They are similar matrices ($L_{\text{rw}} = D^{-1/2} L_{\text{sym}} D^{1/2}$), so they share eigenvalues, which all lie in $[0, 2]$. The eigenvalue $2$ occurs exactly when some component is bipartite.
+
+### Spectral clustering
+
+To split data into $k$ clusters: build a similarity graph (k-nearest neighbours, or Gaussian weights $w_{ij} = e^{-\lVert x_i - x_j \rVert^2 / 2\sigma^2}$), compute the eigenvectors of the $k$ smallest eigenvalues of $L$ (or $L_{\text{sym}}$), use row $i$ of that $n \times k$ matrix as the new coordinates of point $i$ (row-normalized, in the Ng–Jordan–Weiss variant), and run k-means on these rows. For $k = 2$ this amounts to splitting the nodes by their Fiedler-vector values, most simply by sign. It finds clusters that are well connected inside and weakly connected to each other, even when they are not convex blobs (two interleaved moons, concentric rings), which plain k-means cannot do.
+
+### Random walks on graphs
+
+A random walker at node $i$ moves to neighbour $j$ with probability $A_{ij}/d_i$. The transition matrix is
+
+$$
+P = D^{-1} A, \qquad \text{rows sum to } 1 .
+$$
+
+On a connected undirected graph the stationary distribution is proportional to degree, $\pi_i = d_i / \sum_j d_j$ (that is, $d_i / 2\lvert E \rvert$ when unweighted); the walk converges to it from any start if the graph is also not bipartite. Note $I - P = L_{\text{rw}}$: the Laplacian's spectrum controls how fast the walk mixes. **PageRank** is this random walk on the directed web graph plus random teleportation; see the Markov chains topic for the details and the power-iteration computation.
+
+### Graph signal processing
+
+A **graph signal** assigns a number to each node, $x \in \mathbb{R}^n$. Diagonalize $L = U \Lambda U^\top$ (orthonormal $U$, by the spectral theorem). The eigenvectors play the role of Fourier modes:
+
+$$
+\hat x = U^\top x \quad \text{(graph Fourier transform)}, \qquad x^\top L x = \sum_k \lambda_k\, \hat x_k^2 .
+$$
+
+Eigenvectors with small $\lambda_k$ vary slowly across edges (**low frequency**); those with large $\lambda_k$ flip sign between neighbours (**high frequency**). On a cycle graph they are exactly the DFT's sines and cosines. A **graph filter** is $g(L) = U\, g(\Lambda)\, U^\top$, and a polynomial filter $\sum_{k=0}^{K} \theta_k L^k$ is **$K$-hop local**: $(L^k)_{ij} = 0$ whenever $i$ and $j$ are more than $k$ edges apart. No eigen-decomposition is needed to apply it.
+
+**Facts worth memorizing**
+
+| Fact | Formula |
+|---|---|
+| Handshake lemma | $\sum_i d_i = 2\lvert E \rvert$ |
+| Walks | $(A^k)_{ij}$ = number of length-$k$ walks; triangles $= \operatorname{tr}(A^3)/6$ |
+| Laplacian | $L = D - A$, $\;x^\top L x = \sum_{E} A_{ij}(x_i - x_j)^2$ |
+| Zero eigenvalues of $L$ | number of connected components |
+| Algebraic connectivity | $\lambda_2 \gt 0$ iff connected |
+| Complete graph $K_n$ | eigenvalues of $L$: $0$ and $n$ (times $n-1$) |
+| Normalized Laplacian | eigenvalues in $[0, 2]$; $2$ iff a bipartite component |
+| Random walk | $P = D^{-1}A$, $\;\pi_i = d_i / 2\lvert E \rvert$ |
+| GCN propagation | $\hat A = \tilde D^{-1/2}(A + I)\tilde D^{-1/2}$ |
+
+<Pitfall title="Which end of the spectrum?">
+For the **Laplacian**, the interesting eigenvectors are at the **small** end: $\lambda_1 = 0$ is trivial (constant vector), and $\lambda_2, \lambda_3, \dots$ carry the cluster structure. For the **adjacency** or normalized adjacency matrix, it is the **large** end, since $D^{-1/2} A D^{-1/2} = I - L_{\text{sym}}$ reverses the order. Mixing these up (taking the top eigenvectors of $L$) gives you the noisiest, highest-frequency patterns instead of the clusters.
+</Pitfall>
+
+<Pitfall title="Directed graphs break the nice theory">
+For a directed graph $A$ is not symmetric, so the spectral theorem does not apply: eigenvalues can be complex and eigenvectors need not be orthogonal. "In-degree" and "out-degree" differ, and $D - A$ is no longer PSD. Most GNN libraries symmetrize ($A + A^\top$) or treat the two directions as separate relation types.
+</Pitfall>
+
+## Worked examples
+
+<Example title="Everything about a 3-node path">
+Take the path $1 - 2 - 3$:
+
+$$
+A = \begin{bmatrix} 0 & 1 & 0 \\ 1 & 0 & 1 \\ 0 & 1 & 0 \end{bmatrix}, \quad
+D = \operatorname{diag}(1, 2, 1), \quad
+L = \begin{bmatrix} 1 & -1 & 0 \\ -1 & 2 & -1 \\ 0 & -1 & 1 \end{bmatrix}.
+$$
+
+- **Walks**: $A^2 = \begin{bmatrix} 1 & 0 & 1 \\ 0 & 2 & 0 \\ 1 & 0 & 1 \end{bmatrix}$. The diagonal is the degree sequence, and $(A^2)_{13} = 1$ counts the walk $1 \to 2 \to 3$.
+- **Spectrum**: the characteristic polynomial is $\lambda(\lambda - 1)(\lambda - 3)$, so the eigenvalues are $0, 1, 3$. Eigenvectors: $\tfrac{1}{\sqrt3}(1, 1, 1)$ (constant), $\tfrac{1}{\sqrt2}(1, 0, -1)$ (the Fiedler vector: a smooth ramp, splitting node 1 from node 3) and $\tfrac{1}{\sqrt6}(1, -2, 1)$ (alternating, the highest frequency).
+- **Check the quadratic form** on $x = (1, 0, -1)$: $(1 - 0)^2 + (0 - (-1))^2 = 2$, and $\lambda_2 \lVert x \rVert^2 = 1 \cdot 2 = 2$ ✓.
+- **Random walk**: $P = \begin{bmatrix} 0 & 1 & 0 \\ 1/2 & 0 & 1/2 \\ 0 & 1 & 0 \end{bmatrix}$ and $\pi = (1, 2, 1)/4 = (0.25, 0.5, 0.25)$. (The path is bipartite, so the walk oscillates rather than converging, but $\pi$ is still stationary.)
+</Example>
+
+<Example title="Spectral clustering finds the bottleneck">
+Two triangles $\{0, 1, 2\}$ and $\{3, 4, 5\}$ are joined by the single edge $2 - 3$. The Laplacian eigenvalues are
+
+$$
+0,\quad \tfrac{5 - \sqrt{17}}{2} \approx 0.438,\quad 3,\quad 3,\quad 3,\quad \tfrac{5 + \sqrt{17}}{2} \approx 4.562 .
+$$
+
+The small $\lambda_2$ signals a bottleneck. The Fiedler vector is approximately
+
+$$
+(0.465,\ 0.465,\ 0.261,\ -0.261,\ -0.465,\ -0.465),
+$$
+
+positive on the first triangle and negative on the second, so its signs recover the two clusters. The bridge nodes $2$ and $3$ get the smallest magnitudes: they sit "between" the clusters.
+
+Delete the bridge and the spectrum becomes $0, 0, 3, 3, 3, 3$: two components, two zero eigenvalues.
+</Example>
+
+<Example title="One GCN layer by hand, and where repetition leads">
+On the path $1 - 2 - 3$, add self-loops: $\tilde A = A + I$ has degrees $\tilde d = (2, 3, 2)$, and
+
+$$
+\hat A = \tilde D^{-1/2} \tilde A \tilde D^{-1/2} = \begin{bmatrix} \tfrac12 & \tfrac{1}{\sqrt6} & 0 \\ \tfrac{1}{\sqrt6} & \tfrac13 & \tfrac{1}{\sqrt6} \\ 0 & \tfrac{1}{\sqrt6} & \tfrac12 \end{bmatrix}, \qquad \hat A_{ij} = \frac{\tilde A_{ij}}{\sqrt{\tilde d_i \tilde d_j}} .
+$$
+
+Start with a one-hot feature on node 1, $h = (1, 0, 0)$. One layer (take $W = 1$, no nonlinearity) gives $\hat A h \approx (0.5, 0.408, 0)$: the signal spreads one hop. Two layers give $\approx (0.417, 0.340, 0.167)$, reaching node 3.
+
+The eigenvalues of $\hat A$ are $1, \tfrac12, -\tfrac16$, with top eigenvector $u = \sqrt{\tilde d} / \lVert \sqrt{\tilde d} \rVert = (\sqrt2, \sqrt3, \sqrt2)/\sqrt7$. So $\hat A^k h \to (u^\top h)\, u = (2, \sqrt6, 2)/7 \approx (0.286, 0.350, 0.286)$, whatever node you started from up to scale. After many layers, the features no longer say which node the signal came from: **over-smoothing**.
+</Example>
+
+## Where it shows up in ML
+
+<MLConnection>
+- **Graph neural networks (message passing).** Each layer updates node $i$ from its neighbours: $h_i' = \phi\big(h_i, \operatorname{AGG}_{j \in N(i)} \psi(h_i, h_j)\big)$. The GCN special case is $H' = \sigma(\hat A H W)$: average neighbour features with weights $1/\sqrt{\tilde d_i \tilde d_j}$, then a shared linear map. It is a graph analogue of a $3 \times 3$ convolution: local and weight-shared. It is also **permutation equivariant**: relabelling the nodes, $P \hat A P^\top$ and $PH$, permutes the outputs the same way.
+- **The spectral view.** Since $\hat A = I - \tilde L_{\text{sym}}$ (with self-loops), a GCN layer multiplies graph-Fourier mode $k$ by $1 - \tilde\lambda_k$: a **low-pass filter**. It keeps smooth signals and damps signals that flip across edges, which suits graphs where neighbours tend to share labels (homophily) and hurts on heterophilous ones. ChebNet uses learned polynomial filters $\sum_k \theta_k T_k(\tilde L)$ instead.
+- **Over-smoothing.** Repeated multiplication by $\hat A$ is power iteration, so deep GCNs drive all node features towards one direction. That is why practical GNNs are often only 2–4 layers deep, and why residual connections, normalization layers like PairNorm and jumping-knowledge connections help.
+- **Graph signal processing and positional encodings.** Laplacian eigenvectors serve as positional encodings for graph Transformers, the graph counterpart of sinusoidal encodings (with a sign ambiguity to handle, since $-u$ is also an eigenvector). Spectral clustering and Laplacian eigenmaps use the same eigenvectors for clustering and nonlinear dimensionality reduction.
+- **Recommendations.** Users and items form a bipartite graph. LightGCN propagates user and item embeddings with the normalized adjacency and no nonlinearities, and PinSage ran graph convolutions over billions of Pinterest nodes using sampled random-walk neighbourhoods.
+- **Knowledge graphs and molecules.** A knowledge graph stores triples (head, relation, tail); embedding models such as TransE learn vectors with $h + r \approx t$, and relational GNNs use one adjacency matrix per relation type. In chemistry, atoms are nodes and bonds are edges, and message-passing networks predict molecular properties directly from that graph.
+- **Attention as a graph.** Self-attention is message passing on a complete graph whose edge weights (the attention matrix) are computed from the data; masking restricts the graph.
+</MLConnection>
+
+## Going deeper
+
+<DeepDive title="Proof: the quadratic form, PSD-ness, and counting components">
+**Quadratic form.** Expand, using the symmetry of $A$:
+
+$$
+x^\top L x = \sum_i d_i x_i^2 - \sum_{i, j} A_{ij} x_i x_j = \tfrac12 \sum_{i, j} A_{ij}\big(x_i^2 + x_j^2 - 2 x_i x_j\big) = \tfrac12 \sum_{i, j} A_{ij}(x_i - x_j)^2 ,
+$$
+
+where $\sum_i d_i x_i^2 = \sum_{i,j} A_{ij} x_i^2 = \tfrac12 \sum_{i,j} A_{ij}(x_i^2 + x_j^2)$. The ordered sum visits each undirected edge twice, which cancels the $\tfrac12$. All terms are non-negative, so $L$ is PSD and its eigenvalues are $\ge 0$. (Equivalently, $L = B W B^\top$ with $B$ the node-by-edge incidence matrix, with $+1$ and $-1$ at the two ends of each edge, and $W$ the diagonal matrix of edge weights.)
+
+**Null space.** $Lx = 0$ iff $x^\top L x = 0$ (for a PSD matrix) iff $x_i = x_j$ across every edge iff $x$ is constant on each connected component. If there are $c$ components, the indicator vectors $\mathbf 1_{C_1}, \dots, \mathbf 1_{C_c}$ are linearly independent and span exactly this space. So $\dim \ker L = c$: the eigenvalue $0$ has multiplicity $c$, and $\lambda_2 \gt 0$ iff $c = 1$.
+</DeepDive>
+
+<DeepDive title="Why the Fiedler vector cuts graphs well">
+By the Courant–Fischer (Rayleigh quotient) characterization, since $\mathbf 1$ is the first eigenvector,
+
+$$
+\lambda_2 = \min_{x \ne 0,\; x \perp \mathbf 1} \frac{x^\top L x}{x^\top x},
+$$
+
+attained by the Fiedler vector. Now take a cut of $V$ into $S$ and its complement $\bar S$, and set $x_i = \sqrt{\lvert \bar S \rvert / \lvert S \rvert}$ on $S$ and $x_i = -\sqrt{\lvert S \rvert / \lvert \bar S \rvert}$ on $\bar S$. A short computation gives $\sum_i x_i = 0$, $\lVert x \rVert^2 = n$, and, since only cut edges contribute,
+
+$$
+x^\top L x = \operatorname{cut}(S, \bar S) \cdot n \Big( \frac{1}{\lvert S \rvert} + \frac{1}{\lvert \bar S \rvert} \Big) = n \cdot \operatorname{RatioCut}(S, \bar S).
+$$
+
+So minimizing the RatioCut, which is NP-hard, is the same as minimizing the Rayleigh quotient over these special two-valued vectors. Dropping the two-valued constraint gives an easier problem whose answer is $\lambda_2$, attained by the Fiedler vector; rounding it back by sign gives a good cut. As a bonus, $\lambda_2 \le \operatorname{RatioCut}(S, \bar S)$ for every cut. In the two-triangle example, cutting the bridge gives $\operatorname{RatioCut} = 1 \cdot (\tfrac13 + \tfrac13) = \tfrac23 \ge 0.438$ ✓.
+
+Using $L_{\text{sym}}$ instead relaxes the **normalized** cut, which balances the clusters by total degree instead of node count. Cheeger's inequality makes the link quantitative: the conductance $\phi(G)$ of the best cut satisfies $\lambda_2(L_{\text{sym}})/2 \le \phi(G) \le \sqrt{2\lambda_2(L_{\text{sym}})}$.
+</DeepDive>
+
+<DeepDive title="Over-smoothing is power iteration">
+Let the graph be connected, with self-loops added. $\hat A = \tilde D^{-1/2}\tilde A\tilde D^{-1/2}$ is symmetric, so $\hat A = \sum_k \mu_k u_k u_k^\top$ with orthonormal $u_k$. Three facts pin down the spectrum:
+
+- $\hat A$ is similar to $\tilde D^{-1}\tilde A$, which is row-stochastic, so every $\lvert \mu_k \rvert \le 1$.
+- $\mu = 1 - \lambda$ where $\lambda$ runs over the eigenvalues of $\tilde L_{\text{sym}} = I - \hat A$; the graph is connected, so $\lambda = 0$ is simple and $\mu = 1$ is simple, with eigenvector $u_1 \propto \tilde D^{1/2}\mathbf 1$ (check: $\hat A \tilde D^{1/2}\mathbf 1 = \tilde D^{-1/2}\tilde A\mathbf 1 = \tilde D^{-1/2}\tilde d = \tilde D^{1/2}\mathbf 1$).
+- $\mu = -1$ would need $\lambda = 2$, which requires a bipartite component; self-loops are odd cycles of length 1, so the graph is not bipartite.
+
+Hence all other $\lvert \mu_k \rvert \lt 1$ and
+
+$$
+\hat A^k H = u_1 u_1^\top H + \sum_{k' \ge 2} \mu_{k'}^k\, u_{k'} u_{k'}^\top H \;\longrightarrow\; u_1 (u_1^\top H).
+$$
+
+Every row of the limit is $\sqrt{\tilde d_i}$ times the same vector $u_1^\top H$ (up to a constant): node identity is washed out. The speed is set by $\max_{k \ge 2} \lvert \mu_k \rvert$ (one minus it is the spectral gap), so well-connected graphs over-smooth fastest. Weights and nonlinearities between layers change the details but not the basic tendency.
+</DeepDive>
+
+## Practice problems
+
+<Problem level="warm-up">
+For the 4-cycle $1 - 2 - 3 - 4 - 1$, write $A$, $D$ and $L$. Check the handshake lemma and that $L\mathbf 1 = 0$.
+
+<Solution>
+$$
+A = \begin{bmatrix} 0 & 1 & 0 & 1 \\ 1 & 0 & 1 & 0 \\ 0 & 1 & 0 & 1 \\ 1 & 0 & 1 & 0 \end{bmatrix}, \quad D = 2I, \quad L = \begin{bmatrix} 2 & -1 & 0 & -1 \\ -1 & 2 & -1 & 0 \\ 0 & -1 & 2 & -1 \\ -1 & 0 & -1 & 2 \end{bmatrix}.
+$$
+
+Degrees sum to $8 = 2 \cdot 4$ edges ✓. Every row of $L$ sums to $2 - 1 - 1 = 0$, so $L\mathbf 1 = 0$ ✓. (Its eigenvalues are $0, 2, 2, 4$, the DFT of its first column, as in the Fourier topic.)
+</Solution>
+</Problem>
+
+<Problem level="warm-up">
+Use $\operatorname{tr}(A^3)$ to count the triangles in the complete graph $K_4$. Why divide by 6?
+
+<Hint>$(A^3)_{ii}$ counts closed walks of length 3 from $i$. In $K_4$ each node lies on 3 triangles.</Hint>
+<Solution>
+Each node lies on $\binom{3}{2} = 3$ triangles, and each triangle gives 2 closed walks from that node (one per direction), so $(A^3)_{ii} = 6$ and $\operatorname{tr}(A^3) = 24$. Each triangle is counted once from each of its 3 corners in each of 2 directions, i.e. 6 times, so there are $24/6 = 4$ triangles, matching $\binom{4}{3} = 4$.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Show that the Laplacian of the complete graph $K_n$ has eigenvalues $0$ (once) and $n$ ($n - 1$ times).
+
+<Hint>Write $L$ in terms of $I$ and the all-ones matrix $J = \mathbf 1 \mathbf 1^\top$.</Hint>
+<Solution>
+Every node has degree $n - 1$ and is joined to every other node, so $A = J - I$ and $L = (n-1)I - (J - I) = nI - J$. $J$ has rank 1, with eigenvalue $n$ on $\mathbf 1$ and $0$ on the $(n-1)$-dimensional space $\mathbf 1^\perp$. So $L$ has eigenvalue $n - n = 0$ on $\mathbf 1$ and $n - 0 = n$ on $\mathbf 1^\perp$. For $K_4$: $0, 4, 4, 4$. The large $\lambda_2 = n$ says $K_n$ is as well connected as a graph on $n$ nodes can be.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+A weighted graph on 6 nodes has Laplacian eigenvalues $0, 0, 0, 1.2, 2.5, 4.3$. How many connected components does it have? If you add one edge between two different components, how many zero eigenvalues remain, and can any eigenvalue decrease?
+
+<Solution>
+Three zero eigenvalues means **three** connected components. An edge between two components merges them into one, leaving **two** components and so exactly two zero eigenvalues. No eigenvalue can decrease: the new Laplacian is $L + w(e_i - e_j)(e_i - e_j)^\top$, the old one plus a PSD matrix, and by Weyl's inequality adding a PSD matrix can only raise (or keep) each eigenvalue. One of the zeros becomes positive.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Show that $\pi_i = d_i / (2\lvert E \rvert)$ is a stationary distribution of the random walk $P = D^{-1}A$ on an undirected graph without isolated nodes. Apply it to a star with one centre and 5 leaves.
+
+<Hint>Compute $(\pi^\top P)_j = \sum_i \pi_i P_{ij}$.</Hint>
+<Solution>
+The entries are non-negative and sum to $\sum_i d_i / 2\lvert E \rvert = 1$ by the handshake lemma. Then
+
+$$
+(\pi^\top P)_j = \sum_i \frac{d_i}{2\lvert E \rvert} \cdot \frac{A_{ij}}{d_i} = \frac{1}{2\lvert E \rvert} \sum_i A_{ij} = \frac{d_j}{2\lvert E \rvert} = \pi_j ,
+$$
+
+using the symmetry of $A$. For the star with 5 leaves: $\lvert E \rvert = 5$, the centre has $\pi = 5/10 = 0.5$ and each leaf $1/10 = 0.1$. Popular nodes are visited more, which is one reason PageRank adds teleportation and works on directed links.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+On the path $1 - 2 - 3$ with self-loops (the GCN example above), apply one propagation step $\hat A h$ to $h = (3, 0, -3)$. What happened, and how does it relate to the spectrum of $\hat A$?
+
+<Solution>
+$$
+\hat A h = \big(\tfrac12 \cdot 3 + 0 + 0,\;\; \tfrac{3}{\sqrt6} + 0 - \tfrac{3}{\sqrt6},\;\; 0 + 0 - \tfrac12 \cdot 3\big) = (1.5, 0, -1.5).
+$$
+
+The output is exactly half the input: $h \propto (1, 0, -1)$ is an eigenvector of $\hat A$ with eigenvalue $\tfrac12$. Each layer halves this "difference between the ends" pattern, while the component along the top eigenvector (eigenvalue $1$) survives untouched. That is low-pass filtering, and after $k$ layers this pattern is down by $2^{-k}$.
+</Solution>
+</Problem>
+
+<Problem level="challenge">
+The cycle graph $C_n$ joins node $j$ to nodes $j \pm 1 \pmod n$. Show that the vectors $(v_k)_j = e^{2\pi i k j/n}$ are eigenvectors of its Laplacian, with eigenvalues $2 - 2\cos(2\pi k/n)$. What is $\lambda_2$ for $C_6$, and what happens to $\lambda_2$ as $n \to \infty$?
+
+<Hint>$(L v)_j = 2v_j - v_{j-1} - v_{j+1}$.</Hint>
+<Solution>
+$$
+(L v_k)_j = 2 e^{2\pi i kj/n} - e^{2\pi i k(j-1)/n} - e^{2\pi i k(j+1)/n} = \big(2 - e^{-2\pi i k/n} - e^{2\pi i k/n}\big)\, e^{2\pi i kj/n} = \big(2 - 2\cos(2\pi k/n)\big) (v_k)_j .
+$$
+
+The eigenvectors are exactly the DFT basis: on a cycle, the graph Fourier transform **is** the ordinary DFT, and frequency $k$ has "graph frequency" $2 - 2\cos(2\pi k/n)$, increasing with $\lvert k \rvert$ up to $n/2$. Real eigenvectors come from the cosine and sine parts.
+
+For $C_6$ the eigenvalues are $0, 1, 1, 3, 3, 4$, so $\lambda_2 = 2 - 2\cos(\pi/3) = 1$ (with multiplicity 2). As $n \to \infty$, $\lambda_2 = 2 - 2\cos(2\pi/n) \approx (2\pi/n)^2 \to 0$: long cycles are poorly connected, as you can cut them into two long arcs by removing just 2 edges.
+</Solution>
+</Problem>
+
+<Problem level="challenge">
+Show that the eigenvalues of $L_{\text{sym}} = I - D^{-1/2} A D^{-1/2}$ lie in $[0, 2]$, and that $2$ is an eigenvalue when the graph is bipartite (no isolated nodes).
+
+<Hint>Substitute $x = D^{-1/2} y$ and show $y^\top (2I - L_{\text{sym}}) y = \sum_{(i,j) \in E} A_{ij}(x_i + x_j)^2$. For bipartite graphs, try $x = +1$ on one side and $-1$ on the other.</Hint>
+<Solution>
+With $x = D^{-1/2}y$, $y^\top L_{\text{sym}} y = x^\top L x = \sum_E A_{ij}(x_i - x_j)^2 \ge 0$, so all eigenvalues are $\ge 0$. Also $y^\top y = x^\top D x = \sum_i d_i x_i^2$, and by the same expansion as for $L$,
+
+$$
+y^\top (2I - L_{\text{sym}}) y = 2\sum_i d_i x_i^2 - \sum_E A_{ij}(x_i - x_j)^2 = \sum_E A_{ij}(x_i + x_j)^2 \ge 0,
+$$
+
+so all eigenvalues are $\le 2$.
+
+If the graph is bipartite with sides $V_1, V_2$, take $x_i = +1$ on $V_1$ and $-1$ on $V_2$. Every edge joins opposite sides, so $x_i + x_j = 0$ on every edge, the last sum is $0$, and $y = D^{1/2}x$ satisfies $y^\top (2I - L_{\text{sym}}) y = 0$. Since $2I - L_{\text{sym}}$ is PSD, this forces $(2I - L_{\text{sym}})y = 0$, i.e. $L_{\text{sym}} y = 2y$. (Conversely, eigenvalue $2$ forces $x_i = -x_j$ across every edge of some component, which makes that component bipartite.) The path $1 - 2 - 3$ is bipartite, and indeed its $L_{\text{sym}}$ has eigenvalues $0, 1, 2$.
+</Solution>
+</Problem>

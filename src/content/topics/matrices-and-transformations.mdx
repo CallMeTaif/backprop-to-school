@@ -1,0 +1,389 @@
+---
+title: 'Matrices & Linear Transformations'
+tier: core
+area: 'Linear Algebra'
+order: 12
+summary: 'A matrix is a function that moves vectors around: how to read one, how to compose them, the special shapes worth recognizing, and why a dense layer is just $Wx + b$.'
+minutes: 50
+prerequisites: [vectors-and-norms]
+origins:
+  - term: 'Matrix'
+    era: '1850'
+    name: 'Coined by James Joseph Sylvester (1814–1897) from the Latin *matrix*, "womb" (from *mater*, "mother"), a word that had come to mean the place from which something originates. He saw a rectangular array as the source from which many determinants (its minors) can be formed.'
+    story: 'Rectangular arrays of coefficients had been used to solve linear equations for about two thousand years, notably in the Chinese *Nine Chapters on the Mathematical Art*. Sylvester introduced the word for an "oblong arrangement of terms", but it was his friend Arthur Cayley who, in his 1858 *Memoir on the Theory of Matrices*, first treated matrices as objects in their own right, with their own addition, multiplication and inverses.'
+  - term: 'Matrix multiplication $(AB)_{ij} = \sum_k A_{ik} B_{kj}$'
+    era: '1844–1858'
+    name: 'Called multiplication because it behaves much like multiplying numbers (it is associative and distributes over addition), even though the order of the factors matters.'
+    story: 'Mathematicians had long composed linear substitutions, replacing variables by linear combinations of other variables, for example Gauss in his 1801 work on quadratic forms. In 1844 Gotthold Eisenstein denoted whole substitutions by single letters and noted that they can be multiplied like numbers, except that the product is not commutative. Cayley''s 1858 memoir defined the matrix product so that it represents applying one substitution after another, which is exactly why $(AB)x = A(Bx)$ and why $AB \ne BA$ in general.'
+  - term: 'Vector space and linear map'
+    era: '1844–1888'
+    name: '*Linear* comes from the Latin *linea*, "line": in one dimension such a map has a straight line through the origin as its graph. *Vector* is Latin for "carrier", from *vehere*, "to carry".'
+    story: 'Hermann Grassmann''s *Ausdehnungslehre* (1844) developed a general theory of quantities that can be added and scaled in any number of dimensions, but it was so unusual that it was largely ignored for decades. In 1888 Giuseppe Peano gave the first axiomatic definition of a vector space (which he called a linear system), together with linear maps between such spaces. This abstract view is what makes the slogan "a matrix is a linear function" precise.'
+  - term: 'Affine map $x \mapsto Wx + b$'
+    era: '1748'
+    name: 'The term was introduced by Leonhard Euler (1707–1783), from the Latin *affinis*, "related": he called curves affine when one is obtained from the other by such a transformation.'
+    story: 'In his *Introductio in analysin infinitorum* (1748), Euler studied curves obtained from one another by stretching the coordinate axes by different amounts. August Möbius developed affine geometry systematically in *Der barycentrische Calcul* (1827): the study of properties, such as parallel lines and ratios of lengths along a line, that survive every map of the form linear part plus shift.'
+  - term: 'Homogeneous coordinates'
+    era: '1827–1830'
+    name: '*Homogeneous* is from the Greek *homos*, "same", and *genos*, "kind": every term of an equation in these coordinates has the same degree, and rescaling all the coordinates together describes the same point.'
+    story: 'August Möbius (1827) and Julius Plücker (around 1830) independently introduced coordinates with one extra component, which let projective geometry, including points at infinity, be handled with algebra. Computer graphics adopted them in the 1960s, notably in work by Lawrence Roberts at MIT, because with a fourth coordinate a translation or a perspective projection becomes a $4 \times 4$ matrix, so a whole chain of transformations collapses into a single product.'
+realLife:
+  - icon: '🎮'
+    title: 'Every 3D video game frame'
+    text: 'Each vertex of a model is multiplied by one 4×4 matrix $PVM$: model (place the object), then view (move into the camera''s frame), then projection (add perspective), composed into a single product. A fourth "homogeneous" coordinate lets even a translation, which is affine rather than linear, be written as a matrix, so the GPU just runs millions of matrix–vector products per frame.'
+  - icon: '🔤'
+    title: 'Fake italics are a shear'
+    text: 'When a font has no italic style, browsers slant the upright letters with a shear $\begin{bmatrix} 1 & k \\ 0 & 1 \end{bmatrix}$, which pushes each point sideways in proportion to its height. The CSS default oblique angle of 14 degrees gives $k = \tan 14^\circ \approx 0.25$.'
+  - icon: '🎨'
+    title: 'Color inside JPEGs and video'
+    text: 'JPEG files and standard-definition video convert each RGB pixel into one brightness and two color channels with a 3×3 matrix plus an offset (strictly an affine map). The brightness row is $Y = 0.299R + 0.587G + 0.114B$: its weights sum to $1$ so white stays white, and green gets the most because the eye is most sensitive to it.'
+  - icon: '🛒'
+    title: 'Comparing supermarket baskets'
+    text: 'Put each store''s prices in a row of a matrix $A$ (stores × items) and your shopping list in a vector $x$: then $Ax$ is every store''s bill at once, one dot product per row. With prices $(2, 3, 1)$ and $(2.5, 2, 1.5)$ and the list $x = (1, 2, 4)$, the two bills are $12$ and $12.5$.'
+flashcards:
+  - front: 'Column view of the product $Ax$'
+    back: '$Ax = x_1 a_1 + x_2 a_2 + \dots + x_n a_n$: a linear combination of the **columns** of $A$, weighted by the entries of $x$.'
+  - front: 'What are the columns of a matrix, geometrically?'
+    back: 'Column $j$ is $A e_j$, the image of the $j$-th standard basis vector. Knowing where the basis vectors go determines the whole linear map.'
+  - front: 'Entry $(i, j)$ of $AB$'
+    back: '$(AB)_{ij} = \sum_k A_{ik} B_{kj}$: row $i$ of $A$ dotted with column $j$ of $B$. Shapes: $(m \times n)(n \times p) = m \times p$.'
+  - front: 'In $ABx$, which map acts first?'
+    back: '$B$ acts first, then $A$, because $(AB)x = A(Bx)$. Read right to left.'
+  - front: 'Transpose of a product'
+    back: '$(AB)^\top = B^\top A^\top$ (the order reverses).'
+  - front: 'Orthogonal matrix'
+    back: 'Square $Q$ with $Q^\top Q = I$, so $Q^{-1} = Q^\top$. Its columns are orthonormal, and it preserves lengths and angles: $\|Qx\| = \|x\|$.'
+  - front: '2D rotation by angle $\theta$ (counterclockwise)'
+    back: '$R_\theta = \begin{bmatrix} \cos\theta & -\sin\theta \\ \sin\theta & \cos\theta \end{bmatrix}$'
+  - front: 'Projection matrix'
+    back: 'A matrix with $P^2 = P$ (projecting twice changes nothing). It is an **orthogonal** projection if also $P^\top = P$. Onto the line through a unit vector $u$: $P = u u^\top$.'
+  - front: 'Two linear layers with no activation in between'
+    back: '$W_2(W_1 x + b_1) + b_2 = (W_2 W_1)x + (W_2 b_1 + b_2)$: a single affine layer. Depth adds nothing without a nonlinearity.'
+quiz:
+  - q: '$A$ is $2 \times 3$ and $B$ is $3 \times 5$. What is the shape of $AB$?'
+    choices: ['$3 \times 3$', '$5 \times 2$', '$2 \times 5$', 'Undefined']
+    answer: 2
+    explain: 'The inner dimensions ($3$ and $3$) match and cancel; the outer ones give $2 \times 5$. $BA$ would be undefined because $5 \ne 2$.'
+  - q: 'How many trainable parameters does a dense layer from $512$ inputs to $256$ outputs have, including the bias?'
+    numeric: 131328
+    explain: '$W$ is $256 \times 512 = 131072$ entries, plus $256$ biases: $131328$.'
+  - q: 'Which matrix rotates the plane by $90^\circ$ **counterclockwise**?'
+    choices: ['$\begin{bmatrix} 0 & 1 \\ -1 & 0 \end{bmatrix}$', '$\begin{bmatrix} 0 & -1 \\ 1 & 0 \end{bmatrix}$', '$\begin{bmatrix} -1 & 0 \\ 0 & -1 \end{bmatrix}$', '$\begin{bmatrix} 1 & 0 \\ 0 & -1 \end{bmatrix}$']
+    answer: 1
+    explain: 'Its first column says $e_1 = (1, 0)$ goes to $(0, 1)$, a quarter turn counterclockwise. The first option is the clockwise rotation, the third is a rotation by $180^\circ$, and the last is a reflection.'
+  - q: 'What is $(AB)^\top$?'
+    choices: ['$B^\top A^\top$', '$A^\top B^\top$', '$(BA)^\top$', '$A B^\top$']
+    answer: 0
+    explain: 'Transposing reverses the order of a product. Note that $(BA)^\top = A^\top B^\top$, which is a different matrix in general.'
+  - q: 'For $A = \begin{bmatrix} 1 & 2 \\ 3 & 4 \end{bmatrix}$ and $x = (1, 1)$, what is the **second** entry of $Ax$?'
+    numeric: 7
+    explain: 'Row 2 dotted with $x$: $3 + 4 = 7$. In the column view, $Ax$ is the sum of the two columns, $(1, 3) + (2, 4) = (3, 7)$.'
+  - q: 'Two linear layers are stacked with **no** activation between them. The result is…'
+    choices: ['More expressive than either layer alone', 'A quadratic function of $x$', 'Only defined if both layers have the same width', 'A single affine map $Wx + b$']
+    answer: 3
+    explain: '$W_2(W_1 x + b_1) + b_2 = (W_2 W_1) x + (W_2 b_1 + b_2)$. A composition of affine maps is affine, so the stack is no more expressive than one layer.'
+  - q: 'Which property characterizes a projection matrix $P$?'
+    choices: ['$P^2 = I$', '$P^\top P = I$', '$P^2 = P$', '$P = -P^\top$']
+    answer: 2
+    explain: 'Once a vector is projected, projecting again does nothing: $P^2 = P$. $P^2 = I$ describes reflections, $P^\top P = I$ orthogonal matrices, and $P = -P^\top$ skew-symmetric ones.'
+exercises:
+  - id: matvec-columns
+    title: 'Matrix–vector product as a column combination'
+    prompt: 'Implement `matvec_columns(A, x)` that returns $Ax$ by summing `x[j] * A[:, j]` over the columns, using a loop and **no** `@`, `np.dot` or `np.matmul`. Return a 1-D float array of length `A.shape[0]`.'
+    starter: |
+      import numpy as np
+
+      def matvec_columns(A, x):
+          A = np.asarray(A, dtype=float)
+          out = np.zeros(A.shape[0])
+          # TODO: add x[j] times column j for every j
+          pass
+
+      print(matvec_columns([[1, 2], [3, 4], [5, 6]], [2, -1]))
+    solution: |
+      import numpy as np
+
+      def matvec_columns(A, x):
+          A = np.asarray(A, dtype=float)
+          out = np.zeros(A.shape[0])
+          for j in range(A.shape[1]):
+              out += x[j] * A[:, j]
+          return out
+
+      print(matvec_columns([[1, 2], [3, 4], [5, 6]], [2, -1]))
+    test: |
+      import numpy as np
+      r = matvec_columns([[1, 2], [3, 4], [5, 6]], [2, -1])
+      assert np.allclose(r, [0, 2, 4]), f"expected (0, 2, 4), got {r}"
+      rng = np.random.default_rng(0)
+      A = rng.normal(size=(4, 6))
+      x = rng.normal(size=6)
+      assert np.allclose(matvec_columns(A, x), A @ x), "result disagrees with A @ x"
+      assert np.allclose(matvec_columns(A, np.eye(6)[2]), A[:, 2]), "A e_j should be column j"
+  - id: collapse-linear
+    title: 'Collapse two linear layers into one'
+    prompt: 'Implement `collapse_linear(W1, b1, W2, b2)` returning `(W, b)` such that $W x + b = W_2(W_1 x + b_1) + b_2$ for every input $x$. Shapes: `W1` is `(h, n)`, `b1` is `(h,)`, `W2` is `(m, h)`, `b2` is `(m,)`.'
+    starter: |
+      import numpy as np
+
+      def collapse_linear(W1, b1, W2, b2):
+          # TODO: return the single equivalent weight matrix and bias
+          pass
+    solution: |
+      import numpy as np
+
+      def collapse_linear(W1, b1, W2, b2):
+          W = W2 @ W1
+          b = W2 @ b1 + b2
+          return W, b
+    test: |
+      import numpy as np
+      W1 = np.array([[1.0, 0.0], [0.0, 1.0], [1.0, 1.0]])
+      b1 = np.array([1.0, 0.0, -1.0])
+      W2 = np.array([[1.0, 1.0, 1.0]])
+      b2 = np.array([2.0])
+      W, b = collapse_linear(W1, b1, W2, b2)
+      assert np.allclose(W, [[2.0, 2.0]]) and np.allclose(b, [2.0]), f"expected W = [[2, 2]], b = [2], got {W}, {b}"
+      rng = np.random.default_rng(0)
+      W1 = rng.normal(size=(16, 5)); b1 = rng.normal(size=16)
+      W2 = rng.normal(size=(3, 16)); b2 = rng.normal(size=3)
+      W, b = collapse_linear(W1, b1, W2, b2)
+      assert W.shape == (3, 5) and b.shape == (3,), f"wrong shapes {W.shape}, {b.shape}"
+      X = rng.normal(size=(10, 5))  # a batch of 10 inputs, one per row
+      deep = (X @ W1.T + b1) @ W2.T + b2
+      assert np.allclose(X @ W.T + b, deep), "the collapsed layer does not match the two-layer network"
+---
+
+## The big picture
+
+A matrix is not just a grid of numbers. It is a **function** that takes a vector in and gives a vector out, and it does so in the most constrained way possible: it keeps the origin fixed, keeps straight lines straight, and keeps parallel lines parallel and evenly spaced. Rotations, reflections, scalings, shears and projections are all matrices.
+
+Once you see matrices as maps, the strange-looking rules make sense. Matrix multiplication is "do one map, then the other". The columns tell you where the basis vectors land. And a neural network layer $Wx + b$ is a linear map followed by a shift, so most of the arithmetic inside a network is matrix products with very particular shapes.
+
+<Demo name="matrix-transform" />
+
+## Recap
+
+### Reading a matrix–vector product
+
+An $m \times n$ matrix $A$ maps $\mathbb{R}^n \to \mathbb{R}^m$. There are two equally valid ways to compute $Ax$:
+
+- **Row view**: entry $i$ of $Ax$ is the dot product of row $i$ with $x$.
+- **Column view**: $Ax$ is a weighted sum of the columns.
+
+<KeyIdea title="A matrix–vector product combines columns">
+If $a_1, \dots, a_n$ are the columns of $A$, then
+
+$$
+Ax = x_1 a_1 + x_2 a_2 + \dots + x_n a_n .
+$$
+
+In particular $A e_j = a_j$: **the columns are where the standard basis vectors go.** To build the matrix of any linear map, write down the images of $e_1, \dots, e_n$ and use them as columns.
+</KeyIdea>
+
+A map $T$ is **linear** when $T(\alpha x + \beta y) = \alpha T(x) + \beta T(y)$. Every matrix gives a linear map, and every linear map between $\mathbb{R}^n$ and $\mathbb{R}^m$ is a matrix. Note that $x \mapsto Wx + b$ with $b \ne 0$ is **affine**, not linear (it moves the origin).
+
+### Composition is multiplication
+
+Applying $B$ and then $A$ is again a linear map, and its matrix is the product $AB$:
+
+$$
+(AB)x = A(Bx), \qquad (AB)_{ij} = \sum_k A_{ik} B_{kj} .
+$$
+
+Shapes must chain: $(m \times n)(n \times p) = m \times p$. Column $j$ of $AB$ is $A$ times column $j$ of $B$.
+
+Matrix multiplication is **associative** ($(AB)C = A(BC)$) and **distributive** ($A(B + C) = AB + AC$), but **not commutative**: in general $AB \ne BA$, and often only one of them is even defined. "Rotate then shear" and "shear then rotate" are different maps.
+
+The **transpose** flips a matrix across its diagonal, $(A^\top)_{ij} = A_{ji}$. Key rules: $(AB)^\top = B^\top A^\top$, and the dot product is $x \cdot y = x^\top y$.
+
+### Special matrices worth recognizing
+
+| Matrix | Defining property | What it does |
+|---|---|---|
+| Identity $I$ | $I x = x$ | nothing |
+| Diagonal $D$ | zero off the diagonal | scales each axis by $d_{ii}$ |
+| Symmetric | $S^\top = S$ | stretches along perpendicular axes (covariances, Hessians) |
+| Orthogonal $Q$ | $Q^\top Q = I$ | rotates and/or reflects, preserves lengths and angles |
+| Rotation $R_\theta$ | orthogonal with $\det = 1$ | turns the plane by $\theta$ |
+| Projection $P$ | $P^2 = P$ | flattens onto a subspace |
+
+The 2D rotation by $\theta$ counterclockwise sends $e_1 \mapsto (\cos\theta, \sin\theta)$ and $e_2 \mapsto (-\sin\theta, \cos\theta)$, so
+
+$$
+R_\theta = \begin{bmatrix} \cos\theta & -\sin\theta \\ \sin\theta & \cos\theta \end{bmatrix}.
+$$
+
+The orthogonal projection onto the line through a unit vector $u$ is $P = u u^\top$, since $Px = u\,(u^\top x)$ keeps only the component of $x$ along $u$.
+
+### Shapes and broadcasting
+
+Most matrix bugs in practice are shape bugs. Before writing `A @ B`, say the shapes out loud: the inner dimensions must match. NumPy's `@` also works on stacks: shapes `(..., m, n) @ (..., n, p)` give `(..., m, p)`, with the leading "batch" dimensions broadcast.
+
+Broadcasting for elementwise operations lines shapes up **from the right**, and a dimension of size $1$ stretches to match. So `(B, n) + (n,)` adds the same vector to every row, which is exactly how a bias is added to a batch.
+
+<Pitfall title="The (n,) versus (n, 1) trap">
+If `pred` has shape `(n, 1)` and `y` has shape `(n,)`, then `pred - y` silently broadcasts to shape `(n, n)`, and a mean-squared-error computed from it is wrong without raising any error. When a loss looks oddly large or a gradient has the wrong shape, check for an accidental outer broadcast first. Calling `.reshape(-1)` or `.squeeze()` deliberately, and asserting shapes, prevents this.
+</Pitfall>
+
+## Worked examples
+
+<Example title="Both views of the same product">
+Let $A = \begin{bmatrix} 1 & 2 \\ 3 & 4 \\ 5 & 6 \end{bmatrix}$ and $x = (2, -1)$. $A$ is $3 \times 2$, so it maps $\mathbb{R}^2 \to \mathbb{R}^3$.
+
+**Row view**: $(1 \cdot 2 + 2 \cdot (-1),\; 3 \cdot 2 + 4 \cdot (-1),\; 5 \cdot 2 + 6 \cdot (-1)) = (0, 2, 4)$.
+
+**Column view**: $2\,(1, 3, 5) - 1\,(2, 4, 6) = (2, 6, 10) - (2, 4, 6) = (0, 2, 4)$ ✓.
+
+The column view also tells you something the row view hides: every output $Ax$ lies in the span of the two columns, a plane inside $\mathbb{R}^3$. No input can produce an output off that plane.
+</Example>
+
+<Example title="Order matters: rotate and shear">
+Let $R = \begin{bmatrix} 0 & -1 \\ 1 & 0 \end{bmatrix}$ (rotate $90^\circ$ counterclockwise) and $S = \begin{bmatrix} 1 & 1 \\ 0 & 1 \end{bmatrix}$ (horizontal shear).
+
+$$
+RS = \begin{bmatrix} 0 & -1 \\ 1 & 1 \end{bmatrix} \quad \text{(shear first, then rotate)}, \qquad
+SR = \begin{bmatrix} 1 & -1 \\ 1 & 0 \end{bmatrix} \quad \text{(rotate first, then shear)}.
+$$
+
+Follow $e_1 = (1, 0)$. Shear first leaves it at $(1, 0)$, then the rotation sends it to $(0, 1)$: that is the first column of $RS$. Rotate first sends it to $(0, 1)$, then the shear pushes it to $(1, 1)$: the first column of $SR$. Different results, so $RS \ne SR$. Try both in the demo above.
+</Example>
+
+<Example title="Projecting onto a line">
+Project onto the line through $(1, 1)$. The unit direction is $u = \tfrac{1}{\sqrt2}(1, 1)$, so
+
+$$
+P = u u^\top = \frac12 \begin{bmatrix} 1 & 1 \\ 1 & 1 \end{bmatrix}.
+$$
+
+For $x = (3, 1)$: $Px = \tfrac12 (4, 4) = (2, 2)$. The leftover part $x - Px = (1, -1)$ is perpendicular to the line, as it should be: $(1, -1) \cdot (1, 1) = 0$.
+
+Checks: $P$ is symmetric, and $P^2 = u (u^\top u) u^\top = u u^\top = P$ because $u^\top u = 1$. Projecting $(2, 2)$ again gives $(2, 2)$.
+</Example>
+
+## Where it shows up in ML
+
+<MLConnection>
+- **A dense layer is $Wx + b$.** With $n$ inputs and $m$ outputs, $W$ is $m \times n$ and $b \in \mathbb{R}^m$, so the layer has $mn + m$ parameters. Row $i$ of $W$ is the template neuron $i$ compares the input against (a dot product); column $j$ is how input feature $j$ fans out to all neurons.
+- **Batching is one big matrix product.** Stack $B$ inputs as the rows of $X \in \mathbb{R}^{B \times n}$. Then all outputs at once are $X W^\top + b$, of shape $B \times m$, with $b$ broadcast across rows. Frameworks store the weight as `(out_features, in_features)` and compute exactly this, because one large matrix product runs far faster on a GPU than $B$ separate matrix–vector products.
+- **Depth needs nonlinearity.** Without activations, $W_2(W_1 x + b_1) + b_2 = (W_2 W_1)x + (W_2 b_1 + b_2)$, which is just one affine layer. A hundred stacked linear layers can only represent what one can. The ReLU, GELU or tanh in between is what makes depth useful.
+- **Attention** is batched matrix products: queries of shape `(B, T, d)` times transposed keys of shape `(B, d, T)` give a `(B, T, T)` score matrix. Getting these shapes right is most of the work of implementing it.
+- **Orthogonal and rotation matrices**: orthogonal weight initialization keeps activation norms from exploding or vanishing at the start of training, and rotary position embeddings rotate pairs of query/key coordinates by position-dependent angles $R_\theta$.
+</MLConnection>
+
+## Going deeper
+
+<DeepDive title="Why matrix multiplication is defined the way it is">
+Suppose $B$ is $n \times p$ and $A$ is $m \times n$. Take any $x \in \mathbb{R}^p$. Since $Bx = \sum_k x_k b_k$ (column view) and $A$ is linear,
+
+$$
+A(Bx) = A\Big(\sum_k x_k b_k\Big) = \sum_k x_k\, (A b_k).
+$$
+
+So the composed map is again a column combination, and its columns are $A b_1, \dots, A b_p$. Defining $AB$ as "the matrix with columns $A b_k$" makes $(AB)x = A(Bx)$ true for every $x$. Writing out entry $i$ of $A b_j$ gives $\sum_k A_{ik} B_{kj}$, the familiar row-times-column rule. The rule was chosen precisely so that multiplication means composition; associativity then comes for free, because composing functions is associative.
+</DeepDive>
+
+<DeepDive title="Orthogonal matrices preserve lengths and angles">
+If $Q^\top Q = I$, then for any $x, y$,
+
+$$
+(Qx) \cdot (Qy) = (Qx)^\top (Qy) = x^\top Q^\top Q\, y = x^\top y = x \cdot y .
+$$
+
+Dot products are unchanged, so lengths ($y = x$) and angles (cosines are ratios of dot products) are unchanged too. Reading $Q^\top Q = I$ entry by entry says the columns $q_i$ satisfy $q_i \cdot q_j = 1$ if $i = j$ and $0$ otherwise: they are orthonormal. And since $Q^\top Q = I$, the inverse is free: $Q^{-1} = Q^\top$.
+
+This is why orthogonal matrices are numerically friendly. Multiplying by $Q$ never amplifies errors, which is the backbone of stable algorithms like QR and the SVD.
+</DeepDive>
+
+<DeepDive title="Why the transpose reverses products">
+Entry $(i, j)$ of $(AB)^\top$ is entry $(j, i)$ of $AB$:
+
+$$
+\big((AB)^\top\big)_{ij} = \sum_k A_{jk} B_{ki} = \sum_k (B^\top)_{ik} (A^\top)_{kj} = (B^\top A^\top)_{ij}.
+$$
+
+A shape check confirms it: if $A$ is $m \times n$ and $B$ is $n \times p$, then $(AB)^\top$ is $p \times m$, and $B^\top A^\top$ is $(p \times n)(n \times m) = p \times m$, while $A^\top B^\top$ would not even be defined unless $m = p$. The same reversal happens in backpropagation: the gradient flows through $W^\top$ in the backward pass.
+</DeepDive>
+
+## Practice problems
+
+<Problem level="warm-up">
+$A$ is $3 \times 4$, $B$ is $4 \times 2$ and $x \in \mathbb{R}^2$. What are the shapes of $AB$, $Bx$ and $ABx$? Is $BA$ defined?
+
+<Solution>
+$AB$ is $3 \times 2$. $Bx$ is in $\mathbb{R}^4$. $ABx$ is in $\mathbb{R}^3$. $BA$ would be $(4 \times 2)(3 \times 4)$, and the inner dimensions $2$ and $3$ don't match, so it is not defined.
+</Solution>
+</Problem>
+
+<Problem level="warm-up">
+Compute $AB$ and $BA$ for $A = \begin{bmatrix} 1 & 2 \\ 0 & 1 \end{bmatrix}$ and $B = \begin{bmatrix} 1 & 0 \\ 3 & 1 \end{bmatrix}$.
+
+<Solution>
+$$
+AB = \begin{bmatrix} 1 + 6 & 0 + 2 \\ 0 + 3 & 0 + 1 \end{bmatrix} = \begin{bmatrix} 7 & 2 \\ 3 & 1 \end{bmatrix}, \qquad
+BA = \begin{bmatrix} 1 & 2 \\ 3 & 6 + 1 \end{bmatrix} = \begin{bmatrix} 1 & 2 \\ 3 & 7 \end{bmatrix}.
+$$
+
+They differ, even though both $A$ and $B$ are simple shears.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Write down (a) the matrix $F$ that reflects the plane across the line $y = x$, and (b) the matrix $P$ that projects onto the $x$-axis. Verify that $F^2 = I$ and $P^2 = P$.
+
+<Hint>Ask where $e_1$ and $e_2$ go, and use the answers as columns.</Hint>
+<Solution>
+(a) Reflecting across $y = x$ swaps coordinates: $e_1 \mapsto (0, 1)$ and $e_2 \mapsto (1, 0)$, so $F = \begin{bmatrix} 0 & 1 \\ 1 & 0 \end{bmatrix}$. Then $F^2 = I$: reflecting twice returns every point.
+
+(b) $e_1 \mapsto e_1$ and $e_2 \mapsto 0$, so $P = \begin{bmatrix} 1 & 0 \\ 0 & 0 \end{bmatrix}$, and $P^2 = P$ by direct multiplication: flattening something already flat changes nothing.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+$A$ is $1000 \times 10$, $B$ is $10 \times 1000$ and $C$ is $1000 \times 1$. Multiplying an $m \times n$ matrix by an $n \times p$ matrix costs about $mnp$ scalar multiplications. Compare the cost of $(AB)C$ and $A(BC)$.
+
+<Hint>Both give the same $1000 \times 1$ result, by associativity. Count each step.</Hint>
+<Solution>
+$(AB)C$: $AB$ costs $1000 \cdot 10 \cdot 1000 = 10^7$ and produces a $1000 \times 1000$ matrix; multiplying by $C$ costs $1000 \cdot 1000 \cdot 1 = 10^6$. Total $1.1 \times 10^7$.
+
+$A(BC)$: $BC$ costs $10 \cdot 1000 \cdot 1 = 10^4$ and is $10 \times 1$; then $A(BC)$ costs $1000 \cdot 10 \cdot 1 = 10^4$. Total $2 \times 10^4$, about $550$ times cheaper.
+
+Same answer, wildly different cost. This is why low-rank tricks (keeping $A$ and $B$ separate instead of forming $AB$) and evaluating matrix–vector products right to left matter in practice.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+A tiny network has $W_1 = \begin{bmatrix} 1 & 0 \\ 0 & 1 \\ 1 & 1 \end{bmatrix}$, $b_1 = (1, 0, -1)$, $W_2 = \begin{bmatrix} 1 & 1 & 1 \end{bmatrix}$, $b_2 = 2$, and **no** activation function. Find the single layer $Wx + b$ it is equivalent to, and evaluate the network at $x = (1, 2)$ both ways.
+
+<Solution>
+$W = W_2 W_1 = \begin{bmatrix} 2 & 2 \end{bmatrix}$ and $b = W_2 b_1 + b_2 = (1 + 0 - 1) + 2 = 2$.
+
+Directly: $W_1 x + b_1 = (1, 2, 3) + (1, 0, -1) = (2, 2, 2)$, then $W_2 (2, 2, 2) + 2 = 6 + 2 = 8$. Collapsed: $2 \cdot 1 + 2 \cdot 2 + 2 = 8$ ✓. The hidden layer of width $3$ bought nothing.
+</Solution>
+</Problem>
+
+<Problem level="challenge">
+Show that $R_\alpha R_\beta = R_{\alpha + \beta}$ for 2D rotations. Deduce that 2D rotations commute with each other, and that $R_\theta^{-1} = R_{-\theta} = R_\theta^\top$.
+
+<Hint>Multiply out and use the angle-addition formulas for $\cos(\alpha + \beta)$ and $\sin(\alpha + \beta)$.</Hint>
+<Solution>
+$$
+R_\alpha R_\beta = \begin{bmatrix} \cos\alpha\cos\beta - \sin\alpha\sin\beta & -(\cos\alpha\sin\beta + \sin\alpha\cos\beta) \\ \sin\alpha\cos\beta + \cos\alpha\sin\beta & \cos\alpha\cos\beta - \sin\alpha\sin\beta \end{bmatrix} = \begin{bmatrix} \cos(\alpha+\beta) & -\sin(\alpha+\beta) \\ \sin(\alpha+\beta) & \cos(\alpha+\beta) \end{bmatrix}.
+$$
+
+Since $\alpha + \beta = \beta + \alpha$, we get $R_\alpha R_\beta = R_\beta R_\alpha$: rotations of the plane commute (unlike general matrices, and unlike 3D rotations). Taking $\beta = -\alpha$ gives $R_\alpha R_{-\alpha} = R_0 = I$, so $R_\alpha^{-1} = R_{-\alpha}$. Finally, $\cos(-\theta) = \cos\theta$ and $\sin(-\theta) = -\sin\theta$, so $R_{-\theta}$ is exactly $R_\theta$ with the off-diagonal entries swapped, which is $R_\theta^\top$.
+</Solution>
+</Problem>
+
+<Problem level="challenge">
+Let $P$ be a matrix with $P^2 = P$ and $P^\top = P$. Prove that for every $x$, the residual $x - Px$ is perpendicular to $Px$. Why does this justify calling $P$ an *orthogonal* projection?
+
+<Hint>Compute $(Px)^\top (x - Px)$ and use both properties.</Hint>
+<Solution>
+$$
+(Px)^\top (x - Px) = x^\top P^\top x - x^\top P^\top P x = x^\top P x - x^\top P^2 x = x^\top P x - x^\top P x = 0 .
+$$
+
+So $x$ splits as $Px + (x - Px)$, a piece in the range of $P$ plus a piece perpendicular to it. That is exactly what "dropping a perpendicular" onto a subspace means. A projection that is not symmetric (for example $\begin{bmatrix} 1 & 1 \\ 0 & 0 \end{bmatrix}$, which also satisfies $P^2 = P$) still flattens onto a subspace, but along a slanted direction.
+</Solution>
+</Problem>

@@ -1,0 +1,87 @@
+<div class="demo" data-demo="matrix">
+  <div class="demo-title">🧮 Matrix as a transformation</div>
+  <div class="muted small">Drag the sliders to change <em>A</em>. The faint grid is the original plane, the colored grid is where <em>A</em> sends it. Dashed lines are real eigenvector directions (vectors that only get stretched).</div>
+  <canvas></canvas>
+  <div class="controls">
+    <label>a = <span data-o="a"></span><input type="range" min="-2" max="2" step="0.05" value="1.5" data-k="a" /></label>
+    <label>b = <span data-o="b"></span><input type="range" min="-2" max="2" step="0.05" value="0.5" data-k="b" /></label>
+    <label>c = <span data-o="c"></span><input type="range" min="-2" max="2" step="0.05" value="0.5" data-k="c" /></label>
+    <label>d = <span data-o="d"></span><input type="range" min="-2" max="2" step="0.05" value="1" data-k="d" /></label>
+    <label>Preset<select data-preset>
+      <option value="">— choose —</option>
+      <option value="1.5,0.5,0.5,1">Symmetric (orthogonal eigenvectors)</option>
+      <option value="0,-1,1,0">Rotation by 90°</option>
+      <option value="1,1,0,1">Shear</option>
+      <option value="1,2,0.5,1">Singular (det = 0)</option>
+      <option value="-1,0,0,1">Reflection</option>
+      <option value="2,0,0,0.5">Axis scaling</option>
+    </select></label>
+  </div>
+  <div class="readout" data-readout></div>
+</div>
+<script>
+  import { setupCanvas, view, css, onResize } from '../../scripts/canvas';
+  for (const root of document.querySelectorAll<HTMLElement>('[data-demo="matrix"]')) {
+    const c = root.querySelector('canvas')!;
+    const inputs = [...root.querySelectorAll<HTMLInputElement>('[data-k]')];
+    const get = () => Object.fromEntries(inputs.map((i) => [i.dataset.k!, Number(i.value)])) as Record<'a' | 'b' | 'c' | 'd', number>;
+    function draw() {
+      const { a, b, c: cc, d } = get();
+      inputs.forEach((i) => (root.querySelector(`[data-o="${i.dataset.k}"]`)!.textContent = Number(i.value).toFixed(2)));
+      const { ctx, w, h } = setupCanvas(c, 0.7);
+      const R = 4, asp = h / w;
+      const v = view(w, h, -R, R, -R * asp, R * asp);
+      ctx.clearRect(0, 0, w, h);
+      const T = (x: number, y: number): [number, number] => [a * x + b * y, cc * x + d * y];
+      const line = (p: [number, number], q: [number, number], color: string, lw = 1, dash: number[] = []) => {
+        ctx.strokeStyle = color; ctx.lineWidth = lw; ctx.setLineDash(dash);
+        ctx.beginPath(); ctx.moveTo(v.X(p[0]), v.Y(p[1])); ctx.lineTo(v.X(q[0]), v.Y(q[1])); ctx.stroke(); ctx.setLineDash([]);
+      };
+      for (let k = -8; k <= 8; k++) { line([k, -8], [k, 8], css('--line')); line([-8, k], [8, k], css('--line')); }
+      line([-9, 0], [9, 0], css('--muted')); line([0, -9], [0, 9], css('--muted'));
+      ctx.globalAlpha = 0.45;
+      for (let k = -6; k <= 6; k++) { line(T(k, -6), T(k, 6), css('--t-core')); line(T(-6, k), T(6, k), css('--t-core')); }
+      ctx.globalAlpha = 1;
+      // unit square image
+      const sq = [T(0, 0), T(1, 0), T(1, 1), T(0, 1)];
+      ctx.fillStyle = css('--accent'); ctx.globalAlpha = 0.18; ctx.beginPath();
+      sq.forEach((p, i) => (i ? ctx.lineTo(v.X(p[0]), v.Y(p[1])) : ctx.moveTo(v.X(p[0]), v.Y(p[1])))); ctx.fill(); ctx.globalAlpha = 1;
+      const arrow = (p: [number, number], color: string, label: string) => {
+        line([0, 0], p, color, 3);
+        const ang = Math.atan2(-(v.Y(p[1]) - v.Y(0)), v.X(p[0]) - v.X(0));
+        const px = v.X(p[0]), py = v.Y(p[1]);
+        ctx.fillStyle = color; ctx.beginPath();
+        ctx.moveTo(px, py); ctx.lineTo(px - 10 * Math.cos(ang - 0.4), py + 10 * Math.sin(ang - 0.4)); ctx.lineTo(px - 10 * Math.cos(ang + 0.4), py + 10 * Math.sin(ang + 0.4)); ctx.fill();
+        ctx.font = 'bold 14px ui-sans-serif, system-ui'; ctx.fillText(label, px + 6, py - 6);
+      };
+      arrow(T(1, 0), css('--t-foundations'), 'Aî');
+      arrow(T(0, 1), css('--bad'), 'Aĵ');
+      // eigen
+      const tr = a + d, det = a * d - b * cc, disc = tr * tr - 4 * det;
+      let eig = '';
+      if (disc >= -1e-12) {
+        const s = Math.sqrt(Math.max(0, disc));
+        const ls = [(tr + s) / 2, (tr - s) / 2];
+        eig = `λ₁ = ${ls[0].toFixed(3)}, λ₂ = ${ls[1].toFixed(3)}`;
+        for (const l of ls) {
+          let vx = b, vy = l - a;
+          if (Math.hypot(vx, vy) < 1e-9) { vx = l - d; vy = cc; }
+          if (Math.hypot(vx, vy) < 1e-9) continue; // A = λI: every direction is an eigenvector
+          const n = Math.hypot(vx, vy); vx /= n; vy /= n;
+          line([-9 * vx, -9 * vy], [9 * vx, 9 * vy], css('--t-next'), 2, [6, 5]);
+        }
+      } else {
+        const re = tr / 2, im = Math.sqrt(-disc) / 2;
+        eig = `λ = ${re.toFixed(3)} ± ${im.toFixed(3)}i (complex → no real eigenvector directions, there's rotation)`;
+      }
+      root.querySelector('[data-readout]')!.textContent =
+        `A = [[${a.toFixed(2)}, ${b.toFixed(2)}], [${cc.toFixed(2)}, ${d.toFixed(2)}]]   det(A) = ${det.toFixed(3)} (area scale${det < 0 ? ', orientation flipped' : ''})   trace = ${tr.toFixed(2)}   ${eig}`;
+    }
+    inputs.forEach((i) => i.addEventListener('input', draw));
+    root.querySelector<HTMLSelectElement>('[data-preset]')!.addEventListener('change', (e) => {
+      const val = (e.target as HTMLSelectElement).value; if (!val) return;
+      val.split(',').forEach((x, i) => (inputs[i].value = x)); draw();
+    });
+    onResize(c, draw);
+  }
+</script>

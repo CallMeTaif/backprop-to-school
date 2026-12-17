@@ -1,0 +1,408 @@
+---
+title: 'Matrix Calculus'
+tier: next
+area: 'Multivariable Calculus'
+order: 31
+summary: 'Gradients with respect to vectors and matrices, computed with one convention and one trick, so you can derive backprop and closed-form solutions by hand.'
+minutes: 60
+prerequisites: [partial-derivatives-and-gradients, chain-rule-and-backprop, jacobians-hessians-taylor]
+origins:
+  - term: 'The gradient $\nabla f$'
+    era: '19th century'
+    name: '*Gradient* comes from the Latin *gradi*, to step or walk, as in the slope of a road. The symbol $\nabla$ is called *nabla*, after a Greek word for a kind of harp, a name suggested by the scholar William Robertson Smith in 1870; exactly which instrument was meant is unclear.'
+    story: 'William Rowan Hamilton (1805–1865) introduced the operator, drawn sideways, in his work on quaternions. Peter Guthrie Tait developed it, James Clerk Maxwell joked about the name in their letters, and Josiah Willard Gibbs and Oliver Heaviside built the vector calculus of the 1880s around it. Matrix calculus extends the same idea: a gradient with the shape of the variable.'
+  - term: 'Jacobian matrix $J_{ij} = \partial y_i / \partial x_j$'
+    era: '1841'
+    name: 'Named after the German mathematician Carl Gustav Jacob Jacobi (1804–1851); the word *Jacobian* was coined by James Joseph Sylvester in 1852, who also coined *matrix* (1850) and *Hessian* (1851).'
+    story: 'Jacobi published a long memoir on functional determinants in 1841: the determinant of the matrix of partial derivatives, which measures how a map stretches volume. The matrix itself later took his name too. In backprop it is the object you never build: each layer only multiplies by its transpose.'
+  - term: 'Jacobi''s formula $d\log\det X = \operatorname{tr}(X^{-1}\,dX)$'
+    era: '19th century'
+    name: 'Also named after Jacobi, who developed much of the 19th-century theory of determinants. *Determinant* was Gauss''s word (1801), and Cauchy (1812) gave it its modern meaning.'
+    story: 'The formula follows from expanding the determinant along a row: the partial derivative of $\det X$ with respect to $X_{ij}$ is the cofactor of that entry, and the cofactors divided by $\det X$ form $X^{-\top}$. It is why Gaussian likelihoods, Gaussian processes and normalizing flows can differentiate a log-determinant cheaply.'
+  - term: 'Least squares and the normal equations $X^\top X w = X^\top y$'
+    era: '1805–1809'
+    name: '*Least squares* translates Adrien-Marie Legendre''s *méthode des moindres carrés*: choose the parameters that make the sum of squared residuals as small as possible.'
+    story: 'Legendre published the method in 1805 in an appendix to a work on comet orbits. Carl Friedrich Gauss published his own treatment in 1809, claiming he had used it since 1795, which started a famous priority dispute; Gauss also linked it to normally distributed errors. Setting the matrix gradient $2X^\top(Xw - y)$ to zero gives the normal equations in one line.'
+  - term: 'Differentials $df = \operatorname{tr}(G^\top dX)$'
+    era: '1684; 1988'
+    name: 'The *differential* $dx$, an infinitely small difference, is the notation of Gottfried Wilhelm Leibniz (1646–1716), published in 1684 in his first paper on calculus.'
+    story: 'Leibniz developed calculus in the 1670s independently of Newton, and his $d$ notation is the one that survived. Jan Magnus and Heinz Neudecker made differentials the systematic way to do matrix calculus in their book *Matrix Differential Calculus with Applications in Statistics and Econometrics* (1988): compute $df$, rewrite it as a trace, and read off the gradient. That is the trick used throughout this lesson.'
+realLife:
+  - icon: '📈'
+    title: 'Spreadsheet trend lines'
+    text: 'A spreadsheet''s linear trendline is least squares: set the gradient $2X^\top(Xw - y)$ to zero and solve the normal equations $X^\top X w = X^\top y$. For the points $(0, 1), (1, 2), (2, 6)$ that gives the line $y = 0.5 + 2.5x$.'
+  - icon: '💼'
+    title: 'The minimum-risk portfolio'
+    text: 'A portfolio''s variance is the quadratic form $w^\top \Sigma w$, with gradient $2\Sigma w$. Adding the constraint that the weights sum to $1$ gives $w \propto \Sigma^{-1}\mathbf 1$: two uncorrelated assets with variances $0.04$ and $0.01$ get weights $20\%$ and $80\%$, for a variance of $0.008$, lower than either asset alone.'
+  - icon: '🛰️'
+    title: 'Navigation filters in planes and phones'
+    text: 'Kalman filters in aircraft, spacecraft and phones blend a predicted position with a noisy measurement through a gain matrix $K$. The gain is chosen by minimizing the trace of the updated error covariance, and the trace-derivative rules give $K = PH^\top(HPH^\top + R)^{-1}$ in a few lines.'
+  - icon: '🚁'
+    title: '3D maps from drone photos'
+    text: 'Photogrammetry software turns hundreds of overlapping photos into a 3D model by minimizing the squared reprojection error $\lVert r\rVert^2$ over camera poses and 3D points. Each Gauss–Newton-style step solves $J^\top J\,\delta = -J^\top r$, where $2J^\top r$ is the gradient of $\lVert r\rVert^2$.'
+flashcards:
+  - front: 'Layout convention used here (gradient layout)'
+    back: 'The gradient of a scalar has the **same shape as the variable**: $\nabla_x f$ is a column like $x$, and $\partial f/\partial W$ is shaped like $W$. Jacobians of vector functions are $m \times n$ with $J_{ij} = \partial y_i / \partial x_j$.'
+  - front: '$\nabla_x\, a^\top x$ and $\nabla_x\, x^\top A x$'
+    back: '$a$ and $(A + A^\top)x$, which is $2Ax$ when $A$ is symmetric.'
+  - front: '$\nabla_x \|Ax - b\|^2$'
+    back: '$2A^\top(Ax - b)$.'
+  - front: '$\nabla_X \operatorname{tr}(AX)$ and $\nabla_X\, a^\top X b$'
+    back: '$A^\top$ and $ab^\top$.'
+  - front: '$\nabla_X \log\det X$'
+    back: '$X^{-\top}$ (which is $X^{-1}$ for symmetric $X$). Here $\det X > 0$.'
+  - front: 'The differential trick'
+    back: 'Compute $df$, massage it into the form $df = \operatorname{tr}(G^\top dX)$, and read off $\partial f / \partial X = G$. For vectors: $df = g^\top dx$ means $\nabla f = g$.'
+  - front: 'Gradient of softmax cross-entropy with respect to the logits $z$'
+    back: '$\nabla_z L = p - y$, where $p = \operatorname{softmax}(z)$ and $y$ is the one-hot (or any probability) target.'
+  - front: 'Backprop through $z = Wx + b$ given $\delta = \partial L / \partial z$'
+    back: '$\dfrac{\partial L}{\partial W} = \delta x^\top$, $\dfrac{\partial L}{\partial b} = \delta$, $\dfrac{\partial L}{\partial x} = W^\top \delta$.'
+  - front: 'Chain rule in gradient layout: $L = f(y)$, $y = g(x)$'
+    back: '$\nabla_x L = J_g^\top\, \nabla_y L$, a vector–Jacobian product. Backprop never builds $J_g$, it only multiplies by its transpose.'
+quiz:
+  - q: 'For a general (not necessarily symmetric) square $A$, $\nabla_x (x^\top A x)$ equals…'
+    choices: ['$2Ax$', '$Ax$', '$(A + A^\top)x$', '$x^\top (A + A^\top)$']
+    answer: 2
+    explain: '$d(x^\top A x) = dx^\top A x + x^\top A\, dx = x^\top (A + A^\top)\, dx$, so the gradient (a column) is $(A + A^\top)x$. $2Ax$ is only correct when $A$ is symmetric, and the row vector has the wrong shape for gradient layout.'
+  - q: 'Let $A = \begin{bmatrix} 1 & 2 \\ 0 & 3 \end{bmatrix}$ and $f(x) = x^\top A x$. What is the **second** component of $\nabla f$ at $x = (1, 1)$?'
+    numeric: 8
+    explain: '$A + A^\top = \begin{bmatrix} 2 & 2 \\ 2 & 6 \end{bmatrix}$, so $\nabla f(1, 1) = (4, 8)$.'
+  - q: 'Two classes, logits $z = (0, 0)$, true class is the first one. What is $\partial L / \partial z_1$ for softmax cross-entropy?'
+    numeric: -0.5
+    explain: '$p = (0.5, 0.5)$ and $y = (1, 0)$, so $\nabla_z L = p - y = (-0.5, 0.5)$. The negative sign means increasing $z_1$ lowers the loss.'
+  - q: 'In $z = Wx + b$ with $W \in \mathbb{R}^{4 \times 3}$, what shape is $\partial L / \partial W$ in gradient layout?'
+    choices: ['$3 \times 4$', '$4 \times 3$', '$12 \times 1$', '$4 \times 4$']
+    answer: 1
+    explain: 'Gradient layout gives the gradient the shape of the variable. Indeed $\delta x^\top$ is $(4 \times 1)(1 \times 3) = 4 \times 3$.'
+  - q: 'For invertible $X$ with $\det X > 0$, $\nabla_X \log\det X$ is…'
+    choices: ['$X$', '$\det(X)\, I$', '$\operatorname{tr}(X^{-1})\, I$', '$X^{-\top}$']
+    answer: 3
+    explain: 'Jacobi''s formula gives $d\log\det X = \operatorname{tr}(X^{-1} dX) = \operatorname{tr}((X^{-\top})^\top dX)$, so the gradient is $X^{-\top}$.'
+  - q: 'Let $A = \begin{bmatrix} 1 & 2 \\ 3 & 4 \end{bmatrix}$. What is the entry in row 1, column 2 of $\nabla_X \operatorname{tr}(AX)$?'
+    numeric: 3
+    explain: 'The gradient is $A^\top = \begin{bmatrix} 1 & 3 \\ 2 & 4 \end{bmatrix}$, whose $(1,2)$ entry is $3$. Directly: $\operatorname{tr}(AX) = \sum_{ij} A_{ji} X_{ij}$, so $\partial/\partial X_{12} = A_{21} = 3$.'
+  - q: 'Backprop through $z = Wx$: given $\delta = \partial L/\partial z$, the gradient sent to the previous layer is…'
+    choices: ['$W^\top \delta$', '$W \delta$', '$\delta x^\top$', '$\delta^\top W x$']
+    answer: 0
+    explain: 'The Jacobian of $z$ with respect to $x$ is $W$, and the chain rule in gradient layout multiplies by its transpose: $W^\top\delta$. The option $\delta x^\top$ is the gradient for $W$, not for $x$.'
+exercises:
+  - id: softmax-ce-grad
+    title: 'Softmax cross-entropy and its gradient'
+    prompt: 'Implement `softmax_ce(z, k)` for a 1-D logit vector `z` and integer true class `k`. Return `(loss, grad)` where `loss` is $-\log p_k$ with $p = \operatorname{softmax}(z)$ and `grad` is $\nabla_z L = p - e_k$. Make it numerically stable by subtracting `z.max()` before exponentiating (it must work for logits like $1000$).'
+    starter: |
+      import numpy as np
+
+      def softmax_ce(z, k):
+          z = np.asarray(z, dtype=float)
+          # TODO: stable log-softmax, loss = -log p_k, grad = p - onehot(k)
+          pass
+
+      print(softmax_ce([2.0, 1.0, 0.0], 0))
+    solution: |
+      import numpy as np
+
+      def softmax_ce(z, k):
+          z = np.asarray(z, dtype=float)
+          s = z - z.max()
+          log_sum = np.log(np.sum(np.exp(s)))
+          log_p = s - log_sum
+          p = np.exp(log_p)
+          grad = p.copy()
+          grad[k] -= 1.0
+          return -log_p[k], grad
+
+      print(softmax_ce([2.0, 1.0, 0.0], 0))
+    test: |
+      import numpy as np
+      loss, g = softmax_ce([2.0, 1.0, 0.0], 0)
+      assert abs(loss - 0.40760596) < 1e-6, f"loss for z=(2,1,0), k=0 should be about 0.4076, got {loss}"
+      assert np.allclose(g, [-0.33475904, 0.24472847, 0.09003057], atol=1e-6), f"wrong gradient {g}"
+      assert abs(np.sum(g)) < 1e-12, "the gradient p - y always sums to zero"
+      rng = np.random.default_rng(0)
+      z = rng.normal(size=5)
+      _, g = softmax_ce(z, 3)
+      eps = 1e-6
+      num = np.array([(softmax_ce(z + eps * e, 3)[0] - softmax_ce(z - eps * e, 3)[0]) / (2 * eps) for e in np.eye(5)])
+      assert np.allclose(g, num, atol=1e-6), "gradient does not match finite differences"
+      loss, g = softmax_ce([1000.0, 0.0, -1000.0], 1)
+      assert np.isfinite(loss) and np.all(np.isfinite(g)), "not numerically stable for large logits"
+      assert abs(loss - 1000.0) < 1e-9, "loss should be 1000 for logits (1000, 0, -1000) and class 1"
+  - id: linear-backward
+    title: 'Backprop through a dense layer (batch version)'
+    prompt: 'A dense layer computes `Y = X @ W + b` with `X` of shape $(B, n)$, `W` of shape $(n, m)$ and `b` of shape $(m,)$. Given the upstream gradient `dY` $= \partial L / \partial Y$ (shape $(B, m)$), implement `linear_backward(X, W, dY)` returning `(dX, dW, db)` with the same shapes as `X`, `W` and `b`.'
+    starter: |
+      import numpy as np
+
+      def linear_backward(X, W, dY):
+          # TODO: dX = ?, dW = ?, db = ?
+          pass
+    solution: |
+      import numpy as np
+
+      def linear_backward(X, W, dY):
+          dX = dY @ W.T
+          dW = X.T @ dY
+          db = dY.sum(axis=0)
+          return dX, dW, db
+    test: |
+      import numpy as np
+      rng = np.random.default_rng(0)
+      X = rng.normal(size=(4, 3))
+      W = rng.normal(size=(3, 2))
+      b = rng.normal(size=2)
+      G = rng.normal(size=(4, 2))
+      loss = lambda X, W, b: np.sum((X @ W + b) * G)  # so dL/dY = G
+      dX, dW, db = linear_backward(X, W, G)
+      assert dX.shape == X.shape and dW.shape == W.shape and db.shape == b.shape, "gradients must match the shapes of X, W, b"
+      eps = 1e-6
+      def numgrad(f, A):
+          g = np.zeros_like(A)
+          for idx in np.ndindex(A.shape):
+              E = np.zeros_like(A); E[idx] = eps
+              g[idx] = (f(A + E) - f(A - E)) / (2 * eps)
+          return g
+      assert np.allclose(dW, numgrad(lambda W_: loss(X, W_, b), W), atol=1e-5), "dW is wrong"
+      assert np.allclose(dX, numgrad(lambda X_: loss(X_, W, b), X), atol=1e-5), "dX is wrong"
+      assert np.allclose(db, numgrad(lambda b_: loss(X, W, b_), b), atol=1e-5), "db is wrong"
+---
+
+## The big picture
+
+You already know partial derivatives and the chain rule. Matrix calculus is just a way to **organize** them so you can differentiate expressions like $\|Xw - y\|^2$ or $\log\det\Sigma$ in one line instead of writing out every index. It is the language of every ML paper that says "taking the gradient and setting it to zero, we get…".
+
+Two things make it painless. First, pick **one layout convention** and stick to it: here the gradient of a scalar always has the shape of the variable, which is also what every deep learning framework stores in `.grad`. Second, use **differentials**: compute $df$ with ordinary product-rule moves, then rearrange it into a standard form and read the gradient off. Shape-checking catches almost every mistake along the way.
+
+## Recap
+
+<KeyIdea title="Convention used on this page (gradient layout)">
+- For a scalar $f$ of a vector $x \in \mathbb{R}^n$: $\nabla_x f \in \mathbb{R}^n$ is a **column**, the same shape as $x$.
+- For a scalar $f$ of a matrix $X \in \mathbb{R}^{m \times n}$: $\dfrac{\partial f}{\partial X} \in \mathbb{R}^{m \times n}$ with entries $\partial f / \partial X_{ij}$.
+- For a vector function $y = g(x)$ with $y \in \mathbb{R}^m$: the Jacobian $J \in \mathbb{R}^{m \times n}$ has $J_{ij} = \partial y_i / \partial x_j$.
+- Chain rule: if $L = f(y)$ and $y = g(x)$, then $\nabla_x L = J^\top \nabla_y L$.
+</KeyIdea>
+
+**The differential trick.** Differentials obey the familiar rules: $d(XY) = dX\,Y + X\,dY$, $d(X^\top) = (dX)^\top$, $d\operatorname{tr}(X) = \operatorname{tr}(dX)$. Two more worth knowing:
+
+$$
+d(X^{-1}) = -X^{-1}\,dX\,X^{-1}, \qquad d\log\det X = \operatorname{tr}(X^{-1}\,dX).
+$$
+
+Once you have $df$, rearrange it (the trace is cyclic, $\operatorname{tr}(ABC) = \operatorname{tr}(CAB)$, and a scalar equals its own trace) into
+
+$$
+df = g^\top dx \;\Rightarrow\; \nabla_x f = g, \qquad df = \operatorname{tr}(G^\top dX) \;\Rightarrow\; \frac{\partial f}{\partial X} = G .
+$$
+
+**Facts worth memorizing**
+
+| $f$ | gradient |
+|---|---|
+| $a^\top x$ | $a$ |
+| $x^\top x = \|x\|^2$ | $2x$ |
+| $x^\top A x$ | $(A + A^\top)x$, or $2Ax$ if $A$ symmetric |
+| $\|Ax - b\|^2$ | $2A^\top(Ax - b)$ |
+| $a^\top X b$ (wrt $X$) | $ab^\top$ |
+| $\operatorname{tr}(AX)$ (wrt $X$) | $A^\top$ |
+| $\operatorname{tr}(AB)$ (wrt $A$) | $B^\top$ |
+| $\operatorname{tr}(X^\top A X)$ (wrt $X$) | $(A + A^\top)X$ |
+| $\log\det X$ | $X^{-\top}$ |
+| softmax cross-entropy (wrt logits) | $p - y$ |
+
+<KeyIdea title="Backprop through a dense layer">
+For $z = Wx + b$ with upstream gradient $\delta = \partial L / \partial z$:
+
+$$
+\frac{\partial L}{\partial W} = \delta\, x^\top, \qquad \frac{\partial L}{\partial b} = \delta, \qquad \frac{\partial L}{\partial x} = W^\top \delta .
+$$
+
+In batched, row-major code ($Y = XW + b$ with one sample per row of $X$): $dW = X^\top dY$, $db = $ column sums of $dY$, $dX = dY\, W^\top$.
+</KeyIdea>
+
+<Pitfall title="Mixing layout conventions">
+Books and papers disagree: in "numerator layout" $\partial f/\partial x$ is a **row** vector and many formulas come out transposed. If a formula you found online produces a shape mismatch, it is probably in the other convention. The cure is to check shapes at every step: a gradient must have the shape of its variable, and every product must conform.
+</Pitfall>
+
+## Worked examples
+
+<Example title="Linear regression: gradient, closed form and a check">
+Let $f(w) = \|Xw - y\|^2$ with residual $r = Xw - y$. Then $dr = X\,dw$, so
+
+$$
+df = d(r^\top r) = 2 r^\top dr = 2 (Xw - y)^\top X\, dw \;\Rightarrow\; \nabla_w f = 2X^\top(Xw - y).
+$$
+
+Setting it to zero gives the normal equations $X^\top X w = X^\top y$, so $w^\star = (X^\top X)^{-1}X^\top y$ when $X$ has full column rank. The Hessian $2X^\top X$ is positive semidefinite, so this stationary point is a global minimum.
+
+Numbers: points $(0, 1), (1, 2), (2, 6)$ with an intercept column give $X^\top X = \begin{bmatrix} 3 & 3 \\ 3 & 5 \end{bmatrix}$ and $X^\top y = (9, 14)$. Solving gives $w^\star = (0.5, 2.5)$: the line $y = 0.5 + 2.5x$, residual $r = Xw^\star - y = (-0.5, 1, -0.5)$, and $X^\top r = (0, 0)$ ✓.
+</Example>
+
+<Example title="Softmax cross-entropy gives p minus y">
+Let $p = \operatorname{softmax}(z)$ and $L = -\sum_k y_k \log p_k$ where $y$ sums to $1$. Since $\log p_k = z_k - \log\sum_j e^{z_j}$,
+
+$$
+L = -y^\top z + \log\sum_j e^{z_j} \quad\Rightarrow\quad \nabla_z L = -y + \frac{e^{z}}{\sum_j e^{z_j}} = p - y .
+$$
+
+Numbers: $z = (2, 1, 0)$ and the true class is the first one, so $y = (1, 0, 0)$. Then $p \approx (0.665, 0.245, 0.090)$, the loss is $-\log 0.665 \approx 0.408$, and
+
+$$
+\nabla_z L \approx (-0.335,\ 0.245,\ 0.090).
+$$
+
+The gradient pushes the correct logit up and the others down, in proportion to how much probability they wrongly hold. Its entries sum to zero, because adding a constant to all logits does not change the softmax.
+</Example>
+
+<Example title="One step of backprop through a dense layer">
+Let $W = \begin{bmatrix} 1 & 0 & 2 \\ -1 & 1 & 0 \end{bmatrix}$, $x = (1, 2, -1)$ and suppose the upstream gradient is $\delta = \partial L / \partial z = (0.5, -1)$ where $z = Wx + b$.
+
+$$
+\frac{\partial L}{\partial W} = \delta x^\top = \begin{bmatrix} 0.5 \\ -1 \end{bmatrix}\begin{bmatrix} 1 & 2 & -1 \end{bmatrix} = \begin{bmatrix} 0.5 & 1 & -0.5 \\ -1 & -2 & 1 \end{bmatrix}, \qquad \frac{\partial L}{\partial b} = (0.5, -1),
+$$
+
+$$
+\frac{\partial L}{\partial x} = W^\top\delta = \begin{bmatrix} 1 & -1 \\ 0 & 1 \\ 2 & 0 \end{bmatrix}\begin{bmatrix} 0.5 \\ -1 \end{bmatrix} = (1.5,\ -1,\ 1).
+$$
+
+Shape check: $\partial L/\partial W$ is $2 \times 3$ like $W$, and $\partial L/\partial x$ has 3 entries like $x$ ✓. Entry $(i, j)$ of $\delta x^\top$ is $\delta_i x_j$: weight $W_{ij}$ connects input $j$ to output $i$, so its gradient is "error at the output times activity at the input".
+</Example>
+
+## Where it shows up in ML
+
+<MLConnection>
+- **Deriving backprop by hand**: every layer needs a vector–Jacobian product. Dense layers give $\delta x^\top$ and $W^\top\delta$, elementwise activations give $\delta \odot \sigma'(z)$, and softmax plus cross-entropy collapses to $p - y$. This is what autodiff frameworks implement, and knowing it lets you debug shapes, write custom layers and check gradients.
+- **Closed-form solutions**: least squares $w = (X^\top X)^{-1}X^\top y$, ridge regression $w = (X^\top X + \lambda I)^{-1}X^\top y$, and the Gaussian maximum-likelihood covariance all come from setting a matrix gradient to zero.
+- **Log-determinants**: Gaussian likelihoods, Gaussian processes and normalizing flows contain $\log\det$ terms, whose gradients use $X^{-\top}$.
+- **Logistic regression and GLMs**: the gradient $X^\top(p - y)$ is the batched version of $p - y$ pushed through a linear layer.
+- **Second-order methods**: Hessians such as $2X^\top X$ (least squares) or $X^\top \operatorname{diag}(p(1-p)) X$ (logistic regression) come from differentiating these gradients once more.
+</MLConnection>
+
+## Going deeper
+
+<DeepDive title="The differential toolkit, derived">
+**Quadratic form.** $d(x^\top A x) = dx^\top A x + x^\top A\, dx$. The first term is a scalar, so it equals its transpose $x^\top A^\top dx$. Total: $x^\top(A + A^\top)\,dx$, giving $\nabla = (A + A^\top)x$.
+
+**Trace of a product.** $d\operatorname{tr}(AX) = \operatorname{tr}(A\,dX) = \operatorname{tr}((A^\top)^\top dX)$, so the gradient is $A^\top$. Likewise $d(a^\top X b) = a^\top dX\, b = \operatorname{tr}(b a^\top dX) = \operatorname{tr}((ab^\top)^\top dX)$, giving $ab^\top$.
+
+**Inverse.** Differentiate $XX^{-1} = I$: $dX\,X^{-1} + X\,d(X^{-1}) = 0$, so $d(X^{-1}) = -X^{-1}\,dX\,X^{-1}$.
+
+**Log-determinant.** For a small perturbation, $\det(X + dX) = \det X \cdot \det(I + X^{-1}dX)$, and $\det(I + E) = 1 + \operatorname{tr}(E) + O(\|E\|^2)$ (the first-order part of the product of eigenvalues $1 + \varepsilon_i$ is $\sum \varepsilon_i$). Hence
+
+$$
+d\log\det X = \operatorname{tr}(X^{-1}dX) = \operatorname{tr}\big((X^{-\top})^\top dX\big) \;\Rightarrow\; \nabla_X \log\det X = X^{-\top}.
+$$
+</DeepDive>
+
+<DeepDive title="The softmax Jacobian and why it collapses">
+With $p_i = e^{z_i}/\sum_j e^{z_j}$, the quotient rule gives $\partial p_i / \partial z_j = p_i(\delta_{ij} - p_j)$, so the Jacobian is
+
+$$
+J = \operatorname{diag}(p) - pp^\top ,
+$$
+
+which is symmetric and singular ($J\mathbf{1} = p - p = 0$: shifting all logits changes nothing). For $L = -\sum_k y_k \log p_k$ we have $\nabla_p L = -y \oslash p$ (elementwise division). The chain rule gives
+
+$$
+\nabla_z L = J^\top \nabla_p L = \operatorname{diag}(p)(-y \oslash p) + p\,(p^\top (y \oslash p)) = -y + p \sum_k y_k = p - y .
+$$
+
+The messy Jacobian and the $1/p$ from the logarithm cancel exactly. This is one reason frameworks fuse softmax and cross-entropy into one op: it is simpler, and it avoids dividing by tiny probabilities.
+</DeepDive>
+
+<DeepDive title="Why the dense-layer gradient is delta times x-transpose">
+With $z = Wx + b$ and $dL = \delta^\top dz$, perturb only $W$: $dz = dW\,x$. Then
+
+$$
+dL = \delta^\top dW\, x = \operatorname{tr}(x\,\delta^\top dW) = \operatorname{tr}\big((\delta x^\top)^\top dW\big),
+$$
+
+so $\partial L/\partial W = \delta x^\top$. Perturbing $x$ gives $dL = \delta^\top W\,dx = (W^\top\delta)^\top dx$, so $\partial L/\partial x = W^\top\delta$.
+
+For a batch stored row-wise, $Y = XW + b$ and $dL = \operatorname{tr}(G^\top dY)$ with $G = \partial L/\partial Y$. Perturbing $W$ gives $dY = X\,dW$, so $dL = \operatorname{tr}(G^\top X\,dW) = \operatorname{tr}\big((X^\top G)^\top dW\big)$ and $\partial L/\partial W = X^\top G$: the sum over the batch of the per-sample outer products $x_i g_i^\top$. Perturbing $X$ instead gives $dY = dX\,W$ and $\partial L/\partial X = G W^\top$. A quick sanity check that works every time: there is exactly one way to multiply the available matrices to get the right shape.
+</DeepDive>
+
+## Practice problems
+
+<Problem level="warm-up">
+Find $\nabla_x f$ for $f(x) = a^\top x + c\,\|x\|^2$, where $c$ is a scalar.
+
+<Solution>$\nabla f = a + 2c\,x$. Setting it to zero gives the minimizer $x = -a/(2c)$ when $c > 0$.</Solution>
+</Problem>
+
+<Problem level="standard">
+Ridge regression minimizes $f(w) = \|Xw - y\|^2 + \lambda\|w\|^2$ with $\lambda > 0$. Find $\nabla_w f$ and the closed-form minimizer. Why is the matrix you invert always invertible?
+
+<Hint>Add the two gradients from the table, then solve.</Hint>
+<Solution>
+$\nabla f = 2X^\top(Xw - y) + 2\lambda w$. Setting it to zero: $(X^\top X + \lambda I)w = X^\top y$, so $w^\star = (X^\top X + \lambda I)^{-1}X^\top y$.
+
+$X^\top X$ is positive semidefinite, so its eigenvalues are $\ge 0$; adding $\lambda I$ shifts them all to $\ge \lambda > 0$. A symmetric matrix with all eigenvalues positive is invertible.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Use differentials to show $\nabla_X\, a^\top X b = ab^\top$, and check that the shape is right when $X$ is $m \times n$.
+
+<Solution>
+$d(a^\top X b) = a^\top dX\, b$. A scalar is its own trace, and the trace is cyclic: $a^\top dX\, b = \operatorname{tr}(b a^\top dX) = \operatorname{tr}((ab^\top)^\top dX)$. So the gradient is $ab^\top$. With $a \in \mathbb{R}^m$ and $b \in \mathbb{R}^n$ it is $m \times n$, the shape of $X$ ✓.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Use differentials to show that $\nabla_X \operatorname{tr}(X^\top A X) = (A + A^\top)X$.
+
+<Hint>Apply the product rule, then use $\operatorname{tr}(M^\top) = \operatorname{tr}(M)$ on the first term.</Hint>
+<Solution>
+$d\operatorname{tr}(X^\top A X) = \operatorname{tr}(dX^\top A X) + \operatorname{tr}(X^\top A\, dX)$. Transposing inside the first trace: $\operatorname{tr}(dX^\top A X) = \operatorname{tr}(X^\top A^\top dX)$. So
+
+$$
+df = \operatorname{tr}\big(X^\top(A + A^\top)\,dX\big) = \operatorname{tr}(G^\top dX) \quad\text{with}\quad G = (A + A^\top)X .
+$$
+
+For a single column $X = x$ this reduces to the familiar $(A + A^\top)x$.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+A tiny network computes $z = W_1 x$, $h = \operatorname{ReLU}(z)$, $\hat y = w_2^\top h$, $L = \tfrac12(\hat y - y)^2$ with
+
+$$
+W_1 = \begin{bmatrix} 1 & -1 \\ 2 & 0 \end{bmatrix}, \quad x = (1, 2), \quad w_2 = (1, -1), \quad y = 1 .
+$$
+
+Compute $L$, $\partial L/\partial w_2$, $\partial L/\partial W_1$ and $\partial L/\partial x$.
+
+<Hint>Forward: $z = (-1, 2)$. Backward: start from $\partial L/\partial\hat y = \hat y - y$ and remember ReLU passes gradient only where $z > 0$.</Hint>
+<Solution>
+**Forward.** $z = (1 - 2,\ 2) = (-1, 2)$, $h = (0, 2)$, $\hat y = 0 - 2 = -2$, $L = \tfrac12(-3)^2 = 4.5$.
+
+**Backward.** $\partial L/\partial\hat y = -3$.
+
+- $\partial L/\partial w_2 = -3\,h = (0, -6)$.
+- $\partial L/\partial h = -3\,w_2 = (-3, 3)$; through ReLU, $\delta = \partial L/\partial z = (0, 3)$ because $z_1 < 0$.
+- $\partial L/\partial W_1 = \delta x^\top = \begin{bmatrix} 0 & 0 \\ 3 & 6 \end{bmatrix}$.
+- $\partial L/\partial x = W_1^\top\delta = \begin{bmatrix} 1 & 2 \\ -1 & 0 \end{bmatrix}\begin{bmatrix} 0 \\ 3 \end{bmatrix} = (6, 0)$.
+
+The first row of $W_1$ gets zero gradient: that hidden unit is inactive for this input (a "dead" ReLU for this sample).
+</Solution>
+</Problem>
+
+<Problem level="challenge">
+For centered Gaussian data $x_1, \dots, x_n \in \mathbb{R}^d$ with precision matrix $\Lambda = \Sigma^{-1}$, the log-likelihood is, up to a constant,
+
+$$
+\ell(\Lambda) = \frac n2 \log\det\Lambda - \frac12 \sum_{i=1}^n x_i^\top \Lambda x_i .
+$$
+
+Find $\nabla_\Lambda \ell$ and show that the maximizer is $\hat\Sigma = \tfrac1n\sum_i x_i x_i^\top$.
+
+<Hint>Write $\sum_i x_i^\top \Lambda x_i = \operatorname{tr}(\Lambda S)$ with $S = \sum_i x_i x_i^\top$. Then use the table.</Hint>
+<Solution>
+$x_i^\top\Lambda x_i = \operatorname{tr}(\Lambda x_i x_i^\top)$, so the sum is $\operatorname{tr}(\Lambda S)$ with $S$ symmetric. Using $\nabla\log\det\Lambda = \Lambda^{-\top} = \Lambda^{-1}$ ($\Lambda$ is symmetric) and $\nabla_\Lambda\operatorname{tr}(\Lambda S) = S^\top = S$:
+
+$$
+\nabla_\Lambda \ell = \frac n2 \Lambda^{-1} - \frac12 S .
+$$
+
+Setting it to zero gives $\Lambda^{-1} = S/n$, i.e. $\hat\Sigma = \tfrac1n\sum_i x_i x_i^\top$. It is a maximum because $\log\det$ is concave on positive definite matrices and the trace term is linear, so $\ell$ is concave. (Strictly, $\Lambda$ is constrained to be symmetric; the unconstrained stationary point happens to be symmetric already, so the constraint does not change the answer.)
+</Solution>
+</Problem>

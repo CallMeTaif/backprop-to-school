@@ -1,0 +1,405 @@
+---
+title: 'Probability & Bayes'' Rule'
+tier: core
+area: 'Probability'
+order: 21
+summary: 'Events, conditioning and the one formula that turns "how likely is the data given the cause" into "how likely is the cause given the data", the engine behind naive Bayes, posteriors and calibrated classifiers.'
+minutes: 50
+prerequisites: [sets-logic-proofs, counting-and-combinatorics]
+origins:
+  - term: 'Probability'
+    era: '1654'
+    name: 'From Latin *probabilis*, "provable, worthy of approval" (from *probare*, to test or prove). Before the 1600s a "probable" opinion was one backed by good authority, not a number.'
+    story: 'The mathematical theory is usually dated to letters exchanged in 1654 by Blaise Pascal and Pierre de Fermat on the **problem of points**: how to split the stakes fairly when a game of chance is stopped early. Questions of this kind reportedly reached Pascal through the gambler and writer Chevalier de Méré. Christiaan Huygens learned of the work and published the first printed textbook on the subject in 1657.'
+  - term: 'The axioms of probability'
+    era: '1933'
+    name: 'Usually called the **Kolmogorov axioms**, after Andrey Kolmogorov (1903–1987), the Soviet mathematician who stated them.'
+    story: 'For almost three centuries probability had no agreed foundation, and in 1900 David Hilbert listed the axiomatization of probability (alongside physics) among his famous problems. In his 1933 book *Grundbegriffe der Wahrscheinlichkeitsrechnung* Kolmogorov solved this by treating probability as a measure on a space of outcomes, built on the measure theory of Borel and Lebesgue. Events became sets and random variables became measurable functions, which is the framework every modern textbook uses.'
+  - term: 'Bayes'' rule'
+    era: '1763'
+    name: 'Named after Thomas Bayes (c. 1701–1761), an English Presbyterian minister and amateur mathematician. The general formula and most of its early use are really due to Pierre-Simon Laplace, and the adjective "Bayesian" only became common in the 1950s.'
+    story: 'Bayes worked on an "inverse" question: after seeing some successes and failures, what can you say about the unknown chance of success? His essay was found among his papers after his death and published in 1763 by his friend Richard Price. Laplace, apparently unaware of it, derived the rule independently in 1774 and went on to apply it to astronomy, demography and the reliability of court judgments.'
+  - term: 'Naive Bayes classifier'
+    era: '1960s'
+    name: '"Naive" because it makes the deliberately simplistic assumption that features are conditionally independent given the class (it has also been called "idiot Bayes" and "simple Bayes").'
+    story: 'One of the first uses for text was M. E. Maron''s 1961 experiment on automatically assigning documents to subject categories, which combined the probabilities of "clue words" with Bayes'' formula. The independence assumption is plainly false for real language, yet the method kept working well enough to become a standard baseline. Its best-known success came in the late 1990s and 2000s as one of the main techniques in email spam filters.'
+  - term: 'The Monty Hall problem'
+    era: '1975'
+    name: 'Named after Monty Hall (1921–2017), the Canadian-American host of the TV game show *Let''s Make a Deal*, whose door-choosing finales inspired the puzzle.'
+    story: 'The statistician Steve Selvin posed and solved the puzzle in two letters to *The American Statistician* in 1975. It became famous in 1990 when Marilyn vos Savant gave the correct answer (switch, winning $2/3$ of the time) in her *Parade* magazine column and received thousands of letters, many from people with PhDs, insisting she was wrong. Even the great mathematician Paul Erdős is reported to have stayed unconvinced until he saw a computer simulation.'
+realLife:
+  - icon: '⚖️'
+    title: 'DNA evidence in court'
+    text: 'A "1 in a million" random-match probability is $P(\text{match} \mid \text{innocent})$, not $P(\text{innocent} \mid \text{match})$. In a city of 10 million about 10 innocent people would also match, so a match alone (with no other evidence) leaves roughly a 1 in 11 chance of having the right person. Swapping the two is called the prosecutor''s fallacy.'
+  - icon: '💳'
+    title: 'Fraud alerts from your bank'
+    text: 'If 1 in 1,000 card payments is fraud and the bank''s check flags 99% of fraud but also 1% of honest payments, Bayes gives $P(\text{fraud} \mid \text{flag}) \approx 9\%$. That is why banks text "Was this you?" instead of simply freezing the card.'
+  - icon: '🚁'
+    title: 'Search and rescue'
+    text: 'Searchers give each sea area a prior probability of holding the missing boat and update it after every sweep. An area with prior $0.4$ searched with an $80\%$ detection chance and nothing found drops to $0.4 \cdot 0.2 / (0.4 \cdot 0.2 + 0.6) \approx 0.12$, and the other areas rise to compensate.'
+  - icon: '🚪'
+    title: 'The Monty Hall game show'
+    text: 'You pick one of three doors; the host, who knows where the car is, opens a different door showing a goat. Conditioning on what the host was able to do shows that switching wins with probability $2/3$, not $1/2$.'
+flashcards:
+  - front: 'The three probability axioms'
+    back: '(1) $P(A) \ge 0$; (2) $P(\Omega) = 1$; (3) for pairwise disjoint events, $P(\bigcup_i A_i) = \sum_i P(A_i)$.'
+  - front: 'Conditional probability $P(A \mid B)$'
+    back: '$P(A \mid B) = \dfrac{P(A \cap B)}{P(B)}$, defined when $P(B) > 0$. It is probability restricted to the world where $B$ happened.'
+  - front: 'Independence of $A$ and $B$'
+    back: '$P(A \cap B) = P(A)\,P(B)$, equivalently $P(A \mid B) = P(A)$ when $P(B) > 0$.'
+  - front: 'Conditional independence of $A$ and $B$ given $C$'
+    back: '$P(A \cap B \mid C) = P(A \mid C)\,P(B \mid C)$. It neither implies nor is implied by plain independence.'
+  - front: 'Law of total probability'
+    back: 'If $B_1, \dots, B_n$ partition $\Omega$: $P(A) = \sum_i P(A \mid B_i)\,P(B_i)$.'
+  - front: 'Bayes'' rule'
+    back: '$P(H \mid D) = \dfrac{P(D \mid H)\,P(H)}{P(D)}$: posterior = likelihood times prior, divided by the evidence.'
+  - front: 'Odds form of Bayes'' rule'
+    back: 'Posterior odds = likelihood ratio times prior odds: $\dfrac{P(H \mid D)}{P(\neg H \mid D)} = \dfrac{P(D \mid H)}{P(D \mid \neg H)} \cdot \dfrac{P(H)}{P(\neg H)}$.'
+  - front: 'Inclusion–exclusion for two events'
+    back: '$P(A \cup B) = P(A) + P(B) - P(A \cap B)$.'
+  - front: 'The naive Bayes assumption'
+    back: 'Features are conditionally independent given the class: $P(x_1, \dots, x_d \mid y) = \prod_j P(x_j \mid y)$.'
+quiz:
+  - q: '$A$ and $B$ are independent with $P(A) = 0.3$ and $P(B) = 0.5$. What is $P(A \cup B)$?'
+    numeric: 0.65
+    explain: 'Independence gives $P(A \cap B) = 0.3 \cdot 0.5 = 0.15$, so $P(A \cup B) = 0.3 + 0.5 - 0.15 = 0.65$. Simply adding to $0.8$ double-counts the overlap.'
+  - q: 'A disease has prevalence $2\%$. A test catches $90\%$ of sick people and gives a false positive for $10\%$ of healthy people. You test positive. What is $P(\text{sick} \mid +)$? (Round to 3 decimals.)'
+    numeric: 0.155
+    tol: 0.002
+    explain: '$P(+) = 0.02 \cdot 0.9 + 0.98 \cdot 0.1 = 0.116$, so $P(\text{sick} \mid +) = 0.018 / 0.116 \approx 0.155$. The many healthy people produce most of the positives.'
+  - q: 'Two events $A$ and $B$ are disjoint and both have positive probability. Are they independent?'
+    choices: ['Yes, disjoint events are always independent', 'No, they can never be independent', 'Only if $P(A) = P(B)$', 'Only if $P(A) + P(B) = 1$']
+    answer: 1
+    explain: 'Disjoint means $P(A \cap B) = 0$, but independence needs $P(A \cap B) = P(A)P(B) > 0$. Knowing $A$ happened tells you $B$ certainly did not, which is the opposite of independence.'
+  - q: 'What does the naive Bayes classifier assume?'
+    choices: ['The features are independent of the class', 'The classes have equal priors', 'The features are conditionally independent given the class', 'The features are Gaussian']
+    answer: 2
+    explain: 'Naive Bayes factorizes $P(x \mid y) = \prod_j P(x_j \mid y)$. The features may still be strongly dependent marginally (and they had better depend on the class, or they are useless). Gaussian features are one variant, not the assumption.'
+  - q: 'The prior odds of a hypothesis are $1 : 4$. You observe evidence with likelihood ratio $8$ in its favour. What is the posterior probability of the hypothesis?'
+    numeric: 0.6667
+    tol: 0.002
+    explain: 'Posterior odds $= 8 \cdot \tfrac14 = 2$, i.e. $2 : 1$, so the probability is $2/(2+1) = 2/3$.'
+  - q: 'A cancer screen has $P(+ \mid \text{cancer}) = 0.99$. What does this tell you about $P(\text{cancer} \mid +)$ on its own?'
+    choices: ['It is also $0.99$', 'It is $0.01$', 'It is at least $0.5$', 'Nothing, without the base rate and the false-positive rate']
+    answer: 3
+    explain: 'Swapping the conditional is the classic error. By Bayes'' rule $P(\text{cancer} \mid +)$ depends on the prior $P(\text{cancer})$ and on $P(+ \mid \text{no cancer})$. With a rare disease it can be tiny.'
+  - q: 'A binary classifier is **well calibrated**. What does that mean?'
+    choices: ['Among inputs where it predicts $0.8$, about $80\%$ are truly positive', 'Its accuracy is at least $80\%$', 'Its predicted probabilities sum to $1$ over the dataset', 'It never outputs exactly $0$ or $1$']
+    answer: 0
+    explain: 'Calibration means $P(Y = 1 \mid \hat p = p) = p$: the stated confidence matches the observed frequency. A model can be accurate but badly calibrated (e.g. overconfident), and vice versa.'
+exercises:
+  - id: bayes-posterior
+    title: 'Bayes'' rule over many hypotheses'
+    prompt: 'Implement `posterior(prior, likelihood)` where both are 1-D arrays over the same hypotheses: `prior[i]` $= P(H_i)$ and `likelihood[i]` $= P(D \mid H_i)$. Return the array of posteriors $P(H_i \mid D)$, computed as likelihood times prior divided by the evidence $\sum_j P(D \mid H_j) P(H_j)$.'
+    starter: |
+      import numpy as np
+
+      def posterior(prior, likelihood):
+          prior = np.asarray(prior, dtype=float)
+          likelihood = np.asarray(likelihood, dtype=float)
+          # TODO: multiply, then divide by the evidence (the sum)
+          pass
+
+      # medical test: hypotheses [sick, healthy], data = positive test
+      print(posterior([0.01, 0.99], [0.95, 0.05]))
+    solution: |
+      import numpy as np
+
+      def posterior(prior, likelihood):
+          prior = np.asarray(prior, dtype=float)
+          likelihood = np.asarray(likelihood, dtype=float)
+          unnorm = prior * likelihood
+          return unnorm / unnorm.sum()
+
+      print(posterior([0.01, 0.99], [0.95, 0.05]))
+    test: |
+      import numpy as np
+      post = posterior([0.01, 0.99], [0.95, 0.05])
+      assert post is not None, "posterior returned None"
+      assert abs(post.sum() - 1) < 1e-12, "posteriors must sum to 1"
+      assert abs(post[0] - 19 / 118) < 1e-9, f"P(sick | +) should be 19/118 = 0.161, got {post[0]}"
+      p = np.array([0.25, 0.5, 0.75])
+      post_coin = posterior(np.ones(3) / 3, p**2 * (1 - p))
+      assert np.allclose(post_coin, [0.15, 0.40, 0.45]), f"coin posterior after HHT should be [0.15, 0.4, 0.45], got {post_coin}"
+      post2 = posterior(post, [0.95, 0.05])
+      assert abs(post2[0] - 361 / 460) < 1e-9, "feeding the posterior back in as the prior should give 361/460 after two positives"
+  - id: simulate-ppv
+    title: 'Check Bayes by simulation'
+    prompt: 'Implement `simulate_ppv(prevalence, sensitivity, specificity, n, rng)`. Simulate `n` people: each is sick with probability `prevalence`; a sick person tests positive with probability `sensitivity`, a healthy one tests positive with probability `1 - specificity`. Return the fraction of **positive testers** who are sick (an estimate of $P(\text{sick} \mid +)$). Use `rng.random(n)` for the random draws.'
+    starter: |
+      import numpy as np
+
+      def simulate_ppv(prevalence, sensitivity, specificity, n, rng):
+          # TODO: draw who is sick, then who tests positive, then
+          # return (sick AND positive).sum() / positive.sum()
+          pass
+
+      rng = np.random.default_rng(0)
+      print(simulate_ppv(0.01, 0.95, 0.95, 200_000, rng))
+    solution: |
+      import numpy as np
+
+      def simulate_ppv(prevalence, sensitivity, specificity, n, rng):
+          sick = rng.random(n) < prevalence
+          p_pos = np.where(sick, sensitivity, 1 - specificity)
+          positive = rng.random(n) < p_pos
+          return (sick & positive).sum() / positive.sum()
+
+      rng = np.random.default_rng(0)
+      print(simulate_ppv(0.01, 0.95, 0.95, 200_000, rng))
+    test: |
+      import numpy as np
+      rng = np.random.default_rng(0)
+      est = simulate_ppv(0.01, 0.95, 0.95, 400_000, rng)
+      assert est is not None, "simulate_ppv returned None"
+      assert abs(est - 19 / 118) < 0.02, f"simulation should be close to Bayes' answer 0.161, got {est}"
+      est2 = simulate_ppv(0.5, 0.9, 0.8, 200_000, rng)
+      exact2 = 0.5 * 0.9 / (0.5 * 0.9 + 0.5 * 0.2)
+      assert abs(est2 - exact2) < 0.01, f"expected about {exact2:.3f}, got {est2}"
+---
+
+## The big picture
+
+Probability is the bookkeeping system for uncertainty. You define what could happen, assign numbers that obey three simple rules, and everything else (conditioning, independence, Bayes' rule) follows by algebra. Almost every model you have trained outputs a probability, and almost every loss you have minimized is a log-probability in disguise.
+
+The single most useful skill is **conditioning**: updating what you believe once you learn something. Bayes' rule is just conditioning done in the direction you care about. Models and tests naturally tell you $P(\text{data} \mid \text{cause})$, but decisions need $P(\text{cause} \mid \text{data})$. Confusing the two is one of the most common reasoning errors in science, medicine and ML evaluation.
+
+## Recap
+
+**Sample space and events.** The sample space $\Omega$ is the set of all possible outcomes (two dice: the 36 ordered pairs). An **event** is a subset of $\Omega$ ("the sum is 7"). Set operations become logic: $A \cap B$ is "both", $A \cup B$ is "at least one", $A^c$ is "not $A$".
+
+**Axioms.** A probability $P$ assigns each event a number with
+
+$$
+P(A) \ge 0, \qquad P(\Omega) = 1, \qquad P\Big(\bigcup_i A_i\Big) = \sum_i P(A_i) \text{ for pairwise disjoint } A_i .
+$$
+
+Everything else is derived: $P(A^c) = 1 - P(A)$, $P(\varnothing) = 0$, $A \subseteq B \Rightarrow P(A) \le P(B)$, and inclusion–exclusion $P(A \cup B) = P(A) + P(B) - P(A \cap B)$. When all outcomes are equally likely, $P(A) = \lvert A \rvert / \lvert \Omega \rvert$, which is where counting comes in.
+
+<KeyIdea title="Conditional probability and Bayes' rule">
+Conditioning on $B$ (with $P(B) > 0$) shrinks the world to $B$ and renormalizes:
+
+$$
+P(A \mid B) = \frac{P(A \cap B)}{P(B)} .
+$$
+
+Writing $P(A \cap B)$ two ways, $P(A \mid B)P(B) = P(B \mid A)P(A)$, gives **Bayes' rule**:
+
+$$
+\underbrace{P(H \mid D)}_{\text{posterior}} = \frac{\overbrace{P(D \mid H)}^{\text{likelihood}}\;\overbrace{P(H)}^{\text{prior}}}{\underbrace{P(D)}_{\text{evidence}}}, \qquad P(D) = \sum_i P(D \mid H_i)\,P(H_i).
+$$
+</KeyIdea>
+
+The denominator uses the **law of total probability**: if $H_1, \dots, H_n$ partition $\Omega$ (exactly one of them is true), then $P(D) = \sum_i P(D \mid H_i) P(H_i)$. In practice you often skip it: compute likelihood times prior for every hypothesis, then normalize so they sum to 1.
+
+**Chain rule.** Repeated conditioning factorizes any joint probability:
+
+$$
+P(A_1 \cap A_2 \cap \dots \cap A_n) = P(A_1)\,P(A_2 \mid A_1)\,P(A_3 \mid A_1, A_2) \cdots P(A_n \mid A_1, \dots, A_{n-1}).
+$$
+
+This is exactly how autoregressive language models score a sentence: one next-token probability at a time.
+
+**Independence.** $A$ and $B$ are independent if $P(A \cap B) = P(A)P(B)$: learning one tells you nothing about the other. **Conditional independence** given $C$ means $P(A \cap B \mid C) = P(A \mid C) P(B \mid C)$. The two notions are different, and neither implies the other (see the worked example below).
+
+**Odds form.** With odds $O(H) = P(H)/P(\neg H)$, Bayes' rule becomes multiplication:
+
+$$
+O(H \mid D) = \underbrace{\frac{P(D \mid H)}{P(D \mid \neg H)}}_{\text{likelihood ratio}} \cdot\; O(H).
+$$
+
+Taking logs turns it into addition: each independent piece of evidence adds its log-likelihood ratio. That is the logic of logistic regression, whose output $\log\frac{p}{1-p}$ is exactly a log-odds.
+
+**Facts worth memorizing**
+
+| Fact | Formula |
+|---|---|
+| Complement | $P(A^c) = 1 - P(A)$ |
+| Inclusion–exclusion | $P(A \cup B) = P(A) + P(B) - P(A \cap B)$ |
+| Conditional | $P(A \mid B) = P(A \cap B)/P(B)$ |
+| Product rule | $P(A \cap B) = P(A \mid B)\,P(B)$ |
+| Total probability | $P(A) = \sum_i P(A \mid B_i) P(B_i)$ |
+| Bayes | $P(H \mid D) \propto P(D \mid H)\,P(H)$ |
+| Independence | $P(A \cap B) = P(A)P(B)$ |
+
+<Pitfall title="Disjoint is not independent">
+Disjoint events with positive probability are as **dependent** as it gets: if $A$ happened, $B$ certainly did not. Independence is about information, not about overlap.
+</Pitfall>
+
+<Pitfall title="Flipping the conditional">
+$P(D \mid H) \ne P(H \mid D)$ in general. "99% of fraudsters use a VPN" says nothing about what fraction of VPN users are fraudsters until you know how common fraud and VPNs are. This is the base-rate fallacy, and it is how a "99% accurate" test can be wrong most of the time it says yes.
+</Pitfall>
+
+## Worked examples
+
+<Example title="The base-rate trap: a positive medical test">
+A disease affects $1\%$ of people. A test has **sensitivity** $95\%$ ($P(+ \mid \text{sick}) = 0.95$) and **specificity** $95\%$ ($P(- \mid \text{healthy}) = 0.95$, so $P(+ \mid \text{healthy}) = 0.05$). You test positive. How worried should you be?
+
+Total probability of a positive:
+
+$$
+P(+) = 0.95 \cdot 0.01 + 0.05 \cdot 0.99 = 0.0095 + 0.0495 = 0.059 .
+$$
+
+Bayes:
+
+$$
+P(\text{sick} \mid +) = \frac{0.0095}{0.059} = \frac{19}{118} \approx 0.161 .
+$$
+
+Only about $16\%$. Picture 10,000 people: 100 are sick and 95 of them test positive, but 9,900 are healthy and 495 of them *also* test positive. The false positives from the huge healthy group swamp the true positives.
+
+**Odds form check.** Prior odds $1 : 99$, likelihood ratio $0.95 / 0.05 = 19$, so posterior odds $19 : 99$, i.e. probability $19/118$ ✓.
+
+**A second, independent positive test** multiplies the odds by 19 again: $361 : 99$, so $P(\text{sick} \mid +, +) = 361/460 \approx 0.785$. Evidence accumulates multiplicatively in odds.
+</Example>
+
+<Example title="Independent given the coin, dependent overall">
+A bag holds a fair coin and a biased coin with $P(\text{heads}) = 0.9$. You pick one at random and flip it twice.
+
+Given the coin, the flips are independent (conditional independence). But marginally:
+
+$$
+P(H_1) = \tfrac12 (0.5) + \tfrac12 (0.9) = 0.7, \qquad P(H_1 \cap H_2) = \tfrac12 (0.25) + \tfrac12 (0.81) = 0.53 .
+$$
+
+Since $0.53 \ne 0.7^2 = 0.49$, the flips are **not** independent. Seeing heads first raises the posterior on the biased coin from $0.5$ to $0.45/0.7 \approx 0.643$, which in turn raises $P(H_2 \mid H_1) = 0.53/0.7 \approx 0.757$. A shared hidden cause creates dependence. This is exactly the structure of latent-variable models and of naive Bayes.
+</Example>
+
+<Example title="A tiny naive Bayes spam filter">
+From training data: $P(\text{spam}) = 0.3$. The word "free" appears in $40\%$ of spam and $5\%$ of ham; "winner" appears in $20\%$ of spam and $1\%$ of ham. An email contains both words. Assuming the words are conditionally independent given the class:
+
+$$
+\begin{aligned}
+P(\text{spam})\,P(\text{free} \mid \text{spam})\,P(\text{winner} \mid \text{spam}) &= 0.3 \cdot 0.4 \cdot 0.2 = 0.024, \\
+P(\text{ham})\,P(\text{free} \mid \text{ham})\,P(\text{winner} \mid \text{ham}) &= 0.7 \cdot 0.05 \cdot 0.01 = 0.00035 .
+\end{aligned}
+$$
+
+Normalizing: $P(\text{spam} \mid \text{free, winner}) = 0.024 / 0.02435 \approx 0.986$. In odds form: prior odds $3 : 7$, times likelihood ratios $8$ and $20$, gives about $68.6 : 1$.
+</Example>
+
+## Where it shows up in ML
+
+<MLConnection>
+- **Naive Bayes classifiers** compute $P(y \mid x) \propto P(y) \prod_j P(x_j \mid y)$. Despite the "naive" independence assumption they are fast, need little data, and remain a strong baseline for text classification such as spam filtering. In practice you sum log-probabilities to avoid underflow and add pseudo-counts (Laplace smoothing) so an unseen word does not zero out a class.
+- **Posterior over parameters**: Bayesian ML treats the weights $\theta$ as a hypothesis, $p(\theta \mid \mathcal D) \propto p(\mathcal D \mid \theta)\,p(\theta)$. MAP estimation, weight decay as a Gaussian prior, Bayesian neural nets and Gaussian processes all start here.
+- **Classifier outputs are conditional probabilities**: softmax and sigmoid heads model $P(y \mid x)$. Logistic regression literally models the log-odds as linear in $x$, which is the odds form of Bayes' rule when the class-conditional densities are Gaussian with a shared covariance.
+- **Calibration**: a model is calibrated if $P(Y = 1 \mid \hat p = p) = p$. Modern deep nets tend to be overconfident; temperature scaling and reliability diagrams fix and diagnose this. Calibration matters whenever probabilities feed a decision.
+- **Class imbalance and priors**: if the deployment base rate differs from the training one, Bayes' rule tells you how to correct the scores: multiply the posterior odds by the ratio of new to old prior odds.
+- **Evaluation metrics**: precision is $P(\text{actually positive} \mid \text{predicted positive})$ and recall is $P(\text{predicted positive} \mid \text{actually positive})$. They are the two directions of the same conditional, linked by Bayes' rule and the base rate.
+</MLConnection>
+
+## Going deeper
+
+<DeepDive title="Deriving the basic rules from the axioms">
+**Complement.** $A$ and $A^c$ are disjoint with union $\Omega$, so $P(A) + P(A^c) = P(\Omega) = 1$.
+
+**Inclusion–exclusion.** Split $A \cup B$ into the disjoint pieces $A$ and $B \setminus A$, and split $B$ into the disjoint pieces $A \cap B$ and $B \setminus A$. Then
+
+$$
+P(A \cup B) = P(A) + P(B \setminus A) = P(A) + P(B) - P(A \cap B).
+$$
+
+**Conditional probability is a probability.** For fixed $B$ with $P(B) > 0$, the map $A \mapsto P(A \mid B)$ is nonnegative, gives $P(\Omega \mid B) = P(B)/P(B) = 1$, and is countably additive because intersecting disjoint sets with $B$ keeps them disjoint. So every rule you know holds inside a conditional, e.g. $P(A^c \mid B) = 1 - P(A \mid B)$.
+
+**Total probability.** If the $B_i$ partition $\Omega$, the sets $A \cap B_i$ are disjoint with union $A$, so $P(A) = \sum_i P(A \cap B_i) = \sum_i P(A \mid B_i) P(B_i)$.
+</DeepDive>
+
+<DeepDive title="Why naive Bayes and logistic regression are cousins">
+For two classes, the naive Bayes log-odds is
+
+$$
+\log \frac{P(y = 1 \mid x)}{P(y = 0 \mid x)} = \log \frac{P(y=1)}{P(y=0)} + \sum_j \log \frac{P(x_j \mid y = 1)}{P(x_j \mid y = 0)} .
+$$
+
+With binary features, each term $\log \frac{P(x_j \mid 1)}{P(x_j \mid 0)}$ is an affine function of $x_j \in \lbrace 0, 1 \rbrace$, so the whole log-odds is $w^\top x + b$: exactly the logistic regression form. The difference is how the weights are fit. Naive Bayes estimates each factor separately by counting (a **generative** model of $p(x, y)$). Logistic regression fits $w$ directly to maximize $p(y \mid x)$ (a **discriminative** model). With little data naive Bayes often wins; with lots of data, logistic regression usually does, because it does not pay for a wrong independence assumption.
+</DeepDive>
+
+<DeepDive title="Odds and log-odds: evidence adds up">
+Divide Bayes' rule for $H$ by Bayes' rule for $\neg H$: the evidence $P(D)$ cancels and you get $O(H \mid D) = \Lambda \cdot O(H)$ with $\Lambda = P(D \mid H) / P(D \mid \neg H)$. If pieces of evidence $D_1, \dots, D_k$ are conditionally independent given $H$ and given $\neg H$, the likelihood ratios multiply:
+
+$$
+\log O(H \mid D_1, \dots, D_k) = \log O(H) + \sum_{i=1}^k \log \Lambda_i .
+$$
+
+This is why log-odds are a natural scale: a likelihood ratio of 19 adds about $\ln 19 \approx 2.94$ nats of evidence each time. Converting back uses the sigmoid, $p = 1/(1 + e^{-\log O})$.
+</DeepDive>
+
+## Practice problems
+
+<Problem level="warm-up">
+$P(A) = 0.5$, $P(B) = 0.4$ and $P(A \cap B) = 0.2$. Find $P(A \cup B)$ and $P(A \mid B)$. Are $A$ and $B$ independent?
+
+<Hint>Use inclusion–exclusion, then compare $P(A \cap B)$ with $P(A)P(B)$.</Hint>
+<Solution>
+$P(A \cup B) = 0.5 + 0.4 - 0.2 = 0.7$ and $P(A \mid B) = 0.2/0.4 = 0.5$. Since $P(A)P(B) = 0.2 = P(A \cap B)$ (equivalently $P(A \mid B) = P(A)$), they are independent.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Machine 1 makes $60\%$ of a factory's parts with a $2\%$ defect rate; machine 2 makes the other $40\%$ with a $5\%$ defect rate. A random part is defective. What is the probability it came from machine 2?
+
+<Hint>First get $P(\text{defect})$ with the law of total probability.</Hint>
+<Solution>
+$P(\text{defect}) = 0.6 \cdot 0.02 + 0.4 \cdot 0.05 = 0.012 + 0.020 = 0.032$. Then
+
+$$
+P(M_2 \mid \text{defect}) = \frac{0.020}{0.032} = 0.625 .
+$$
+
+Machine 2 makes fewer parts but more than half of the defects.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+A coin's heads probability $\theta$ is one of $0.25$, $0.5$ or $0.75$, each equally likely a priori. You flip it three times and see H, H, T. Find the posterior over $\theta$.
+
+<Hint>The likelihood of this sequence is $\theta^2 (1 - \theta)$. Compute it for each value, multiply by the prior, normalize.</Hint>
+<Solution>
+Likelihoods: $0.25^2 \cdot 0.75 = 0.046875$, $0.5^2 \cdot 0.5 = 0.125$, $0.75^2 \cdot 0.25 = 0.140625$. The uniform prior cancels on normalizing, and the sum is $0.3125$, so the posterior is
+
+$$
+P(\theta = 0.25 \mid \text{HHT}) = 0.15, \quad P(\theta = 0.5 \mid \text{HHT}) = 0.40, \quad P(\theta = 0.75 \mid \text{HHT}) = 0.45 .
+$$
+
+This is a posterior over a model parameter, the same computation Bayesian ML does with continuous $\theta$.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+In the medical-test example (prevalence $1\%$, sensitivity and specificity $95\%$), suppose the disease is instead found in $20\%$ of the people referred to a specialist clinic. What is $P(\text{sick} \mid +)$ there?
+
+<Hint>Use the odds form: only the prior odds change.</Hint>
+<Solution>
+Prior odds $0.2 / 0.8 = 1 : 4$. Likelihood ratio $19$. Posterior odds $19 : 4$, so $P(\text{sick} \mid +) = 19/23 \approx 0.826$. The same test is far more informative where the condition is common: the base rate matters as much as the test.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+(Monty Hall.) A prize is behind one of three doors, equally likely. You pick door 1. The host, who knows where the prize is and always opens an empty door you did not pick (choosing at random if he has two options), opens door 3. Should you switch to door 2?
+
+<Hint>Compute $P(\text{host opens 3} \mid \text{prize behind } i)$ for $i = 1, 2, 3$, then apply Bayes.</Hint>
+<Solution>
+Likelihoods of "host opens 3": prize behind 1 gives $\tfrac12$ (he picks between 2 and 3), behind 2 gives $1$ (he is forced), behind 3 gives $0$. With equal priors,
+
+$$
+P(\text{prize} = 2 \mid \text{opens } 3) = \frac{1 \cdot \tfrac13}{\tfrac12 \cdot \tfrac13 + 1 \cdot \tfrac13 + 0} = \frac{2}{3} .
+$$
+
+Switch: you win with probability $2/3$ instead of $1/3$. The host's choice is informative because it is constrained by where the prize is.
+</Solution>
+</Problem>
+
+<Problem level="challenge">
+Flip two fair coins independently. Let $A$ = "first is heads", $B$ = "second is heads", $C$ = "the two coins differ". Show that $A, B, C$ are **pairwise** independent but not **mutually** independent. Why does this matter for models that assume independence?
+
+<Hint>Each of the four outcomes has probability $\tfrac14$. Check every pair, then the triple.</Hint>
+<Solution>
+$P(A) = P(B) = P(C) = \tfrac12$. Each pairwise intersection is a single outcome: $A \cap B = \lbrace HH \rbrace$, $A \cap C = \lbrace HT \rbrace$, $B \cap C = \lbrace TH \rbrace$, each with probability $\tfrac14 = \tfrac12 \cdot \tfrac12$. So all pairs are independent.
+
+But $A \cap B \cap C = \varnothing$ (if both are heads they do not differ), so $P(A \cap B \cap C) = 0 \ne \tfrac18$. Knowing any two of the events determines the third.
+
+Lesson: checking variables pair by pair cannot certify that a joint factorization like the naive Bayes product is valid. XOR-style interactions are invisible to pairwise statistics, which is also why a linear model on raw features cannot learn XOR.
+</Solution>
+</Problem>

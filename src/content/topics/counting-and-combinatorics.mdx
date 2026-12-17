@@ -1,0 +1,377 @@
+---
+title: 'Counting & Combinatorics'
+tier: foundations
+area: 'Discrete Math'
+order: 7
+summary: 'Product and sum rules, permutations, combinations, the binomial theorem and the pigeonhole principle: the arithmetic behind grid searches, feature subsets and hash collisions.'
+minutes: 40
+prerequisites: [sets-logic-proofs]
+origins:
+  - term: 'Factorial $n!$'
+    era: '1800–1808'
+    name: 'From the French *factorielle*, coined by Louis François Antoine Arbogast in 1800 for a product of consecutive factors. The exclamation-mark notation was introduced by Christian Kramp, a mathematician from Strasbourg, in 1808.'
+    story: 'Counting arrangements is far older: the Jewish mystical text *Sefer Yetzirah* counts the orderings of letters ($2, 6, 24, 120, \dots$), and Bhāskara II''s *Līlāvatī* (1150) gives rules for permutations and combinations. What arrived around 1800 was a name and a symbol, as mathematicians kept meeting products like $1 \cdot 2 \cdots n$ in series and probability.'
+  - term: 'Binomial coefficients $\binom{n}{k}$ and Pascal''s triangle'
+    era: '10th century – 1654'
+    name: 'Named after Blaise Pascal (1623–1662), French mathematician and philosopher, though it is a textbook Stigler''s-law case: in Iran it is Khayyam''s triangle, in China Yang Hui''s triangle and in Italy Tartaglia''s triangle. "Binomial" is from Latin *bi-* (two) and *nomen* (name, term), for two-term expressions like $x + y$, and the notation $\binom{n}{k}$ is due to Andreas von Ettingshausen (1826).'
+    story: 'The triangle appears in Halāyudha''s 10th-century commentary on Piṅgala''s work on poetic metres in India, in the work of al-Karajī (c. 1000) and Omar Khayyam in Persia, and in China with Jia Xian (11th century) and Yang Hui (1261). Pascal''s *Traité du triangle arithmétique* (written 1654, published 1665) studied it systematically, proved its properties by induction and applied it to dividing the stakes of an unfinished game of chance, one of the founding problems of probability.'
+  - term: 'Binomial theorem'
+    era: 'c. 1000 – 1665'
+    name: 'Named descriptively: it expands a power of a binomial, a two-term sum $(x + y)^n$.'
+    story: 'Al-Karajī described the coefficients of $(x + y)^n$ and how each row is built from the previous one, in work preserved by al-Samawʾal in the 12th century. Around 1665 Isaac Newton generalized the expansion to fractional and negative exponents, where it becomes an infinite series such as $(1 + x)^{1/2} = 1 + \tfrac12 x - \tfrac18 x^2 + \cdots$, and made it a key tool of his early calculus.'
+  - term: 'Pigeonhole principle'
+    era: '1622; 1834'
+    name: 'Peter Gustav Lejeune Dirichlet (1805–1859), a German mathematician, called it the *Schubfachprinzip*, "drawer principle", so it is also known as Dirichlet''s box principle. "Pigeonhole" refers to the small open compartments of an old writing desk, or the nesting holes of a dovecote.'
+    story: 'An early printed use is in a 1622 book attributed to the French Jesuit Jean Leurechon, which argued that two people must have the same number of hairs or coins. Dirichlet used the principle in number theory, for example to show that every real number can be approximated surprisingly well by fractions. Obvious as it is, it powers many existence proofs, including the fact that no lossless compression scheme can shrink every file.'
+  - term: 'Inclusion–exclusion principle'
+    era: '1718–1883'
+    name: 'Named descriptively: include the single sets, exclude the double-counted overlaps, include the triple overlaps again, and so on. It is also called the sieve principle.'
+    story: 'Abraham de Moivre used the idea in *The Doctrine of Chances* (1718) to compute probabilities of overlapping events. The general counting formula appears in work by Daniel da Silva (1854) and James Joseph Sylvester (1883). It remains the standard tool whenever "at least one" events overlap.'
+  - term: 'Birthday problem'
+    era: 'c. 1927–1939'
+    name: 'Named for its classic setting, and called a "paradox" only because the answer feels wrong: with just 23 people, the chance that two share a birthday is already above 50%.'
+    story: 'The problem is usually traced to the English mathematician Harold Davenport around 1927 (from later recollections; he did not publish it) and to Richard von Mises, who published a version in 1939; the exact first appearance is debated. The surprise disappears once you count pairs: 23 people form $\binom{23}{2} = 253$ pairs. The same square-root effect underlies birthday attacks on hash functions in cryptography.'
+realLife:
+  - icon: '🔐'
+    title: 'How strong is your PIN?'
+    text: 'By the product rule a 4-digit PIN has $10^4$ = 10,000 options, while an 8-letter lowercase password has $26^8 \approx 2.1 \times 10^{11}$. Each extra character multiplies the count rather than adding to it.'
+  - icon: '🎟️'
+    title: 'Lottery odds'
+    text: 'Picking 6 numbers from 49, where order does not matter, gives $\binom{49}{6}$ = 13,983,816 possible tickets. So one ticket hits the jackpot with probability of about 1 in 14 million.'
+  - icon: '🃏'
+    title: 'Every shuffle is probably new'
+    text: 'A 52-card deck can be ordered in $52! \approx 8 \times 10^{67}$ ways. That is so many that a well-shuffled deck is almost certainly in an order no deck has ever been in before.'
+  - icon: '⚽'
+    title: 'Fixtures in a football league'
+    text: 'When 20 teams each play every other team home and away, fixtures are ordered pairs: $P(20, 2) = 20 \cdot 19 = 380$ matches a season, as in the English Premier League. A single round robin would need only $\binom{20}{2} = 190$.'
+flashcards:
+  - front: 'Product rule'
+    back: 'If a task is a sequence of independent choices with $n_1, n_2, \dots, n_k$ options, there are $n_1 n_2 \cdots n_k$ outcomes.'
+  - front: 'Sum rule'
+    back: 'If you pick from one of several **disjoint** groups of sizes $n_1, \dots, n_k$, there are $n_1 + \dots + n_k$ options.'
+  - front: 'Ordered selections without repetition, $P(n, k)$'
+    back: '$P(n,k) = \dfrac{n!}{(n-k)!} = n(n-1)\cdots(n-k+1)$.'
+  - front: 'Binomial coefficient $\binom{n}{k}$'
+    back: 'The number of $k$-element subsets of an $n$-element set: $\binom{n}{k} = \dfrac{n!}{k!\,(n-k)!}$. Order does not matter.'
+  - front: 'Binomial theorem'
+    back: '$(x + y)^n = \sum_{k=0}^{n} \binom{n}{k} x^k y^{n-k}$.'
+  - front: 'Pascal''s rule'
+    back: '$\binom{n}{k} = \binom{n-1}{k-1} + \binom{n-1}{k}$: a given element is either in the subset or not.'
+  - front: 'Stars and bars'
+    back: 'The number of ways to put $n$ identical items into $k$ distinct bins (empty bins allowed) is $\binom{n+k-1}{k-1}$.'
+  - front: 'Inclusion–exclusion for three sets'
+    back: '$\lvert A \cup B \cup C \rvert = \lvert A \rvert + \lvert B \rvert + \lvert C \rvert - \lvert A \cap B \rvert - \lvert A \cap C \rvert - \lvert B \cap C \rvert + \lvert A \cap B \cap C \rvert$.'
+  - front: 'Pigeonhole principle'
+    back: 'If $n$ items go into $m$ boxes and $n > m$, some box holds at least two. More generally, some box holds at least $\lceil n/m \rceil$.'
+  - front: 'Birthday approximation for collisions'
+    back: 'With $n$ items hashed uniformly into $d$ buckets, $P(\text{collision}) \approx 1 - e^{-n(n-1)/(2d)}$. It reaches $50\%$ around $n \approx 1.18\sqrt{d}$.'
+quiz:
+  - q: 'A grid search tries 4 learning rates, 3 batch sizes and 5 weight-decay values. How many training runs is that?'
+    numeric: 60
+    explain: 'Product rule: $4 \cdot 3 \cdot 5 = 60$. Add one more hyperparameter with 5 values and it becomes $300$.'
+  - q: 'In how many ways can you choose 3 features out of 10 (order irrelevant)?'
+    choices: ['$30$', '$720$', '$1000$', '$120$']
+    answer: 3
+    explain: '$\binom{10}{3} = \frac{10 \cdot 9 \cdot 8}{3!} = 120$. The tempting $720$ is $P(10,3)$, which counts ordered selections; each unordered triple is counted $3! = 6$ times there.'
+  - q: 'What is the coefficient of $x^3$ in $(1 + 2x)^5$?'
+    numeric: 80
+    explain: 'The $k = 3$ term of the binomial theorem is $\binom{5}{3}(2x)^3 = 10 \cdot 8\, x^3 = 80x^3$. Forgetting to cube the $2$ gives the wrong answer $10$.'
+  - q: 'How many distinct arrangements of the letters of ARRAY are there?'
+    numeric: 30
+    explain: '$5!$ orderings, but swapping the two A''s or the two R''s gives the same word: $\frac{5!}{2!\,2!} = \frac{120}{4} = 30$.'
+  - q: 'How many solutions does $x_1 + x_2 + x_3 = 5$ have in non-negative integers?'
+    choices: ['$15$', '$21$', '$35$', '$10$']
+    answer: 1
+    explain: 'Stars and bars: 5 stars and 2 bars, so $\binom{7}{2} = 21$.'
+  - q: 'How many integers in $1, 2, \dots, 100$ are divisible by $2$ or by $5$?'
+    numeric: 60
+    explain: 'Inclusion–exclusion: $50 + 20 - 10 = 60$. The $10$ multiples of $10$ were counted twice.'
+  - q: 'A hash table has $1000$ buckets. What is the smallest number of keys that **guarantees** a collision?'
+    choices: ['$1001$', '$1000$', '$38$', '$501$']
+    answer: 0
+    explain: 'Pigeonhole: with $1000$ keys they could all land in different buckets, but $1001$ cannot. (A collision becomes **likely**, above $50\%$, already at $38$ random keys: that is the birthday paradox, not a guarantee.)'
+exercises:
+  - id: binomial-coefficient
+    title: 'Exact binomial coefficients'
+    prompt: 'Implement `n_choose_k(n, k)` returning $\binom{n}{k}$ as an exact Python `int`, without computing full factorials. Use the multiplicative form $\binom{n}{k} = \prod_{i=0}^{k-1} \frac{n-i}{i+1}$ with integer arithmetic (multiply first, then divide with `//`). Return `0` when $k < 0$ or $k > n$.'
+    starter: |
+      def n_choose_k(n, k):
+          # TODO: handle k outside [0, n], then build the product step by step
+          pass
+
+      print(n_choose_k(10, 3))  # should be 120
+    solution: |
+      def n_choose_k(n, k):
+          if k < 0 or k > n:
+              return 0
+          k = min(k, n - k)
+          r = 1
+          for i in range(k):
+              r = r * (n - i) // (i + 1)
+          return r
+
+      print(n_choose_k(10, 3))  # should be 120
+    test: |
+      import math
+      assert n_choose_k(10, 3) == 120, f"C(10,3) should be 120, got {n_choose_k(10, 3)}"
+      assert n_choose_k(5, 0) == 1 and n_choose_k(5, 5) == 1, "C(n,0) and C(n,n) should be 1"
+      assert n_choose_k(4, 7) == 0 and n_choose_k(4, -1) == 0, "k outside [0, n] should give 0"
+      for n in range(0, 25):
+          for k in range(0, n + 1):
+              assert n_choose_k(n, k) == math.comb(n, k), f"wrong value for C({n},{k})"
+      assert n_choose_k(60, 30) == math.comb(60, 30), "must be exact for large n (use integer arithmetic)"
+      assert isinstance(n_choose_k(60, 30), int), "return a Python int, not a float"
+      assert sum(n_choose_k(12, k) for k in range(13)) == 2 ** 12, "row sums should be powers of 2"
+  - id: birthday-collisions
+    title: 'Hash collisions and the birthday paradox'
+    prompt: 'Write `collision_prob(n, d)` that returns the exact probability that at least two of $n$ items, each hashed independently and uniformly into $d$ buckets, land in the same bucket: $1 - \prod_{i=0}^{n-1} \left(1 - \frac{i}{d}\right)$. Use NumPy (`np.arange`, `np.prod`) and return a float.'
+    starter: |
+      import numpy as np
+
+      def collision_prob(n, d):
+          # TODO: 1 - product over i = 0..n-1 of (1 - i/d)
+          pass
+
+      print(collision_prob(23, 365))
+    solution: |
+      import numpy as np
+
+      def collision_prob(n, d):
+          i = np.arange(n)
+          return float(1.0 - np.prod(1.0 - i / d))
+
+      print(collision_prob(23, 365))
+    test: |
+      import numpy as np
+      p = collision_prob(23, 365)
+      assert p is not None, "collision_prob returned None"
+      assert abs(p - 0.5072972343) < 1e-8, f"23 people, 365 days should give about 0.5073, got {p}"
+      assert collision_prob(1, 365) == 0.0, "one item can never collide"
+      assert abs(collision_prob(366, 365) - 1.0) < 1e-12, "more items than buckets must collide (pigeonhole)"
+      assert collision_prob(38, 1000) > 0.5 > collision_prob(37, 1000), "50% threshold for 1000 buckets is between 37 and 38 items"
+      rng = np.random.default_rng(0)
+      draws = np.sort(rng.integers(0, 365, size=(20000, 23)), axis=1)
+      empirical = (np.diff(draws, axis=1) == 0).any(axis=1).mean()
+      assert abs(collision_prob(23, 365) - empirical) < 0.02, "does not match a simulation"
+---
+
+## The big picture
+
+Counting sounds like primary school, but it quietly controls what is feasible in ML. How many runs does a grid search need? How many feature subsets would best-subset selection have to try? How likely are two random IDs to collide? Each question is a counting problem, and the answers grow so fast that "just try them all" stops working almost immediately.
+
+The whole topic rests on a few ideas: **multiply** for sequential choices, **add** for disjoint alternatives, **divide** away orderings you do not care about, and **correct** for things you counted twice.
+
+## Recap
+
+**Sum rule.** Choosing one option from disjoint groups of sizes $n_1, \dots, n_k$: $n_1 + \dots + n_k$ ways.
+
+**Product rule.** Making $k$ choices in sequence, with $n_i$ options at step $i$: $n_1 n_2 \cdots n_k$ ways. In set language, $\lvert A \times B \rvert = \lvert A \rvert \cdot \lvert B \rvert$.
+
+**Permutations.** Arranging all $n$ distinct objects: $n!$ ways. Arranging $k$ of them in order:
+
+$$
+P(n, k) = n (n-1) \cdots (n-k+1) = \frac{n!}{(n-k)!}.
+$$
+
+If some objects are identical (say there are $n_1, n_2, \dots, n_r$ copies of each type), divide out the swaps that change nothing: $\frac{n!}{n_1!\, n_2! \cdots n_r!}$ (the **multinomial coefficient**).
+
+<KeyIdea title="Combinations">
+The number of ways to choose $k$ objects from $n$ when **order does not matter** is
+
+$$
+\binom{n}{k} = \frac{P(n,k)}{k!} = \frac{n!}{k!\,(n-k)!}.
+$$
+
+Each unordered group appears $k!$ times among the ordered selections, so we divide by $k!$.
+</KeyIdea>
+
+Useful identities: $\binom{n}{k} = \binom{n}{n-k}$ (choosing who is in = choosing who is out), Pascal's rule $\binom{n}{k} = \binom{n-1}{k-1} + \binom{n-1}{k}$, and $\sum_k \binom{n}{k} = 2^n$.
+
+**Binomial theorem.**
+
+$$
+(x + y)^n = \sum_{k=0}^{n} \binom{n}{k} x^k y^{n-k}.
+$$
+
+Expanding the product $n$ times, each term picks $x$ from $k$ of the factors and $y$ from the rest, and there are $\binom{n}{k}$ ways to pick which.
+
+**Stars and bars.** Distributing $n$ identical items into $k$ distinct bins (bins may be empty) is the same as arranging $n$ stars and $k - 1$ bars in a row:
+
+$$
+\binom{n + k - 1}{k - 1} \text{ ways}.
+$$
+
+If every bin must get at least one item, first put one in each, then distribute the remaining $n - k$: $\binom{n-1}{k-1}$ ways.
+
+<KeyIdea title="Inclusion–exclusion and pigeonhole">
+**Inclusion–exclusion** corrects for overlaps:
+
+$$
+\lvert A \cup B \rvert = \lvert A \rvert + \lvert B \rvert - \lvert A \cap B \rvert ,
+$$
+
+and for more sets you alternate: add singles, subtract pairs, add triples, and so on.
+
+**Pigeonhole:** if $n$ items go into $m$ boxes with $n > m$, some box contains at least two items.
+</KeyIdea>
+
+**Facts worth memorizing**
+
+| Situation | Count |
+|---|---|
+| Subsets of an $n$-set | $2^n$ |
+| Functions from a $k$-set to an $n$-set | $n^k$ |
+| Ordered, no repeats ($k$ of $n$) | $\frac{n!}{(n-k)!}$ |
+| Unordered, no repeats | $\binom{n}{k}$ |
+| Unordered, repeats allowed (multisets) | $\binom{n+k-1}{k}$ |
+| $n$ identical items into $k$ bins | $\binom{n+k-1}{k-1}$ |
+| Arrangements with $n_i$ identical copies | $\frac{n!}{n_1! \cdots n_r!}$ |
+
+Small values to know by heart: $\binom{n}{2} = \frac{n(n-1)}{2}$, $10! \approx 3.6 \times 10^6$, $2^{10} = 1024$, $2^{20} \approx 10^6$, $2^{30} \approx 10^9$.
+
+## Worked examples
+
+<Example title="A grid search with conditional hyperparameters">
+You compare two optimizers. **SGD** gets 4 learning rates × 3 momentum values. **Adam** gets 4 learning rates × 2 values of $\beta_2$. Each configuration runs with 3 random seeds.
+
+- SGD configurations (product rule): $4 \cdot 3 = 12$.
+- Adam configurations: $4 \cdot 2 = 8$.
+- The two optimizers are disjoint alternatives (sum rule): $12 + 8 = 20$ configurations.
+- With seeds (product rule again): $20 \cdot 3 = 60$ runs.
+
+A full grid that also crossed momentum with $\beta_2$ would waste runs on settings that do not apply. Counting carefully is how you budget compute.
+</Example>
+
+<Example title="Complement counting: at least one text feature">
+You pick 3 features from 10, of which 4 are text features and 6 are numeric. How many choices contain **at least one** text feature?
+
+Counting "at least one" directly is error-prone, so count the complement: choices with **no** text feature use only the 6 numeric ones.
+
+$$
+\binom{10}{3} - \binom{6}{3} = 120 - 20 = 100.
+$$
+
+Check by cases: exactly 1, 2 or 3 text features gives $\binom41\binom62 + \binom42\binom61 + \binom43\binom60 = 60 + 36 + 4 = 100$ ✓.
+</Example>
+
+<Example title="The birthday paradox for hashes">
+With $n$ items hashed uniformly into $d$ buckets, the probability that all buckets are different is
+
+$$
+\frac{d}{d} \cdot \frac{d-1}{d} \cdots \frac{d-n+1}{d} = \prod_{i=0}^{n-1}\left(1 - \frac{i}{d}\right).
+$$
+
+For $n = 23$, $d = 365$ this is about $0.493$, so a shared birthday has probability $\approx 0.507$. The intuition: there are $\binom{23}{2} = 253$ **pairs**, each colliding with probability $1/365$.
+
+For a 32-bit hash ($d = 2^{32} \approx 4.3 \times 10^9$), the $50\%$ mark arrives at only $n \approx \sqrt{2 \ln 2 \cdot d} \approx 77{,}000$ items. That is why 32-bit hashes are not safe as unique IDs for large datasets.
+</Example>
+
+<Pitfall title="Overcounting with 'pick one, then anything'">
+To count 3-feature sets with at least one text feature, it is tempting to "pick a text feature ($4$ ways), then any 2 of the remaining 9 ($\binom92 = 36$)", giving $144$. That is wrong (the answer is $100$): a set with two text features is counted twice (and one with three, three times), once for each text feature you could have "picked first". Use the complement or split into disjoint cases.
+</Pitfall>
+
+<Pitfall title="Does order matter? Are the items identical?">
+Before applying a formula, answer two questions: is $(a, b)$ different from $(b, a)$? Are the objects distinguishable? Ordered vs unordered changes the answer by a factor of $k!$, and identical vs distinct items is the difference between stars and bars ($\binom{n+k-1}{k-1}$) and $k^n$.
+</Pitfall>
+
+## Where it shows up in ML
+
+<MLConnection>
+- **Hyperparameter grids:** with $h$ hyperparameters and $v$ values each, a full grid has $v^h$ points. Six hyperparameters at 5 values each is $5^6 = 15{,}625$ runs. This exponential growth is why random search and Bayesian optimization replaced grid search for more than a couple of hyperparameters.
+- **Feature subsets:** best-subset selection over $d$ features must consider $2^d$ subsets; for $d = 30$ that is more than $10^9$. Greedy forward selection and the lasso exist because of this count.
+- **Polynomial features:** the number of monomials of degree at most $p$ in $n$ variables is $\binom{n+p}{p}$ (stars and bars). Degree-2 features of 10 inputs give $\binom{12}{2} = 66$ columns, but degree 3 on 100 inputs gives $\binom{103}{3} = 176{,}851$. Kernels compute such feature maps implicitly to avoid this blow-up.
+- **Combinatorial explosion in search:** a vocabulary of $V = 50{,}000$ tokens gives $V^{10} \approx 10^{47}$ possible 10-token sequences, so decoding uses greedy or beam search instead of enumeration. Dropout on $n$ units implicitly samples from $2^n$ sub-networks.
+- **Binomial coefficients in probability:** $P(K = k) = \binom{n}{k} p^k (1-p)^{n-k}$. A majority vote of 5 independent classifiers, each right with probability $0.7$, is right with probability $\sum_{k=3}^{5} \binom5k 0.7^k 0.3^{5-k} \approx 0.837$, which is the basic argument for ensembles (real classifiers are correlated, so the gain is smaller).
+- **Hash collisions:** feature hashing, deduplication, Bloom filters and random IDs all live with the birthday bound: collisions become likely around $\sqrt{d}$ items, far fewer than $d$. Pigeonhole adds that with more items than buckets, collisions are certain.
+</MLConnection>
+
+## Going deeper
+
+<DeepDive title="Counting proofs of Pascal's rule and the binomial theorem">
+**Pascal's rule.** Fix one element $e$ of an $n$-set. A $k$-subset either contains $e$ (then choose the other $k - 1$ from the remaining $n - 1$: $\binom{n-1}{k-1}$ ways) or does not (choose all $k$ from the remaining $n - 1$: $\binom{n-1}{k}$ ways). These cases are disjoint, so by the sum rule $\binom{n}{k} = \binom{n-1}{k-1} + \binom{n-1}{k}$.
+
+**Binomial theorem.** Write $(x + y)^n = (x+y)(x+y)\cdots(x+y)$. Multiplying out means choosing either $x$ or $y$ from each of the $n$ factors. The terms equal to $x^k y^{n-k}$ correspond to choosing **which** $k$ factors contribute $x$: there are $\binom{n}{k}$ such choices. Setting $x = y = 1$ gives $\sum_k \binom{n}{k} = 2^n$, and $x = -1, y = 1$ gives $\sum_k (-1)^k \binom{n}{k} = 0$ for $n \ge 1$.
+
+Arguments like these, which count one set in two ways, are called **combinatorial proofs**. They are often shorter than algebra.
+</DeepDive>
+
+<DeepDive title="Where the square-root birthday bound comes from">
+Use $1 - t \le e^{-t}$, which is very accurate for small $t$:
+
+$$
+P(\text{no collision}) = \prod_{i=0}^{n-1}\left(1 - \frac{i}{d}\right) \approx \prod_{i=0}^{n-1} e^{-i/d} = \exp\!\left(-\frac{1}{d}\sum_{i=0}^{n-1} i\right) = \exp\!\left(-\frac{n(n-1)}{2d}\right).
+$$
+
+Setting this to $\tfrac12$ gives $n(n-1) \approx 2d \ln 2$, so $n \approx \sqrt{2 \ln 2}\,\sqrt{d} \approx 1.18\sqrt{d}$. The exponent $\frac{n(n-1)}{2d} = \binom{n}{2}/d$ is exactly the expected number of colliding pairs. Collisions are governed by the number of **pairs**, which grows like $n^2$: that is the whole paradox.
+</DeepDive>
+
+## Practice problems
+
+<Problem level="warm-up">
+How many 4-digit PINs (digits $0$–$9$) are there if digits may repeat? If all four digits must be different?
+
+<Solution>
+With repeats: $10^4 = 10{,}000$ (product rule). Without repeats: $P(10, 4) = 10 \cdot 9 \cdot 8 \cdot 7 = 5040$.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Find the coefficient of $x^3 y^2$ in $(x + 2y)^5$.
+
+<Hint>The term with $y^2$ is $\binom{5}{2} x^3 (2y)^2$.</Hint>
+<Solution>
+$\binom{5}{2} \cdot 2^2 = 10 \cdot 4 = 40$. So the term is $40\, x^3 y^2$.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+How many integers from $1$ to $1000$ are divisible by $3$, $5$ or $7$?
+
+<Hint>Use $\lfloor 1000/m \rfloor$ for the number of multiples of $m$, and inclusion–exclusion for three sets.</Hint>
+<Solution>
+Singles: $333 + 200 + 142 = 675$. Pairs (multiples of $15$, $21$, $35$): $66 + 47 + 28 = 141$. Triple (multiples of $105$): $9$.
+
+$$
+675 - 141 + 9 = 543.
+$$
+</Solution>
+</Problem>
+
+<Problem level="standard">
+You have 10 identical training jobs and 4 GPU machines. In how many ways can the jobs be split among the machines (only the number per machine matters)? What if every machine must get at least one job?
+
+<Hint>Stars and bars. For the second part, hand out one job to each machine first.</Hint>
+<Solution>
+Any split: $\binom{10 + 4 - 1}{4 - 1} = \binom{13}{3} = 286$.
+
+At least one each: place one job on every machine, then split the remaining $6$ freely: $\binom{6 + 3}{3} = \binom{9}{3} = 84$.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Five classifiers vote independently, and each is correct with probability $0.7$. What is the probability that the majority (at least 3) is correct?
+
+<Hint>Add the binomial probabilities for $k = 3, 4, 5$.</Hint>
+<Solution>
+$$
+\binom53 0.7^3 0.3^2 + \binom54 0.7^4 0.3 + 0.7^5 = 0.3087 + 0.36015 + 0.16807 = 0.83692 .
+$$
+
+So about $83.7\%$, better than any single classifier, provided the errors really are independent.
+</Solution>
+</Problem>
+
+<Problem level="challenge">
+Prove that $\sum_{k=0}^{n} \binom{n}{k}^2 = \binom{2n}{n}$.
+
+<Hint>Count the ways to pick $n$ people from a group of $n$ researchers and $n$ engineers, sorted by how many researchers are chosen. Then use $\binom{n}{k} = \binom{n}{n-k}$.</Hint>
+<Solution>
+The right side counts $n$-subsets of a group with $n$ researchers and $n$ engineers. Split by the number $k$ of researchers chosen: there are $\binom{n}{k}$ ways to choose them and $\binom{n}{n-k}$ ways to choose the $n - k$ engineers. These cases are disjoint, so
+
+$$
+\binom{2n}{n} = \sum_{k=0}^{n} \binom{n}{k}\binom{n}{n-k} = \sum_{k=0}^{n} \binom{n}{k}^2 .
+$$
+
+Check for $n = 3$: $1 + 9 + 9 + 1 = 20 = \binom{6}{3}$ ✓.
+</Solution>
+</Problem>

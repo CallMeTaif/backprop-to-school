@@ -1,0 +1,126 @@
+---
+import Base from '../layouts/Base.astro';
+import { getTopics } from '../lib/topics';
+import { renderRich } from '../lib/math';
+const topics = await getTopics();
+const cards = topics.flatMap((t) =>
+  t.data.flashcards.map((c, i) => ({ id: `${t.id}:${i}`, slug: t.id, tier: t.data.tier, title: t.data.title, front: renderRich(c.front), back: renderRich(c.back) })),
+);
+---
+<Base title="Flashcards" description="Spaced-repetition review of every key formula and definition.">
+  <div class="container narrow">
+    <h1 style="margin-top:2.5rem">Flashcards</h1>
+    <p class="muted">Spaced repetition: cards you know come back rarely, and cards you miss come back soon. Ten minutes a day keeps the math from leaking out.</p>
+    <div class="card row" style="margin:1rem 0">
+      <label class="small">Deck
+        <select id="scope" class="numeric-in" style="width:auto; padding:0.3rem">
+          <option value="started">Topics I've started</option>
+          <option value="all">Everything</option>
+          <option value="foundations">Foundations only</option>
+          <option value="core">Core ML math only</option>
+          <option value="next">Next level only</option>
+        </select>
+      </label>
+      <label class="small">New cards per session
+        <select id="newlimit" class="numeric-in" style="width:auto; padding:0.3rem">
+          <option>10</option><option selected>20</option><option>40</option><option value="9999">No limit</option>
+        </select>
+      </label>
+      <span class="spacer"></span>
+      <span class="small" id="counts"></span>
+    </div>
+
+    <div id="session">
+      <div class="small muted center" id="card-topic"></div>
+      <div class="fc-stage">
+        <div class="fc" id="fc" tabindex="0" aria-label="Flashcard: click or press space to flip">
+          <div class="fc-face front"><span class="fc-label">Front</span><div id="front"></div></div>
+          <div class="fc-face back"><span class="fc-label">Back</span><div id="back"></div></div>
+        </div>
+      </div>
+      <p class="center small muted" id="flip-hint">Click the card or press <code>space</code> to flip.</p>
+      <div class="rate hidden" id="rate">
+        <button class="btn" data-r="0">Again<small>1 · see it soon</small></button>
+        <button class="btn" data-r="1">Hard<small>2</small></button>
+        <button class="btn primary" data-r="2">Good<small>3</small></button>
+        <button class="btn" data-r="3">Easy<small>4</small></button>
+      </div>
+    </div>
+    <div class="card center hidden" id="empty" style="padding:2.5rem">
+      <div style="font-size:3rem">🎉</div>
+      <h2 style="margin-top:0.5rem">All caught up!</h2>
+      <p class="muted" id="empty-msg">No cards are due right now. Come back tomorrow, or switch the deck to “Everything”.</p>
+    </div>
+  </div>
+  <script type="application/json" id="cards" set:html={JSON.stringify(cards)} />
+</Base>
+<script>
+  import { load, update, schedule, today, type Rating } from '../scripts/store';
+  type Card = { id: string; slug: string; tier: string; title: string; front: string; back: string };
+  const ALL: Card[] = JSON.parse(document.getElementById('cards')!.textContent!);
+  const scopeSel = document.getElementById('scope') as HTMLSelectElement;
+  const limitSel = document.getElementById('newlimit') as HTMLSelectElement;
+  scopeSel.value = localStorage.getItem('bts-review-scope') || 'started';
+  const fc = document.getElementById('fc')!;
+  const rate = document.getElementById('rate')!;
+  let queue: Card[] = [];
+  let reviewed = 0;
+
+  function build() {
+    const p = load();
+    const t = today();
+    const scope = scopeSel.value;
+    const inScope = ALL.filter((c) =>
+      scope === 'all' ? true : scope === 'started' ? (p.topics[c.slug]?.status ?? 'not-started') !== 'not-started' : c.tier === scope,
+    );
+    const due = inScope.filter((c) => p.cards[c.id] && p.cards[c.id].due <= t);
+    const fresh = inScope.filter((c) => !p.cards[c.id]).slice(0, Number(limitSel.value));
+    // shuffle due cards, keep new ones in curriculum order after them
+    for (let i = due.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [due[i], due[j]] = [due[j], due[i]]; }
+    queue = [...due, ...fresh];
+    if (scope === 'started' && !inScope.length)
+      document.getElementById('empty-msg')!.textContent = 'You haven’t started any topics yet, so your deck is empty. Open a topic, or switch the deck to “Everything”.';
+    show();
+  }
+  function counts() {
+    const p = load();
+    const due = queue.filter((c) => p.cards[c.id]).length;
+    document.getElementById('counts')!.textContent = `${due} due · ${queue.length - due} new · ${reviewed} reviewed`;
+  }
+  function show() {
+    counts();
+    const empty = !queue.length;
+    document.getElementById('session')!.classList.toggle('hidden', empty);
+    document.getElementById('empty')!.classList.toggle('hidden', !empty);
+    if (empty) return;
+    const c = queue[0];
+    fc.classList.remove('flipped');
+    rate.classList.add('hidden');
+    document.getElementById('front')!.innerHTML = c.front;
+    document.getElementById('back')!.innerHTML = c.back;
+    document.getElementById('card-topic')!.textContent = c.title;
+  }
+  function flip() {
+    if (!queue.length) return;
+    fc.classList.toggle('flipped');
+    rate.classList.toggle('hidden', !fc.classList.contains('flipped'));
+  }
+  function grade(r: Rating) {
+    const c = queue.shift();
+    if (!c) return;
+    update((p) => { p.cards[c.id] = schedule(p.cards[c.id], r); });
+    reviewed++;
+    if (r === 0) queue.splice(Math.min(queue.length, 3), 0, c); // see it again in a few cards
+    show();
+  }
+  fc.addEventListener('click', flip);
+  rate.querySelectorAll<HTMLButtonElement>('[data-r]').forEach((b) => b.addEventListener('click', () => grade(Number(b.dataset.r) as Rating)));
+  document.addEventListener('keydown', (e) => {
+    if ((e.target as HTMLElement).tagName === 'SELECT') return;
+    if (e.key === ' ') { e.preventDefault(); flip(); }
+    else if (fc.classList.contains('flipped') && ['1', '2', '3', '4'].includes(e.key)) grade((Number(e.key) - 1) as Rating);
+  });
+  scopeSel.addEventListener('change', () => { localStorage.setItem('bts-review-scope', scopeSel.value); build(); });
+  limitSel.addEventListener('change', build);
+  build();
+</script>

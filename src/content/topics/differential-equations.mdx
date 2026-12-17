@@ -1,0 +1,516 @@
+---
+title: 'Differential Equations'
+tier: foundations
+area: 'Calculus'
+order: 10
+summary: 'Equations for how things change: growth and decay, linear systems and their eigenvalues, and the numerical solvers hiding inside gradient descent, ResNets and momentum.'
+minutes: 55
+prerequisites: [integration, exponents-and-logarithms, complex-numbers]
+origins:
+  - term: 'Differential equation'
+    era: '1670s–1690s'
+    name: 'From Gottfried Wilhelm Leibniz''s Latin *aequatio differentialis*, an equation between the differentials $dx$ and $dy$. Isaac Newton, working with his own notation, called them fluxional equations.'
+    story: 'Newton classified fluxional equations and solved them with power series in his *Method of Fluxions*, written around 1671 but published only in 1736. Leibniz''s $dx$, $dy$ notation made it natural to write a curve''s defining property as an equation between differentials, and in the 1690s he and the brothers Jacob and Johann Bernoulli used it to solve challenge problems such as the shape of a hanging chain (the catenary, 1691) and the curve of fastest descent (the brachistochrone, 1696–97).'
+  - term: 'Separation of variables'
+    era: '1691–1694'
+    name: 'Named for what you do: move everything involving $y$ to one side and everything involving $x$ to the other. The Bernoullis wrote of separating the "indeterminates", the old word for variables.'
+    story: 'Leibniz used the idea, without stating it as a general method, in a solution he reported to Christiaan Huygens at the end of 1691. Johann Bernoulli described the procedure explicitly in a letter to Leibniz in 1694, and he is usually credited with the name, though some historians credit his brother Jacob instead.'
+  - term: 'Exponential (Malthusian) growth $y'' = ry$'
+    era: '1798'
+    name: '"Exponential" comes from the exponent, Latin *exponere*, "to put forth". The model is also called Malthusian growth after the English economist and cleric Thomas Robert Malthus (1766–1834).'
+    story: 'In *An Essay on the Principle of Population* (1798) Malthus argued that an unchecked population grows geometrically while food supply grows only arithmetically, so growth must eventually be checked by scarcity. Geometric growth in discrete generations becomes $y'' = ry$ in continuous time, the simplest differential equation in population biology and, with a negative rate, in radioactive decay and drug elimination.'
+  - term: 'Logistic equation $y'' = ry(1 - y/K)$'
+    era: '1838–1920'
+    name: 'Named *logistique* by the Belgian mathematician Pierre-François Verhulst in 1845. He never explained the choice; it is usually read as a contrast with the "logarithmic" curve, as he called exponential growth, and it has nothing to do with military logistics.'
+    story: 'Verhulst proposed the equation in 1838 as a correction to Malthus: growth should slow down as a population approaches the most its environment can support. He fitted it to population data for France, Belgium and other countries, and the idea was then largely forgotten until the American biologists Raymond Pearl and Lowell Reed rediscovered it in 1920 for the population of the United States. Its solution is the logistic sigmoid.'
+  - term: 'Euler''s method'
+    era: '1768'
+    name: 'Named after Leonhard Euler (1707–1783), who described it; its polygonal approximations are also called Euler polygons.'
+    story: 'Euler presented the method in his *Institutionum calculi integralis* (1768) as a practical way to approximate solutions that cannot be found in closed form: replace the curve by many short straight segments. In the 1820s Augustin-Louis Cauchy turned the same construction into a proof: he showed that, as the step shrinks, the Euler polygons converge to a true solution, one of the first existence theorems for differential equations.'
+  - term: 'Runge–Kutta methods'
+    era: '1895–1901'
+    name: 'Named after the German mathematicians Carl Runge (1856–1927) and Martin Wilhelm Kutta (1867–1944); Kutta is also the Kutta of the Kutta–Joukowski theorem on the lift of an aircraft wing.'
+    story: 'Runge (1895) showed how to get higher accuracy than Euler''s method by evaluating the slope at several cleverly chosen points within each step, an idea Karl Heun refined in 1900. Kutta worked out the general conditions in 1901, including the fourth-order scheme now known as the classical Runge–Kutta method or simply RK4, which was the standard workhorse of numerical computation for much of the 20th century.'
+realLife:
+  - icon: '☕'
+    title: 'Your coffee cooling down'
+    text: 'Newton''s law of cooling says $T'' = -k(T - T_{\text{room}})$, so the gap to room temperature decays exponentially. A cup that goes from 90 °C to 60 °C in 10 minutes in a 20 °C room halves its excess temperature about every 12.4 minutes: 40 °C after about 22 minutes.'
+  - icon: '💊'
+    title: 'How long caffeine lasts'
+    text: 'The body clears caffeine roughly in proportion to how much is left, $C'' = -kC$, with a half-life of typically around 5 hours (it varies a lot between people). So of a 200 mg coffee at 8 am, roughly 100 mg is still active at 1 pm and 50 mg at 6 pm.'
+  - icon: '🦴'
+    title: 'Radiocarbon dating'
+    text: 'Carbon-14 decays as $N'' = -\lambda N$ with a half-life of about 5,730 years, and a living organism stops taking it in when it dies. Bone with a quarter of the original C-14 ratio left is about two half-lives, roughly 11,500 years, old.'
+  - icon: '🚗'
+    title: 'Car suspension'
+    text: 'A car body on its springs is a damped oscillator $mx'''' + cx'' + kx = 0$. Shock absorbers supply the damping $c$: too little and the car keeps bouncing after a bump (underdamped), too much and the ride is harsh. Worn shocks are why an old car wallows up and down after a speed bump.'
+flashcards:
+  - front: 'Solution of $y'' = ky$, $y(0) = y_0$'
+    back: '$y(t) = y_0 e^{kt}$. Doubling time $\ln 2 / k$ if $k \gt 0$; half-life $\ln 2 / \lvert k \rvert$ if $k \lt 0$.'
+  - front: 'Separable ODE $y'' = g(t)\,h(y)$'
+    back: 'Separate and integrate: $\displaystyle\int \frac{dy}{h(y)} = \int g(t)\,dt + C$, then solve for $y$ (and check the constant solutions $h(y) = 0$).'
+  - front: 'First-order linear ODE $y'' + p(t)\,y = q(t)$'
+    back: 'Multiply by the integrating factor $\mu = e^{\int p\,dt}$: the left side becomes $(\mu y)''$, so $\mu y = \int \mu q\,dt + C$.'
+  - front: 'Logistic equation and its solution'
+    back: '$y'' = ry(1 - y/K)$ gives $y(t) = \dfrac{K}{1 + A e^{-rt}}$ with $A = (K - y_0)/y_0$. Growth is fastest at $y = K/2$.'
+  - front: 'Solution of $x'' = Ax$ when $A = PDP^{-1}$'
+    back: '$x(t) = \sum_i c_i e^{\lambda_i t} v_i$, with eigenpairs $(\lambda_i, v_i)$ and $c = P^{-1}x(0)$.'
+  - front: 'Stability of $x'' = Ax$'
+    back: 'Every solution tends to $0$ iff every eigenvalue has $\operatorname{Re}\lambda \lt 0$. Imaginary parts make solutions oscillate (spirals).'
+  - front: 'Euler''s method'
+    back: '$y_{n+1} = y_n + h\, f(t_n, y_n)$. Local error $O(h^2)$, global error $O(h)$.'
+  - front: 'Stability of Euler''s method on $y'' = -\lambda y$ ($\lambda \gt 0$)'
+    back: '$y_{n+1} = (1 - h\lambda)y_n$, which decays iff $\lvert 1 - h\lambda \rvert \lt 1$, i.e. $h \lt 2/\lambda$. This is the learning-rate bound $\eta \lt 2/\lambda_{\max}$ of gradient descent.'
+  - front: 'Classical RK4'
+    back: 'Four slope evaluations per step, combined as $y_{n+1} = y_n + \tfrac{h}{6}(k_1 + 2k_2 + 2k_3 + k_4)$. Global error $O(h^4)$.'
+quiz:
+  - q: 'What is the half-life of $y'' = -0.1\,y$? (3 decimals)'
+    numeric: 6.931
+    tol: 0.001
+    explain: '$y = y_0 e^{-0.1t}$ halves when $e^{-0.1t} = \tfrac12$, i.e. $t = \ln 2 / 0.1 \approx 6.931$.'
+  - q: 'Apply two steps of Euler''s method with $h = 0.1$ to $y'' = y^2$, $y(0) = 1$. What is the approximation of $y(0.2)$?'
+    numeric: 1.221
+    tol: 0.0005
+    explain: '$y_1 = 1 + 0.1 \cdot 1^2 = 1.1$, then $y_2 = 1.1 + 0.1 \cdot 1.21 = 1.221$. (The exact value is $1/(1 - 0.2) = 1.25$; Euler underestimates a convex solution.)'
+  - q: 'A system $x'' = Ax$ has eigenvalues $-1 \pm 3i$. Its phase portrait is…'
+    choices: ['an unstable spiral', 'a saddle', 'a stable spiral', 'a center']
+    answer: 2
+    explain: 'The real part $-1$ is negative, so solutions decay like $e^{-t}$; the imaginary part $3$ makes them rotate. Decay plus rotation is a stable spiral. A center needs real part exactly $0$.'
+  - q: 'A system $x'' = Ax$ has eigenvalues $2$ and $-3$. Which is true?'
+    choices: ['It is a saddle: almost every solution blows up', 'It is stable because the eigenvalues sum to a negative number', 'It is a stable node', 'All solutions oscillate']
+    answer: 0
+    explain: 'Any component along the eigenvector for $2$ grows like $e^{2t}$. Only starts exactly on the stable eigenvector line decay. A negative trace is not enough: stability needs **every** real part negative.'
+  - q: 'Euler''s method on $y'' = -50y$ is stable (the iterates decay) for step sizes $h$ below what value?'
+    numeric: 0.04
+    explain: 'The update is $y_{n+1} = (1 - 50h)y_n$, which decays iff $\lvert 1 - 50h \rvert \lt 1$, i.e. $0 \lt h \lt 2/50 = 0.04$. For $0.02 \lt h \lt 0.04$ the iterates decay but flip sign every step.'
+  - q: 'For RK4 (global error of order $h^4$), halving the step size reduces the error at a fixed end time by roughly what factor?'
+    numeric: 16
+    tol: 0.5
+    explain: '$(h/2)^4 = h^4/16$. For Euler (order 1) the same halving only gains a factor of $2$, which is why higher-order methods win when accuracy matters.'
+  - q: 'For $P'' = 0.3\,P\,(1 - P/200)$, at what population is $P$ growing fastest?'
+    numeric: 100
+    explain: 'The growth rate $0.3P(1 - P/200)$ is a downward parabola in $P$ with roots $0$ and $200$, so it peaks halfway, at $K/2 = 100$. This is the inflection point of the S-curve.'
+  - q: 'A residual block computes $x_{l+1} = x_l + f(x_l)$. Read as Euler''s method for $x'' = f(x)$, what is the step size?'
+    choices: ['$0$', '$1$', '$1/L$ for $L$ layers', 'It depends on $f$']
+    answer: 1
+    explain: 'Euler''s method is $x_{l+1} = x_l + h\,f(x_l)$, so a plain residual block is a step of size $h = 1$, with the layer index playing the role of time. Neural ODEs take the limit of many small steps.'
+exercises:
+  - id: euler-method
+    title: 'Euler''s method'
+    prompt: 'Implement `euler(f, y0, t0, t1, n)` that integrates $y'' = f(t, y)$ from $t_0$ to $t_1$ with $n$ equal steps of Euler''s method, $y_{k+1} = y_k + h\,f(t_k, y_k)$ with $h = (t_1 - t_0)/n$. Return a NumPy array of all $n + 1$ states (shape `(n + 1,)` for a scalar $y$, `(n + 1, d)` for a vector). It must work for both.'
+    starter: |
+      import numpy as np
+
+      def euler(f, y0, t0, t1, n):
+          h = (t1 - t0) / n
+          y = np.array(y0, dtype=float)
+          # TODO: take n steps y <- y + h * f(t, y), collecting every state
+          pass
+
+      print(euler(lambda t, y: -2 * y, 1.0, 0.0, 1.0, 4))
+    solution: |
+      import numpy as np
+
+      def euler(f, y0, t0, t1, n):
+          h = (t1 - t0) / n
+          y = np.array(y0, dtype=float)
+          t = t0
+          ys = [y.copy()]
+          for _ in range(n):
+              y = y + h * f(t, y)
+              t = t + h
+              ys.append(y.copy())
+          return np.array(ys)
+
+      print(euler(lambda t, y: -2 * y, 1.0, 0.0, 1.0, 4))
+    test: |
+      import numpy as np
+      ys = euler(lambda t, y: -2 * y, 1.0, 0.0, 1.0, 100)
+      assert ys is not None, "return the array of states"
+      assert ys.shape == (101,), f"expected shape (101,), got {np.shape(ys)}"
+      assert abs(ys[-1] - 0.98 ** 100) < 1e-12, "each Euler step on y' = -2y with h = 0.01 multiplies y by 0.98"
+      e50 = abs(euler(lambda t, y: -2 * y, 1.0, 0.0, 1.0, 50)[-1] - np.exp(-2))
+      e100 = abs(ys[-1] - np.exp(-2))
+      assert 1.8 < e50 / e100 < 2.2, "Euler is first order: doubling n should halve the error"
+      ts = euler(lambda t, y: np.cos(t), 0.0, 0.0, 1.0, 1000)
+      assert abs(ts[-1] - np.sin(1.0)) < 1e-3, "f must be evaluated at the current time t_k"
+      osc = euler(lambda t, y: np.array([y[1], -y[0]]), [1.0, 0.0], 0.0, 10.0, 1000)
+      assert osc.shape == (1001, 2), "vector-valued y should give shape (n + 1, d)"
+      energy = (osc[-1] ** 2).sum()
+      assert abs(energy - (1 + 0.01 ** 2) ** 1000) < 1e-9, "on x'' = -x, Euler multiplies the energy by exactly 1 + h^2 per step"
+  - id: rk4-solver
+    title: 'Classical Runge–Kutta (RK4)'
+    prompt: 'Implement `rk4(f, y0, t0, t1, n)` with the same interface as Euler: $n$ steps of size $h$, each using $k_1 = f(t, y)$, $k_2 = f(t + h/2, y + \tfrac h2 k_1)$, $k_3 = f(t + h/2, y + \tfrac h2 k_2)$, $k_4 = f(t + h, y + h k_3)$ and $y \leftarrow y + \tfrac h6 (k_1 + 2k_2 + 2k_3 + k_4)$. Return all $n + 1$ states.'
+    starter: |
+      import numpy as np
+
+      def rk4(f, y0, t0, t1, n):
+          h = (t1 - t0) / n
+          y = np.array(y0, dtype=float)
+          # TODO: n RK4 steps, collecting every state
+          pass
+
+      print(rk4(lambda t, y: y, 1.0, 0.0, 1.0, 10)[-1], np.e)
+    solution: |
+      import numpy as np
+
+      def rk4(f, y0, t0, t1, n):
+          h = (t1 - t0) / n
+          y = np.array(y0, dtype=float)
+          t = t0
+          ys = [y.copy()]
+          for _ in range(n):
+              k1 = f(t, y)
+              k2 = f(t + h / 2, y + h / 2 * k1)
+              k3 = f(t + h / 2, y + h / 2 * k2)
+              k4 = f(t + h, y + h * k3)
+              y = y + h / 6 * (k1 + 2 * k2 + 2 * k3 + k4)
+              t = t + h
+              ys.append(y.copy())
+          return np.array(ys)
+
+      print(rk4(lambda t, y: y, 1.0, 0.0, 1.0, 10)[-1], np.e)
+    test: |
+      import numpy as np
+      ys = rk4(lambda t, y: y, 1.0, 0.0, 1.0, 10)
+      assert ys is not None, "return the array of states"
+      assert ys.shape == (11,), f"expected shape (11,), got {np.shape(ys)}"
+      e10 = abs(ys[-1] - np.e)
+      assert e10 < 3e-6, f"RK4 with 10 steps should get e to about 2e-6, error was {e10}"
+      e20 = abs(rk4(lambda t, y: y, 1.0, 0.0, 1.0, 20)[-1] - np.e)
+      assert 13 < e10 / e20 < 18, "RK4 is fourth order: doubling n should cut the error by about 16"
+      assert abs(rk4(lambda t, y: t ** 3, 0.0, 0.0, 2.0, 4)[-1] - 4.0) < 1e-12, "y' = t^3 should be integrated exactly (RK4 reduces to Simpson's rule here)"
+      osc = rk4(lambda t, y: np.array([y[1], -y[0]]), [1.0, 0.0], 0.0, 2 * np.pi, 100)
+      assert osc.shape == (101, 2) and np.allclose(osc[-1], [1.0, 0.0], atol=1e-5), "one period of x'' = -x should return to (1, 0)"
+---
+
+## The big picture
+
+A differential equation does not tell you *what* a quantity is; it tells you **how it changes**: "the population grows in proportion to its size", "the coffee cools in proportion to how much hotter it is than the room", "the parameters move against the gradient". Solving it means turning that local rule into a whole trajectory.
+
+That viewpoint is everywhere in ML once you look for it. Gradient descent is a numerical solver for the equation $x' = -\nabla f(x)$, and the classic learning-rate bound is the stability condition of that solver. A ResNet is a stack of solver steps. Momentum is a ball with friction. This page recaps the handful of equations you can solve by hand, the eigenvalue picture for linear systems, and how numerical solvers work and fail.
+
+## Recap
+
+### What an ODE is
+
+An **ordinary differential equation** (ODE) relates an unknown function of one variable, usually time $t$, to its derivatives. Its **order** is the highest derivative that appears: $y' = -2y$ is first order, $m x'' + c x' + k x = 0$ is second order. It is **linear** if $y$ and its derivatives appear only to the first power and are not multiplied together ($y' = ty$ is linear, $y' = y^2$ is not), and **autonomous** if $t$ does not appear explicitly.
+
+An ODE usually has a whole family of solutions; an **initial condition** $y(t_0) = y_0$ picks one. Together they form an **initial value problem**. If $f$ is smooth (more precisely, Lipschitz in $y$), the initial value problem $y' = f(t, y)$, $y(t_0) = y_0$ has exactly one solution, at least for a while (the Picard–Lindelöf theorem). The "for a while" matters: $y' = y^2$ blows up in finite time.
+
+Any higher-order ODE can be rewritten as a first-order **system** by naming the derivatives as new variables. For $x'' = -x$, set $v = x'$ to get $x' = v$, $v' = -x$. Solvers and theory therefore focus on first-order systems $\mathbf{x}' = f(t, \mathbf{x})$.
+
+### Separable equations
+
+If the right-hand side factors as $y' = g(t)\,h(y)$, move the $y$-parts to one side and integrate:
+
+$$
+\int \frac{dy}{h(y)} = \int g(t)\,dt + C .
+$$
+
+The headline example is $y' = ky$: $\int dy/y = \int k\,dt$ gives $\ln\lvert y \rvert = kt + C$, so
+
+<KeyIdea title="Exponential growth and decay">
+$$
+y' = ky, \quad y(0) = y_0 \qquad\Longrightarrow\qquad y(t) = y_0\, e^{kt}.
+$$
+
+The rate of change is proportional to the amount. For $k \gt 0$ the doubling time is $\ln 2/k$; for $k \lt 0$ the half-life is $\ln 2/\lvert k \rvert$. Shifting the equilibrium gives Newton's law of cooling: $T' = -k(T - T_\infty)$ has $T(t) = T_\infty + (T_0 - T_\infty)e^{-kt}$.
+</KeyIdea>
+
+### First-order linear equations
+
+$y' + p(t)\,y = q(t)$ is solved with an **integrating factor** $\mu(t) = e^{\int p\,dt}$. Multiplying through, the left side becomes an exact derivative, $(\mu y)' = \mu q$, so
+
+$$
+y(t) = \frac{1}{\mu(t)}\Big(\int \mu(t)\,q(t)\,dt + C\Big).
+$$
+
+With constant coefficients, $y' = -a(y - b)$ simply relaxes exponentially towards $b$ at rate $a$. This is the continuous-time version of an exponential moving average.
+
+### The logistic equation
+
+Pure exponential growth cannot go on forever. Verhulst's fix lets the growth rate fall linearly as $y$ approaches a **carrying capacity** $K$:
+
+$$
+y' = r\,y\Big(1 - \frac{y}{K}\Big) \qquad\Longrightarrow\qquad y(t) = \frac{K}{1 + A\,e^{-rt}}, \quad A = \frac{K - y_0}{y_0}.
+$$
+
+The solution is an S-curve: exponential at first, fastest at $y = K/2$, then levelling off at $K$. With $K = 1$, $r = 1$ and $y(0) = \tfrac12$ it is exactly the logistic sigmoid $\sigma(t) = 1/(1 + e^{-t})$, which is why $\sigma' = \sigma(1 - \sigma)$.
+
+### Linear systems $\mathbf{x}' = A\mathbf{x}$
+
+For a constant matrix $A$, try $\mathbf{x}(t) = e^{\lambda t} v$. Substituting gives $\lambda e^{\lambda t} v = A e^{\lambda t} v$, i.e. $Av = \lambda v$: **eigenvectors give straight-line solutions**, growing or decaying at their eigenvalue's rate. If $A$ has a full set of eigenvectors, every solution is a combination of these:
+
+<KeyIdea title="Linear systems are solved by eigenvalues">
+$$
+\mathbf{x}(t) = c_1 e^{\lambda_1 t} v_1 + \cdots + c_n e^{\lambda_n t} v_n, \qquad \mathbf{x}(0) = c_1 v_1 + \cdots + c_n v_n .
+$$
+
+Since $\lvert e^{\lambda t} \rvert = e^{(\operatorname{Re}\lambda) t}$, the origin is **asymptotically stable** (every solution tends to $0$) exactly when **every eigenvalue has negative real part**. Imaginary parts produce rotation: $e^{(a + ib)t} = e^{at}(\cos bt + i\sin bt)$.
+</KeyIdea>
+
+### Phase portraits
+
+A **phase portrait** draws many trajectories of a two-dimensional system in the $(x_1, x_2)$ plane, so you can see the qualitative behaviour at a glance. For $\mathbf{x}' = A\mathbf{x}$ with $2 \times 2$ $A$, the eigenvalues decide the picture:
+
+| Eigenvalues | Portrait | Behaviour |
+|---|---|---|
+| real, both negative | stable node | everything flows straight into $0$ |
+| real, both positive | unstable node | everything flows out |
+| real, opposite signs | saddle | in along one eigenvector, out along the other |
+| $a \pm bi$, $a \lt 0$ | stable spiral | rotate while decaying |
+| $a \pm bi$, $a \gt 0$ | unstable spiral | rotate while growing |
+| $\pm bi$ | center | closed orbits, oscillates forever |
+
+A quick test uses $\tau = \operatorname{tr} A$ and $\Delta = \det A$ (the eigenvalues solve $\lambda^2 - \tau\lambda + \Delta = 0$): $\Delta \lt 0$ is a saddle; for $\Delta \gt 0$ the system is stable iff $\tau \lt 0$, and it spirals iff $\tau^2 \lt 4\Delta$.
+
+For a nonlinear system $\mathbf{x}' = f(\mathbf{x})$, the same table applies near an equilibrium $f(\mathbf{x}^*) = 0$, using the Jacobian $A = Df(\mathbf{x}^*)$ (as long as no eigenvalue has real part exactly $0$).
+
+**The damped oscillator.** $x'' + c\,x' + k\,x = 0$ (mass $1$, friction $c$, stiffness $k$) becomes $\mathbf{x}' = \begin{bmatrix} 0 & 1 \\ -k & -c \end{bmatrix}\mathbf{x}$ with characteristic equation $\lambda^2 + c\lambda + k = 0$. It is **underdamped** (a stable spiral, it oscillates) when $c^2 \lt 4k$, **critically damped** when $c^2 = 4k$, and **overdamped** (a stable node, it creeps back) when $c^2 \gt 4k$.
+
+### Numerical solvers
+
+Most ODEs have no closed-form solution, so we step forward in time. **Euler's method** follows the current slope for a step $h$:
+
+$$
+y_{n+1} = y_n + h\, f(t_n, y_n).
+$$
+
+Each step makes a **local error** of order $h^2$ (the Taylor term it ignores), and reaching a fixed time takes $T/h$ steps, so the **global error** is of order $h$: halve the step, halve the error. That makes Euler a **first-order** method.
+
+Accuracy is not the only concern; **stability** matters too. On the test equation $y' = -\lambda y$ with $\lambda \gt 0$, whose true solution decays, Euler gives $y_{n+1} = (1 - h\lambda)\,y_n$. The iterates decay only if $\lvert 1 - h\lambda \rvert \lt 1$:
+
+<KeyIdea title="Euler's stability limit">
+$$
+\text{Euler on } y' = -\lambda y \text{ decays} \iff 0 \lt h\lambda \lt 2 .
+$$
+
+For $1 \lt h\lambda \lt 2$ the iterates decay while flipping sign; for $h\lambda \gt 2$ they blow up, even though the true solution goes quietly to $0$. For a system $\mathbf{x}' = -H\mathbf{x}$ the step must satisfy this for every eigenvalue, so $h \lt 2/\lambda_{\max}$. **Stiff** problems, with eigenvalues of very different sizes, force tiny steps on explicit methods.
+</KeyIdea>
+
+The **classical Runge–Kutta method (RK4)** samples the slope four times per step, at the start, twice at the midpoint and at the end, and averages them with weights $1, 2, 2, 1$:
+
+$$
+\begin{aligned}
+k_1 &= f(t_n, y_n), & k_2 &= f\big(t_n + \tfrac h2,\ y_n + \tfrac h2 k_1\big), \\
+k_3 &= f\big(t_n + \tfrac h2,\ y_n + \tfrac h2 k_2\big), & k_4 &= f(t_n + h,\ y_n + h k_3), \\
+y_{n+1} &= y_n + \tfrac h6 (k_1 + 2k_2 + 2k_3 + k_4). &&
+\end{aligned}
+$$
+
+Its global error is $O(h^4)$: halve the step and the error drops about 16-fold, for 4 function evaluations per step instead of 1. When $f$ does not depend on $y$, RK4 reduces to Simpson's rule. Production solvers (such as the Dormand–Prince pair behind many "RK45" routines) also estimate their own error and adapt $h$ on the fly.
+
+<Pitfall title="ODE traps">
+- **Forgetting the constant, or applying it too late.** In $\ln\lvert y \rvert = kt + C$, exponentiate to get $y = \pm e^C e^{kt}$, and only then fit $y(0)$. Writing $y = e^{kt} + C$ is wrong.
+- **Dividing by zero when separating.** Dividing by $h(y)$ loses the constant solutions where $h(y) = 0$ (for the logistic equation, $y = 0$ and $y = K$).
+- **Stable ODE, unstable solver.** A decaying true solution does not make Euler's iterates decay; the step size must respect $h\lambda \lt 2$. That is exactly the diverging-loss symptom of too large a learning rate.
+- **A negative trace is not stability.** In more than one dimension you need every eigenvalue's real part negative; $\operatorname{tr} A \lt 0$ alone allows a saddle.
+</Pitfall>
+
+## Worked examples
+
+<Example title="A cooling cup of coffee">
+A cup of coffee at 90 °C sits in a 20 °C room and has cooled to 60 °C after 10 minutes. When does it reach 40 °C?
+
+Newton's law of cooling, $T' = -k(T - 20)$, is separable with solution $T(t) = 20 + 70\,e^{-kt}$. From $T(10) = 60$: $70e^{-10k} = 40$, so
+
+$$
+k = \frac{\ln(70/40)}{10} \approx 0.0560 \text{ per minute}.
+$$
+
+$T = 40$ needs $70 e^{-kt} = 20$, so $t = \ln(70/20)/k \approx 22.4$ minutes. The excess temperature halves every $\ln 2/k \approx 12.4$ minutes, so after 30 minutes it is about $33.1$ °C.
+</Example>
+
+<Example title="A linear system, two ways it can settle">
+Solve $\mathbf{x}' = A\mathbf{x}$ with $A = \begin{bmatrix} -2 & 1 \\ 1 & -2 \end{bmatrix}$ and $\mathbf{x}(0) = (1, 0)$.
+
+The eigenvalues are $-1$ with $v_1 = (1, 1)$ and $-3$ with $v_2 = (1, -1)$. Writing $(1, 0) = \tfrac12 v_1 + \tfrac12 v_2$,
+
+$$
+\mathbf{x}(t) = \tfrac12 e^{-t}\begin{bmatrix} 1 \\ 1 \end{bmatrix} + \tfrac12 e^{-3t}\begin{bmatrix} 1 \\ -1 \end{bmatrix}.
+$$
+
+Both eigenvalues are negative: a stable node. The fast mode ($e^{-3t}$) dies first, so trajectories bend onto the slow direction $(1, 1)$ before sliding into the origin.
+
+Compare $B = \begin{bmatrix} -1 & -2 \\ 2 & -1 \end{bmatrix}$: trace $-2$, determinant $5$, so $\lambda^2 + 2\lambda + 5 = 0$ and $\lambda = -1 \pm 2i$. Solutions are $e^{-t}$ times rotations at angular frequency $2$: a stable spiral, circling the origin while shrinking.
+</Example>
+
+<Example title="Euler versus RK4 on y′ = y">
+Approximate $y(1) = e \approx 2.71828$ for $y' = y$, $y(0) = 1$. Each Euler step multiplies by $1 + h$, so with $n = 1/h$ steps the answer is $(1 + h)^{n}$:
+
+| $h$ | Euler $(1 + h)^{1/h}$ | error |
+|---|---|---|
+| $0.5$ | $2.25$ | $0.468$ |
+| $0.1$ | $2.5937$ | $0.1245$ |
+| $0.05$ | $2.6533$ | $0.0650$ |
+
+Halving $h$ from $0.1$ to $0.05$ roughly halves the error: first order. One RK4 step on $y' = y$ multiplies by $1 + h + \tfrac{h^2}{2} + \tfrac{h^3}{6} + \tfrac{h^4}{24}$, the Taylor polynomial of $e^h$. With just two steps of $h = 0.5$ that is $1.6484375^2 \approx 2.71735$, an error of $0.0009$: better than Euler with 20 steps by a factor of about 70, at 8 function evaluations instead of 20.
+</Example>
+
+## Where it shows up in ML
+
+<MLConnection>
+- **Gradient flow.** Gradient descent $x_{k+1} = x_k - \eta\,\nabla f(x_k)$ is exactly Euler's method with step $h = \eta$ for the ODE $x' = -\nabla f(x)$, called **gradient flow**. The flow itself always decreases the loss, since $\frac{d}{dt}f(x(t)) = -\lVert \nabla f \rVert^2 \le 0$. Much theory of optimization and of implicit regularization studies the flow first and then asks how far the discrete steps stray from it.
+- **The learning-rate bound is a stability condition.** Near a minimum, $\nabla f(x) \approx H(x - x^*)$, so gradient flow is a linear system with eigenvalues $-\lambda_i(H)$. Euler on it is stable iff $\eta\lambda_i \lt 2$ for every $i$, i.e. $\eta \lt 2/\lambda_{\max}$. The divergence you see with too large a learning rate is Euler's instability on the sharpest direction.
+- **ResNets and neural ODEs.** A residual block $x_{l+1} = x_l + f_\theta(x_l)$ is one Euler step of size $1$ for $x' = f_\theta(x)$. Neural ODEs (2018) take this literally: they define the network as the solution of $x'(t) = f_\theta(x(t), t)$, compute the forward pass with an adaptive ODE solver, and get gradients by solving an adjoint ODE backwards in time, using memory that does not grow with the number of steps.
+- **Momentum is a ball with friction.** Heavy-ball momentum $x_{k+1} = x_k - \eta\nabla f(x_k) + \beta(x_k - x_{k-1})$ is a discretization of the damped oscillator $x'' + \gamma x' + \nabla f(x) = 0$ (see the DeepDive below). Too much momentum is underdamped and oscillates around the minimum; too little is overdamped and crawls.
+- **Exponential moving averages.** $m_k = \beta m_{k-1} + (1 - \beta)g_k$ (as in Adam, or in EMA weights) is an Euler step for $m' = (g - m)/\tau$ with $h/\tau = 1 - \beta$ (treating $g_k$ as the input during step $k$): $m$ relaxes exponentially towards the signal with a time constant of about $1/(1 - \beta)$ steps.
+- **Continuous-time models.** State-space sequence models discretize a continuous linear system $x' = Ax + Bu$, and diffusion models can generate samples by integrating a learned "probability-flow" ODE backwards from noise; faster samplers are, to a large extent, better ODE solvers.
+</MLConnection>
+
+## Going deeper
+
+<DeepDive title="Why the eigenvalues decide stability">
+Suppose $A = PDP^{-1}$ with $D = \operatorname{diag}(\lambda_1, \dots, \lambda_n)$. Change variables to $\mathbf{z} = P^{-1}\mathbf{x}$. Then
+
+$$
+\mathbf{z}' = P^{-1}\mathbf{x}' = P^{-1}A P\,\mathbf{z} = D\,\mathbf{z},
+$$
+
+so the system **decouples** into $n$ scalar equations $z_i' = \lambda_i z_i$, each solved by $z_i(t) = z_i(0)\,e^{\lambda_i t}$. Going back, $\mathbf{x}(t) = P e^{Dt} P^{-1}\mathbf{x}(0)$, which is the matrix exponential $e^{At}\mathbf{x}(0)$.
+
+For complex $\lambda = a + bi$, $\lvert e^{\lambda t} \rvert = \lvert e^{at} \rvert\,\lvert e^{ibt} \rvert = e^{at}$, because $\lvert e^{ibt} \rvert = 1$. So each mode's size is governed by the real part alone: it decays iff $a \lt 0$. Since a real $A$ has complex eigenvalues in conjugate pairs, the two complex modes combine into real solutions $e^{at}(\alpha\cos bt + \beta\sin bt)$: the spirals of the phase portrait. (Non-diagonalizable $A$ adds factors like $t\,e^{\lambda t}$, which do not change the conclusion: $t e^{at} \to 0$ when $a \lt 0$.)
+</DeepDive>
+
+<DeepDive title="Euler's error: local O(h²), global O(h)">
+Let $y$ be the true solution. By Taylor's theorem,
+
+$$
+y(t + h) = y(t) + h\,y'(t) + \tfrac{h^2}{2}\,y''(\xi) = y(t) + h\,f(t, y(t)) + \tfrac{h^2}{2}\,y''(\xi)
+$$
+
+for some $\xi$ between $t$ and $t + h$. Euler keeps the first two terms, so a single step from the exact value is off by $\tfrac{h^2}{2}y''(\xi)$, the **local error**.
+
+Errors also propagate. Let $e_n = y(t_n) - y_n$. Subtracting the Euler step from the Taylor expansion and using a Lipschitz bound $\lvert f(t, a) - f(t, b) \rvert \le L\lvert a - b \rvert$ gives $\lvert e_{n+1} \rvert \le (1 + hL)\lvert e_n \rvert + \tfrac{M}{2}h^2$, where $M$ bounds $\lvert y'' \rvert$. Unrolling this recursion and using $(1 + hL)^n \le e^{nhL}$,
+
+$$
+\lvert e_n \rvert \le \frac{Mh}{2L}\big(e^{L(t_n - t_0)} - 1\big) .
+$$
+
+The error at a fixed time is proportional to $h$: about $T/h$ local errors of size $h^2$, amplified by at most $e^{LT}$. The bound is pessimistic, but the order is right: for $y' = y$ on $[0, 1]$ the actual error behaves like $\tfrac{e}{2}h \approx 1.36h$, consistent with the error $0.1245$ at $h = 0.1$ in the table.
+
+RK4's four slopes are chosen so that its one-step result matches the Taylor series of the true solution through the $h^4$ term; its local error is $O(h^5)$ and the same argument gives global error $O(h^4)$.
+</DeepDive>
+
+<DeepDive title="Momentum as a damped oscillator">
+Rearrange the heavy-ball update $x_{k+1} = x_k - \eta\nabla f(x_k) + \beta(x_k - x_{k-1})$ by subtracting $x_k - x_{k-1}$ from both sides:
+
+$$
+(x_{k+1} - 2x_k + x_{k-1}) + (1 - \beta)(x_k - x_{k-1}) = -\eta\,\nabla f(x_k).
+$$
+
+Now think of $x_k$ as $x(kh)$ with step $h = \sqrt\eta$, so $\eta = h^2$. Dividing by $h^2$, the first bracket over $h^2$ is a finite-difference second derivative and $(x_k - x_{k-1})/h$ a first derivative:
+
+$$
+x'' + \frac{1 - \beta}{\sqrt\eta}\, x' + \nabla f(x) \approx 0 .
+$$
+
+That is a ball of mass $1$ rolling on the loss surface with friction coefficient $\gamma = (1 - \beta)/\sqrt\eta$. On a quadratic direction with curvature $\lambda$, it is the damped oscillator $x'' + \gamma x' + \lambda x = 0$, underdamped when $\gamma^2 \lt 4\lambda$. So momentum close to $1$ means little friction, overshooting and oscillation (which you can see in loss curves); $\beta = 0$ with small $\eta$ is very heavily damped, essentially gradient flow.
+</DeepDive>
+
+## Practice problems
+
+<Problem level="warm-up">
+Check that $y(t) = 3e^{-2t}$ solves $y' = -2y$ with $y(0) = 3$, and find its half-life.
+
+<Solution>
+$y'(t) = -6e^{-2t} = -2 \cdot 3e^{-2t} = -2y$ ✓ and $y(0) = 3$ ✓.
+
+The half-life solves $e^{-2t} = \tfrac12$: $t = \ln 2 / 2 \approx 0.347$.
+</Solution>
+</Problem>
+
+<Problem level="warm-up">
+Give the order of each ODE and say whether it is linear: (a) $y'' + 3y' + 2y = \sin t$; (b) $y' = y(1 - y)$; (c) $y' = t\,y$; (d) $y'\,y = 1$.
+
+<Solution>
+(a) Second order, linear (the $\sin t$ forcing term is fine; it does not involve $y$). (b) First order, nonlinear (the $y^2$ term). (c) First order, linear: the coefficient $t$ may depend on the independent variable. (d) First order, nonlinear, since $y'$ is multiplied by $y$.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Solve $y' = t\,y^2$ with $y(0) = 1$. What happens at $t = \sqrt2$?
+
+<Hint>Separate: $\int y^{-2}\,dy = \int t\,dt$.</Hint>
+<Solution>
+$-\dfrac{1}{y} = \dfrac{t^2}{2} + C$, and $y(0) = 1$ gives $C = -1$. So
+
+$$
+y(t) = \frac{1}{1 - t^2/2} = \frac{2}{2 - t^2}.
+$$
+
+As $t \to \sqrt2 \approx 1.414$ the denominator goes to $0$ and $y \to \infty$: the solution **blows up in finite time**, even though the right-hand side is perfectly smooth. This is the "for a while" in the existence theorem.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Solve $y' + y = t$ with $y(0) = 0$ using an integrating factor.
+
+<Hint>Here $p = 1$, so $\mu = e^t$. You will need $\int t e^t\,dt$, by parts.</Hint>
+<Solution>
+Multiplying by $e^t$: $(e^t y)' = t e^t$. Integrating by parts, $\int t e^t\,dt = (t - 1)e^t + C$, so
+
+$$
+y = t - 1 + C e^{-t}.
+$$
+
+$y(0) = 0$ gives $C = 1$, so $y(t) = t - 1 + e^{-t}$. Check: $y' + y = (1 - e^{-t}) + (t - 1 + e^{-t}) = t$ ✓. For large $t$ the solution follows the line $t - 1$, lagging one time unit behind the input.
+</Solution>
+</Problem>
+
+<Problem level="challenge">
+Derive the solution of the logistic equation $P' = rP(1 - P/K)$ by separation of variables. Then, with $r = 0.5$, $K = 1000$ and $P(0) = 100$, find when the population reaches $500$.
+
+<Hint>Partial fractions: $\dfrac{K}{P(K - P)} = \dfrac{1}{P} + \dfrac{1}{K - P}$.</Hint>
+<Solution>
+Write the equation as $\dfrac{K\,dP}{P(K - P)} = r\,dt$ and use the partial fractions:
+
+$$
+\int \Big(\frac1P + \frac{1}{K - P}\Big)dP = \ln\frac{P}{K - P} = rt + C .
+$$
+
+So $\dfrac{P}{K - P} = B e^{rt}$ with $B = \dfrac{P_0}{K - P_0}$. Solving for $P$: $P = \dfrac{K B e^{rt}}{1 + B e^{rt}} = \dfrac{K}{1 + A e^{-rt}}$ with $A = 1/B = (K - P_0)/P_0$.
+
+Here $A = 900/100 = 9$, so $P(t) = \dfrac{1000}{1 + 9e^{-0.5t}}$. $P = 500$ requires $9e^{-0.5t} = 1$, so $t = 2\ln 9 \approx 4.39$. That is the inflection point, where growth is fastest.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Write $x'' + x' + 4x = 0$ as a first-order system $\mathbf{x}' = A\mathbf{x}$, find the eigenvalues of $A$, and classify the phase portrait. What is the period of the oscillation?
+
+<Hint>Use the state $(x, v)$ with $v = x'$.</Hint>
+<Solution>
+With $v = x'$: $x' = v$ and $v' = -4x - v$, so $A = \begin{bmatrix} 0 & 1 \\ -4 & -1 \end{bmatrix}$. Trace $-1$, determinant $4$, so
+
+$$
+\lambda^2 + \lambda + 4 = 0 \quad\Rightarrow\quad \lambda = \frac{-1 \pm \sqrt{1 - 16}}{2} = -\tfrac12 \pm \tfrac{\sqrt{15}}{2}\, i .
+$$
+
+The real part $-\tfrac12$ is negative and the eigenvalues are complex: a **stable spiral** (underdamped, since $c^2 = 1 \lt 16 = 4k$). Solutions look like $e^{-t/2}\cos(\omega t + \varphi)$ with $\omega = \sqrt{15}/2 \approx 1.936$, so the period is $2\pi/\omega \approx 3.24$.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Gradient descent on $f(x) = 5x^2$ is Euler's method on gradient flow $x' = -10x$. For which learning rates $\eta$ do the iterates converge to $0$? For which do they converge without changing sign? Describe what happens with $\eta = 0.15$ and with $\eta = 0.25$.
+
+<Hint>One step multiplies $x$ by $1 - 10\eta$.</Hint>
+<Solution>
+$x_{k+1} = x_k - \eta \cdot 10x_k = (1 - 10\eta)\,x_k$. Convergence needs $\lvert 1 - 10\eta \rvert \lt 1$, i.e. $0 \lt \eta \lt 0.2 = 2/\lambda$ with $\lambda = f'' = 10$. The factor is non-negative, so no sign changes, when $\eta \le 0.1 = 1/\lambda$ (and $\eta = 0.1$ jumps to the minimum in one step).
+
+With $\eta = 0.15$ the factor is $-0.5$: the iterates converge while bouncing from one side of the minimum to the other. With $\eta = 0.25$ the factor is $-1.5$: they bounce with growing amplitude and diverge, although the true gradient flow decays smoothly for every starting point.
+</Solution>
+</Problem>
+
+<Problem level="challenge">
+Heavy-ball momentum on $f(x) = \tfrac\lambda2 x^2$ with $\lambda = 1$ and $\eta = 0.01$. (a) Use the damped-oscillator model $x'' + \gamma x' + \lambda x = 0$ with $\gamma = (1 - \beta)/\sqrt\eta$ to find the momentum $\beta$ that gives critical damping. (b) The exact iteration $x_{k+1} = (1 + \beta - \eta\lambda)x_k - \beta x_{k-1}$ is critically damped when its characteristic polynomial $r^2 - (1 + \beta - \eta\lambda)r + \beta$ has a double root. Find that $\beta$ and compare.
+
+<Hint>For (b), a double root needs discriminant zero: $(1 + \beta - \eta\lambda)^2 = 4\beta$. Take square roots and solve for $\sqrt\beta$.</Hint>
+<Solution>
+(a) Critical damping means $\gamma^2 = 4\lambda$, i.e. $\gamma = 2\sqrt\lambda = 2$. So $(1 - \beta)/0.1 = 2$, giving $\beta = 0.8$. In general $\beta = 1 - 2\sqrt{\eta\lambda}$.
+
+(b) $(1 + \beta - \eta\lambda)^2 = 4\beta$ with $1 + \beta - \eta\lambda \gt 0$ gives $1 + \beta - 2\sqrt\beta = \eta\lambda$, i.e. $(1 - \sqrt\beta)^2 = \eta\lambda$, so $\sqrt\beta = 1 - \sqrt{\eta\lambda} = 0.9$ and $\beta = 0.81$. The double root is $r = \sqrt\beta = 0.9$.
+
+The two answers agree to first order: $(1 - \sqrt{\eta\lambda})^2 = 1 - 2\sqrt{\eta\lambda} + \eta\lambda$, which differs from the ODE answer only by the small term $\eta\lambda = 0.01$. The continuous model is accurate when steps are small; larger momentum than this gives complex roots and oscillation, smaller gives two real roots and a slower, overdamped approach.
+</Solution>
+</Problem>

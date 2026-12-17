@@ -1,0 +1,389 @@
+---
+title: 'Bias–Variance & Regularization'
+tier: next
+area: 'Machine Learning Theory'
+order: 34
+summary: 'Why test error splits into noise, bias squared and variance, and how ridge, lasso, priors and early stopping trade a little bias for a lot less variance.'
+minutes: 55
+prerequisites: [random-variables-expectation-variance, mle-and-map, svd-and-pca]
+origins:
+  - term: 'Bias–variance decomposition'
+    era: '1992'
+    name: '*Variance* was introduced as a statistical term by Ronald Fisher (1890–1962) in 1918. *Bias* comes from the French *biais*, a slant or oblique line, as in cutting cloth on the bias.'
+    story: 'Splitting mean squared error into squared bias plus variance is elementary and was long familiar to statisticians comparing estimators. Stuart Geman, Elie Bienenstock and René Doursat made it a central idea in machine learning with "Neural Networks and the Bias/Variance Dilemma" (1992), arguing that flexible models such as neural networks pay for low bias with high variance unless they see a lot of data.'
+  - term: 'Ridge (Tikhonov) regression $(X^\top X + \lambda I)^{-1}X^\top y$'
+    era: '1943–1970'
+    name: 'Arthur Hoerl took the name *ridge* from his earlier *ridge analysis*, a method for tracing the ridges of quadratic response surfaces in chemical engineering. In inverse problems the same idea is called *Tikhonov regularization*, after the Soviet mathematician Andrey Tikhonov (1906–1993).'
+    story: 'Tikhonov worked on stabilizing ill-posed problems from 1943 and set out his regularization method in 1963; David Phillips published a similar method in 1962. In statistics, Hoerl suggested the biased estimator in 1962, and Hoerl and Robert Kennard''s 1970 papers in *Technometrics* showed it can beat least squares in mean squared error when features are collinear.'
+  - term: 'Lasso $\tfrac12\lVert y - Xw\rVert^2 + \lambda\lVert w\rVert_1$'
+    era: '1996'
+    name: 'An acronym for *least absolute shrinkage and selection operator*; the word also suggests a rope that catches just a few of the variables.'
+    story: 'Robert Tibshirani proposed it in 1996, inspired in part by Leo Breiman''s nonnegative garrote (1995). L1 penalties had appeared earlier, for example in geophysics in the 1970s and 1980s, but Tibshirani''s paper made sparse regression mainstream, and algorithms such as LARS (2004) and coordinate descent made it practical on large problems.'
+  - term: 'Gauss–Markov theorem'
+    era: '1821–1823'
+    name: 'Named after Carl Friedrich Gauss (1777–1855) and the Russian mathematician Andrey Markov (1856–1922). Markov''s name is something of a historical accident: he restated the result in his textbook, and Jerzy Neyman''s 1934 paper called it the Markoff theorem, which Neyman later admitted had caused confusion.'
+    story: 'Gauss proved in the early 1820s that least squares has the smallest variance among linear unbiased estimators, without assuming normal errors. The theorem is why OLS was long seen as optimal. The catch, central to this lesson, is the word *unbiased*: biased estimators such as ridge can have lower total error.'
+  - term: 'Shrinkage and the James–Stein estimator'
+    era: '1956–1961'
+    name: 'Named after Willard James and Charles Stein (1920–2016), whose estimator *shrinks* each sample mean toward a common point. The surprising result is often called *Stein''s paradox*.'
+    story: 'Stein showed in 1956 that when estimating three or more means at once, using each sample mean on its own is beaten in total squared error by shrinking, and James and Stein gave an explicit shrinkage estimator in 1961. Bradley Efron and Carl Morris popularized it with baseball batting averages in the 1970s, including a 1977 *Scientific American* article. It is the classic example of accepting bias to cut variance.'
+  - term: 'Double descent'
+    era: '2019'
+    name: 'Named for the shape of the test-error curve: it descends, rises near the interpolation threshold, then descends a second time as the model keeps growing.'
+    story: 'Mikhail Belkin, Daniel Hsu, Siyuan Ma and Soumik Mandal named and highlighted the phenomenon in 2019, reconciling the classic U-shaped curve with modern overparameterized models that fit their training data perfectly yet generalize. Similar peaks had been noticed earlier in studies of simple learning models, and later work found the effect in deep networks too.'
+realLife:
+  - icon: '⭐'
+    title: 'Ranking restaurants with few reviews'
+    text: 'A place with two 5-star reviews probably is not better than one averaging 4.6 over 800. Rating sites can shrink each average toward the overall mean by adding, say, 10 phantom reviews at 3.8: the first becomes $(2 \cdot 5 + 10 \cdot 3.8)/12 = 4.0$ while the second barely moves, to $4.59$. That is a prior adding a little bias to remove a lot of variance.'
+  - icon: '⚾'
+    title: 'Early-season batting averages'
+    text: 'A batter who starts the season 4 for 10 is hitting .400, but almost nobody finishes there. Analysts shrink early averages toward the league average (roughly .250), and these biased, shrunken estimates predict the rest of the season better than the raw ones, whose variance after so few at-bats is huge.'
+  - icon: '📷'
+    title: 'Night mode versus blur'
+    text: 'Phone night modes merge a burst of frames: averaging 16 well-aligned frames cuts random noise by $\sqrt{16} = 4$ without adding bias. A blur filter also reduces noise, but it adds bias by smearing real edges and texture: the same trade-off as a stronger regularizer.'
+  - icon: '📉'
+    title: 'Backtests that look too good'
+    text: 'Try 100 trading rules that are pure luck, each with a backtested yearly return of mean $0$ and spread $10\%$, and the best will show about $+25\%$, because the expected maximum of 100 standard normals is about $2.5$. That result is all variance, which is why it evaporates in live trading.'
+flashcards:
+  - front: 'Bias–variance decomposition of the expected squared error at a point $x$'
+    back: '$\mathbb{E}\big[(y - \hat f(x))^2\big] = \sigma^2 + \big(f(x) - \mathbb{E}[\hat f(x)]\big)^2 + \operatorname{Var}\big(\hat f(x)\big)$: noise + bias$^2$ + variance, with expectations over training sets and noise.'
+  - front: 'Underfitting vs overfitting in bias–variance terms'
+    back: 'Underfitting: high bias (model too simple, train and test error both high). Overfitting: high variance (model fits noise, low train error, high test error).'
+  - front: 'Ridge regression closed form'
+    back: 'Minimizing $\lVert y - Xw\rVert^2 + \lambda\lVert w\rVert^2$ gives $\hat w = (X^\top X + \lambda I)^{-1} X^\top y$, which exists for every $\lambda \gt 0$.'
+  - front: 'Ridge in SVD coordinates ($X = U\Sigma V^\top$)'
+    back: '$\hat w = \sum_i \frac{\sigma_i}{\sigma_i^2 + \lambda}(u_i^\top y)\, v_i$. Each direction is the OLS one times the shrinkage factor $\frac{\sigma_i^2}{\sigma_i^2 + \lambda}$, so low-variance directions are shrunk most.'
+  - front: 'Lasso with an orthonormal design ($X^\top X = I$), objective $\tfrac12\lVert y - Xw\rVert^2 + \lambda\lVert w\rVert_1$'
+    back: 'Soft thresholding: $\hat w_j = \operatorname{sign}(\hat w^{\text{OLS}}_j)\max(\lvert \hat w^{\text{OLS}}_j\rvert - \lambda, 0)$. Small coefficients become exactly $0$.'
+  - front: 'Which prior gives L2 and which gives L1 regularization?'
+    back: 'MAP with a Gaussian prior $w \sim \mathcal N(0, \tau^2 I)$ gives ridge with $\lambda = \sigma^2/\tau^2$. A Laplace prior gives the lasso.'
+  - front: 'Why does early stopping regularize?'
+    back: 'Gradient descent from $w = 0$ fits the directions where the data vary most (large singular values) first. Stopping after $k$ steps acts roughly like ridge with $\lambda \approx 1/(\eta k)$.'
+  - front: 'Double descent (one sentence)'
+    back: 'In some settings test error rises toward the interpolation threshold (parameters about equal to samples) and then falls again as the model grows further, because the minimum-norm interpolant becomes smoother.'
+quiz:
+  - q: 'Which three terms make up the expected squared test error of a regression estimator at a point $x$?'
+    choices: ['Bias, variance and training error', 'Irreducible noise, squared bias and variance', 'Squared bias, squared variance and noise', 'Noise, bias and the regularization penalty']
+    answer: 1
+    explain: '$\mathbb{E}[(y - \hat f)^2] = \sigma^2 + \text{bias}^2 + \operatorname{Var}(\hat f)$. Bias enters squared; variance is already a squared quantity.'
+  - q: 'You estimate a mean $\mu = 3$ by $c\bar x$, where $\bar x$ has variance $\sigma^2/n = 1$. Which $c$ minimizes the mean squared error?'
+    numeric: 0.9
+    explain: 'MSE$(c) = (c - 1)^2\mu^2 + c^2\sigma^2/n$, minimized at $c^\star = \mu^2/(\mu^2 + \sigma^2/n) = 9/10$. A slightly biased estimator beats the unbiased one.'
+  - q: 'In ridge regression with $\lambda = 4$, what is the shrinkage factor for the singular direction with $\sigma_i = 2$?'
+    numeric: 0.5
+    explain: 'The factor is $\sigma_i^2/(\sigma_i^2 + \lambda) = 4/(4 + 4) = 0.5$. Directions with $\sigma_i^2 \gg \lambda$ are barely touched; those with $\sigma_i^2 \ll \lambda$ are nearly removed.'
+  - q: 'Orthonormal design, lasso objective $\tfrac12\lVert y - Xw\rVert^2 + \lambda\lVert w\rVert_1$ with $\lambda = 0.3$. The OLS coefficient is $0.8$. What is the lasso coefficient?'
+    numeric: 0.5
+    explain: 'Soft thresholding: $\operatorname{sign}(0.8)\max(0.8 - 0.3, 0) = 0.5$. An OLS coefficient of $0.2$ would have become exactly $0$.'
+  - q: 'MAP estimation of linear-regression weights with an independent Laplace prior on each weight is equivalent to…'
+    choices: ['ordinary least squares', 'ridge regression', 'early stopping', 'lasso regression']
+    answer: 3
+    explain: 'The negative log of a Laplace density is proportional to $\lvert w_j\rvert$, so the penalty is the L1 norm. A Gaussian prior would give $\lVert w\rVert^2$, i.e. ridge.'
+  - q: 'As the ridge parameter $\lambda$ increases from $0$, what typically happens?'
+    choices: ['Bias increases and variance decreases', 'Bias decreases and variance increases', 'Both decrease', 'Both increase']
+    answer: 0
+    explain: 'Stronger shrinkage pulls estimates toward $0$ (more bias) and makes them less sensitive to the particular training sample (less variance). Test error is usually U-shaped in $\lambda$.'
+  - q: 'In $k$-nearest-neighbor regression with noise variance $\sigma^2$, how does the variance of the prediction at a point depend on $k$ (treating the neighbors'' inputs as fixed)?'
+    choices: ['It grows like $k$', 'It does not depend on $k$', 'It shrinks like $\sigma^2/k$', 'It shrinks like $\sigma^2/k^2$']
+    answer: 2
+    explain: 'The prediction averages $k$ independent noisy labels, so its variance is $\sigma^2/k$. Small $k$ means high variance; large $k$ averages over farther points and increases bias.'
+exercises:
+  - id: ridge-closed-form
+    title: 'Ridge regression in closed form'
+    prompt: 'Implement `ridge(X, y, lam)` returning $\hat w = (X^\top X + \lambda I)^{-1} X^\top y$, the minimizer of $\lVert y - Xw\rVert^2 + \lambda\lVert w\rVert^2$. Use `np.linalg.solve`, not an explicit inverse. The tests compare against a hand-computed example, least squares at $\lambda = 0$, and the SVD formula.'
+    starter: |
+      import numpy as np
+
+      def ridge(X, y, lam):
+          d = X.shape[1]
+          # TODO: solve (X^T X + lam I) w = X^T y
+          pass
+    solution: |
+      import numpy as np
+
+      def ridge(X, y, lam):
+          d = X.shape[1]
+          return np.linalg.solve(X.T @ X + lam * np.eye(d), X.T @ y)
+    test: |
+      import numpy as np
+      X = np.array([[1.0, 0.0], [0.0, 1.0], [1.0, 1.0]])
+      y = np.array([1.0, 2.0, 4.0])
+      assert np.allclose(ridge(X, y, 1.0), [1.125, 1.625]), f"expected [1.125, 1.625], got {ridge(X, y, 1.0)}"
+      assert np.allclose(ridge(X, y, 0.0), np.linalg.lstsq(X, y, rcond=None)[0]), "lam = 0 should give ordinary least squares"
+      rng = np.random.default_rng(0)
+      Xr = rng.normal(size=(30, 5)); yr = rng.normal(size=30)
+      U, s, Vt = np.linalg.svd(Xr, full_matrices=False)
+      w_svd = Vt.T @ ((s / (s**2 + 2.0)) * (U.T @ yr))
+      assert np.allclose(ridge(Xr, yr, 2.0), w_svd), "does not match the SVD form of ridge"
+      norms = [np.linalg.norm(ridge(Xr, yr, l)) for l in [0.0, 1.0, 10.0, 100.0]]
+      assert all(a > b for a, b in zip(norms, norms[1:])), "the norm of w should shrink as lam grows"
+  - id: lasso-ista
+    title: 'Lasso by proximal gradient (ISTA)'
+    prompt: 'Implement `soft_threshold(v, t)` $= \operatorname{sign}(v)\max(\lvert v\rvert - t, 0)$ and `lasso_ista(X, y, lam, n_iter=2000)` that minimizes $\tfrac12\lVert y - Xw\rVert^2 + \lambda\lVert w\rVert_1$ from $w = 0$ by repeating a gradient step on the smooth part with step $1/L$, where $L = \sigma_{\max}(X)^2$ (`np.linalg.norm(X, 2)**2`), followed by `soft_threshold(., lam / L)`.'
+    starter: |
+      import numpy as np
+
+      def soft_threshold(v, t):
+          # TODO
+          pass
+
+      def lasso_ista(X, y, lam, n_iter=2000):
+          L = np.linalg.norm(X, 2) ** 2
+          w = np.zeros(X.shape[1])
+          # TODO: w <- soft_threshold(w - X^T (X w - y) / L, lam / L)
+          pass
+    solution: |
+      import numpy as np
+
+      def soft_threshold(v, t):
+          return np.sign(v) * np.maximum(np.abs(v) - t, 0.0)
+
+      def lasso_ista(X, y, lam, n_iter=2000):
+          L = np.linalg.norm(X, 2) ** 2
+          w = np.zeros(X.shape[1])
+          for _ in range(n_iter):
+              w = soft_threshold(w - X.T @ (X @ w - y) / L, lam / L)
+          return w
+    test: |
+      import numpy as np
+      assert np.allclose(soft_threshold(np.array([3.0, 0.5, -1.2]), 1.0), [2.0, 0.0, -0.2]), "soft_threshold is wrong"
+      rng = np.random.default_rng(0)
+      Q, _ = np.linalg.qr(rng.normal(size=(20, 3)))
+      yq = Q @ np.array([3.0, 0.5, -1.2])
+      assert np.allclose(lasso_ista(Q, yq, 1.0), [2.0, 0.0, -0.2], atol=1e-8), "with an orthonormal design lasso should soft-threshold the OLS coefficients"
+      X = rng.normal(size=(50, 8))
+      y = X @ np.array([3.0, -2.0, 0, 0, 1.5, 0, 0, 0]) + 0.5 * rng.normal(size=50)
+      lam = 10.0
+      w = lasso_ista(X, y, lam)
+      g = X.T @ (y - X @ w)
+      nz = w != 0
+      assert nz.sum() < 8, "with lam = 10 some coefficients should be exactly zero"
+      assert np.allclose(g[nz], lam * np.sign(w[nz]), atol=1e-6), "KKT fails on the nonzero coefficients"
+      assert np.all(np.abs(g[~nz]) <= lam + 1e-6), "KKT fails on the zero coefficients"
+---
+
+## The big picture
+
+A model's test error comes from three places. Some of it is **noise** in the labels that nothing can predict. Some is **bias**: the model family, or the way you fit it, systematically misses the true function. And some is **variance**: train the same model on a different sample from the same distribution and you would get a different predictor, so part of your error is just the luck of your particular training set.
+
+Making a model more flexible lowers bias and raises variance. **Regularization** deliberately goes the other way: it adds a little bias (pulling weights toward zero, or toward a prior) to remove a lot of variance. Ridge, lasso, weight decay, early stopping and Bayesian priors are all versions of the same deal. The math is cleanest for linear regression, where you can see exactly which directions get shrunk and why.
+
+## Recap
+
+**Setup.** Data come from $y = f(x) + \varepsilon$ with $\mathbb{E}[\varepsilon] = 0$ and $\operatorname{Var}(\varepsilon) = \sigma^2$. A learning algorithm maps a random training set $\mathcal D$ to a predictor $\hat f = \hat f_{\mathcal D}$. Fix a test input $x$ and draw a fresh label $y$ there.
+
+<KeyIdea title="Bias–variance decomposition">
+$$
+\mathbb{E}_{\mathcal D, \varepsilon}\Big[\big(y - \hat f(x)\big)^2\Big] = \underbrace{\sigma^2}_{\text{noise}} + \underbrace{\big(f(x) - \mathbb{E}_{\mathcal D}[\hat f(x)]\big)^2}_{\text{bias}^2} + \underbrace{\mathbb{E}_{\mathcal D}\Big[\big(\hat f(x) - \mathbb{E}_{\mathcal D}[\hat f(x)]\big)^2\Big]}_{\text{variance}}
+$$
+
+Bias measures how far the *average* fitted model is from the truth; variance measures how much individual fits scatter around that average. Average over $x$ to get the expected test MSE.
+</KeyIdea>
+
+The proof is two applications of "expand the square and the cross term has mean zero" (see the first deep dive).
+
+**Model complexity.** As capacity grows (higher polynomial degree, more features, smaller $k$ in $k$-NN, weaker regularization), bias usually falls and variance rises, giving the classic U-shaped test-error curve. Training error alone keeps falling, which is why you need held-out data to pick the complexity.
+
+| Symptom | Diagnosis | Typical fix |
+|---|---|---|
+| Train and test error both high | High bias (underfitting) | More capacity, better features, less regularization |
+| Train error low, test error much higher | High variance (overfitting) | More data, more regularization, simpler model, early stopping |
+
+**Ridge (L2).** Minimize $\lVert y - Xw\rVert^2 + \lambda\lVert w\rVert^2$. Setting the gradient $-2X^\top(y - Xw) + 2\lambda w$ to zero:
+
+$$
+\hat w_{\text{ridge}} = (X^\top X + \lambda I)^{-1} X^\top y .
+$$
+
+$X^\top X + \lambda I$ has eigenvalues $\sigma_i^2 + \lambda \gt 0$, so the solution exists and is unique even with collinear features or more features than samples.
+
+<KeyIdea title="Ridge shrinks along singular directions">
+With the thin SVD $X = U\Sigma V^\top$,
+
+$$
+\hat w_{\text{ridge}} = \sum_i \frac{\sigma_i^2}{\sigma_i^2 + \lambda} \cdot \frac{u_i^\top y}{\sigma_i}\, v_i .
+$$
+
+The second factor is the OLS coefficient along $v_i$; the first is a shrinkage factor in $(0, 1)$. Directions in which the data vary a lot ($\sigma_i^2 \gg \lambda$) are kept; directions with little spread, where OLS estimates are noisiest, are shrunk toward $0$. The effective degrees of freedom are $\mathrm{df}(\lambda) = \sum_i \sigma_i^2/(\sigma_i^2 + \lambda)$.
+</KeyIdea>
+
+**Lasso (L1).** Minimize $\tfrac12\lVert y - Xw\rVert^2 + \lambda\lVert w\rVert_1$. There is no closed form in general, but it is convex, and it sets coefficients **exactly to zero**: built-in feature selection. Geometrically, in the equivalent constrained form $\lVert w\rVert_1 \le t$, the feasible region is a diamond (a cross-polytope) whose corners lie on the axes, and the elliptical contours of the squared error usually first touch it at a corner. The L2 ball is round, so contact typically happens at a point with all coordinates nonzero.
+
+For an orthonormal design ($X^\top X = I$), with $\hat w^{\text{OLS}} = X^\top y$:
+
+| Method | Coefficient $j$ |
+|---|---|
+| Ridge, $\lVert y - Xw\rVert^2 + \lambda\lVert w\rVert^2$ | $\hat w^{\text{OLS}}_j/(1 + \lambda)$ (proportional shrinkage) |
+| Lasso, $\tfrac12\lVert y - Xw\rVert^2 + \lambda\lVert w\rVert_1$ | $\operatorname{sign}(\hat w^{\text{OLS}}_j)\max(\lvert \hat w^{\text{OLS}}_j\rvert - \lambda, 0)$ (soft thresholding) |
+
+**Regularization as a prior.** With the likelihood $y \mid X, w \sim \mathcal N(Xw, \sigma^2 I)$, the MAP estimate minimizes $-\log p(y \mid w) - \log p(w)$:
+
+- Gaussian prior $w \sim \mathcal N(0, \tau^2 I)$: $\frac{1}{2\sigma^2}\lVert y - Xw\rVert^2 + \frac{1}{2\tau^2}\lVert w\rVert^2$, i.e. ridge with $\lambda = \sigma^2/\tau^2$.
+- Laplace prior $p(w_j) \propto e^{-\lvert w_j\rvert/b}$: $\frac{1}{2\sigma^2}\lVert y - Xw\rVert^2 + \frac{1}{b}\lVert w\rVert_1$, i.e. lasso with $\lambda = \sigma^2/b$.
+
+A tighter prior (small $\tau$ or $b$) or noisier data (large $\sigma^2$) means stronger regularization.
+
+**Early stopping.** Gradient descent on least squares from $w_0 = 0$ fits the large-$\sigma_i$ directions first: after $k$ steps with step $\eta$, direction $i$ has been fitted by the fraction $1 - (1 - \eta\sigma_i^2)^k$ instead of ridge's $\sigma_i^2/(\sigma_i^2 + \lambda)$. Both are near $1$ for large $\sigma_i$ and near $0$ for small ones, so stopping early behaves roughly like ridge with $\lambda \approx 1/(\eta k)$.
+
+**Double descent (brief).** The U-curve is not the whole story for heavily overparameterized models. In settings like minimum-norm least squares or random-feature regression, test error can spike near the **interpolation threshold** (number of parameters about equal to number of samples), where the fitted model is forced through every noisy point with huge coefficients, then **decrease again** as the model grows further and the minimum-norm interpolant gets smoother. How pronounced this is depends on noise, data and regularization; a well-tuned ridge penalty often removes the spike. It refines the bias–variance picture rather than overturning it.
+
+<Pitfall title="Unbiased is not the same as best">
+OLS is unbiased, and among *linear unbiased* estimators it has the smallest variance (Gauss–Markov). That does not make it optimal in mean squared error. With collinear features its variance explodes, and a biased estimator like ridge can have much lower total error.
+</Pitfall>
+
+<Pitfall title="Scale your features before you penalize them">
+$\lambda\lVert w\rVert^2$ and $\lambda\lVert w\rVert_1$ treat all coefficients alike, but a coefficient's size depends on its feature's units. Measure a feature in millimetres instead of metres and its coefficient shrinks by $1000$, so the penalty barely touches it. Standardize features first, and usually leave the intercept unpenalized (center $y$ and $X$).
+</Pitfall>
+
+## Worked examples
+
+<Example title="Shrinking a sample mean can halve the error">
+Estimate $\mu$ from $n$ samples of variance $\sigma^2$ with $\hat\mu_c = c\,\bar x$. Then $\mathbb{E}[\hat\mu_c] = c\mu$ and $\operatorname{Var}(\hat\mu_c) = c^2\sigma^2/n$, so
+
+$$
+\operatorname{MSE}(c) = \underbrace{(c - 1)^2\mu^2}_{\text{bias}^2} + \underbrace{c^2\,\sigma^2/n}_{\text{variance}}, \qquad c^\star = \frac{\mu^2}{\mu^2 + \sigma^2/n}.
+$$
+
+With $\mu = 1$, $\sigma^2 = 4$, $n = 4$: $\sigma^2/n = 1$, so the unbiased $c = 1$ has MSE $0 + 1 = 1$, while $c^\star = 1/2$ has MSE $0.25 + 0.25 = 0.5$. Accepting bias halved the error. (The catch is that $c^\star$ depends on the unknown $\mu$, which is why in practice $\lambda$ is chosen by validation.)
+</Example>
+
+<Example title="Ridge vs lasso on an orthonormal design">
+Suppose $X^\top X = I$ and the OLS coefficients are $\hat w^{\text{OLS}} = (3,\ 0.5,\ -1.2)$. Take $\lambda = 1$ in both objectives from the table above.
+
+- Ridge divides everything by $1 + \lambda = 2$: $(1.5,\ 0.25,\ -0.6)$. Every coefficient shrinks proportionally, none becomes zero.
+- Lasso subtracts $1$ from each magnitude and clips at $0$: $(2,\ 0,\ -0.2)$. The small coefficient is removed entirely; the big one keeps more of its size than under ridge.
+
+That is the practical difference: ridge for many small effects and collinear features, lasso when you believe only a few features matter.
+</Example>
+
+<Example title="Reading λ off a prior">
+Labels have noise standard deviation $\sigma = 1$, and before seeing data you believe each weight is $\mathcal N(0, 0.1)$, i.e. $\tau^2 = 0.1$ (weights rarely exceed about $\pm 0.6$). The MAP estimate is ridge with
+
+$$
+\lambda = \frac{\sigma^2}{\tau^2} = \frac{1}{0.1} = 10 .
+$$
+
+If the noise were four times larger in variance ($\sigma^2 = 4$), the same prior would give $\lambda = 40$: when the data are less trustworthy, the prior gets more say. With $n$ data points the likelihood term grows like $n$ while the prior term stays fixed, so the prior's influence fades as data accumulate.
+</Example>
+
+## Where it shows up in ML
+
+<MLConnection>
+- **Weight decay** in neural networks is L2 regularization (for SGD exactly; for Adam use the decoupled AdamW form). It is the default regularizer in most training recipes.
+- **Lasso and elastic net** ($\alpha\lVert w\rVert_1 + \beta\lVert w\rVert_2^2$) are standard for sparse linear models, feature selection in genomics and text, and compressed sensing.
+- **Early stopping** on a validation set is the cheapest regularizer in deep learning and behaves like an L2 penalty near a quadratic minimum.
+- **Ensembles reduce variance**: bagging and random forests average many high-variance trees; averaging $B$ independent estimators divides the variance by $B$ (less when they are correlated) without changing the bias. Boosting mostly reduces bias.
+- **Dropout, data augmentation and label smoothing** are also regularizers: they make the fitted function less sensitive to the particular training sample.
+- **Model selection**: cross-validation curves of error vs $\lambda$ or vs model size are the empirical face of the bias–variance tradeoff. Modern overparameterized networks interpolate the training data and still generalize, which is part of what the double-descent literature tries to explain.
+</MLConnection>
+
+## Going deeper
+
+<DeepDive title="Deriving the decomposition">
+Fix $x$ and write $\hat f = \hat f_{\mathcal D}(x)$, $\bar f = \mathbb{E}_{\mathcal D}[\hat f]$ and $f = f(x)$. The fresh noise $\varepsilon$ is independent of the training set $\mathcal D$, hence of $\hat f$.
+
+**Step 1: split off the noise.** $y - \hat f = \varepsilon + (f - \hat f)$, so
+
+$$
+\mathbb{E}\big[(y - \hat f)^2\big] = \mathbb{E}[\varepsilon^2] + 2\,\mathbb{E}[\varepsilon]\,\mathbb{E}[f - \hat f] + \mathbb{E}\big[(f - \hat f)^2\big] = \sigma^2 + \mathbb{E}\big[(f - \hat f)^2\big],
+$$
+
+using independence and $\mathbb{E}[\varepsilon] = 0$.
+
+**Step 2: split the estimation error.** $f - \hat f = (f - \bar f) + (\bar f - \hat f)$, where $f - \bar f$ is a constant:
+
+$$
+\mathbb{E}\big[(f - \hat f)^2\big] = (f - \bar f)^2 + 2(f - \bar f)\,\mathbb{E}[\bar f - \hat f] + \mathbb{E}\big[(\bar f - \hat f)^2\big] = (f - \bar f)^2 + \operatorname{Var}(\hat f),
+$$
+
+since $\mathbb{E}[\hat f] = \bar f$. Together: noise $+$ bias$^2$ $+$ variance. The clean additive split is special to squared error; for 0-1 loss there is no equally simple decomposition.
+</DeepDive>
+
+<DeepDive title="Bias and variance of ridge, direction by direction">
+Assume $y = Xw + \varepsilon$ with $\varepsilon \sim \mathcal N(0, \sigma^2 I)$ and write $X = U\Sigma V^\top$. Project onto $v_i$: the OLS coefficient $a_i = (u_i^\top y)/\sigma_i$ satisfies $a_i \sim \mathcal N(v_i^\top w,\ \sigma^2/\sigma_i^2)$, independently across $i$. Ridge multiplies it by $s_i = \sigma_i^2/(\sigma_i^2 + \lambda)$, so along $v_i$
+
+$$
+\text{bias} = -(1 - s_i)\, v_i^\top w = -\frac{\lambda}{\sigma_i^2 + \lambda}\, v_i^\top w, \qquad \text{variance} = s_i^2\,\frac{\sigma^2}{\sigma_i^2} = \frac{\sigma^2\sigma_i^2}{(\sigma_i^2 + \lambda)^2}.
+$$
+
+At $\lambda = 0$ the variance along a direction with tiny $\sigma_i$ is $\sigma^2/\sigma_i^2$, which is enormous: collinear features. Ridge caps it at roughly $\sigma^2\sigma_i^2/\lambda^2$ while adding a bias that is only large if the true $w$ has a big component along that weak direction. The total parameter MSE $\sum_i (\text{bias}_i^2 + \text{variance}_i)$ always has a negative derivative at $\lambda = 0$ when $\sigma^2 \gt 0$, so a small enough $\lambda \gt 0$ always beats OLS in this model.
+
+**Early stopping.** GD from $w_0 = 0$ with step $\eta$ gives, along $v_i$, the coefficient $\big(1 - (1 - \eta\sigma_i^2)^k\big) a_i$. Compare with $s_i a_i$: both filters are $\approx 1$ when $\sigma_i^2$ is large and $\approx \sigma_i^2 \times (\text{something})$ when it is small ($k\eta\sigma_i^2$ vs $\sigma_i^2/\lambda$), which suggests the match $\lambda \approx 1/(k\eta)$.
+</DeepDive>
+
+<DeepDive title="Why the L1 penalty produces exact zeros">
+Take one coordinate with an orthonormal design. The objective becomes $\tfrac12(w - a)^2 + \lambda\lvert w\rvert$ with $a = \hat w^{\text{OLS}}$. For $w \ne 0$, setting the derivative to zero gives $w = a - \lambda\operatorname{sign}(w)$. At $w = 0$ the function has a kink, and $0$ is optimal iff $0$ lies in the subdifferential $\lbrace -a + \lambda s : s \in [-1, 1] \rbrace$, i.e. iff $\lvert a\rvert \le \lambda$. Combining the cases gives soft thresholding.
+
+Compare ridge, $\tfrac12(w - a)^2 + \tfrac{\lambda}{2} w^2$: the penalty's slope at $0$ is $0$, so any $a \ne 0$ pulls $w$ off zero and the minimizer is $a/(1 + \lambda)$. **L1 has a nonzero slope at the origin, which can balance the data's pull; L2 does not.** For a general $X$ the same subgradient condition reads $\lvert x_j^\top(y - Xw)\rvert \le \lambda$ for every zero coefficient, which is exactly what the ISTA exercise test checks.
+</DeepDive>
+
+## Practice problems
+
+<Problem level="warm-up">
+In $k$-nearest-neighbor regression, which choice has higher variance, $k = 1$ or $k = 50$? Which has higher bias? Explain in one sentence each.
+
+<Solution>
+$k = 1$ has higher variance: the prediction is a single noisy label, with variance $\sigma^2$ versus $\sigma^2/50$ for the average of 50. $k = 50$ has higher bias: it averages over neighbors that may be far away, where $f$ takes different values, so it smooths out real structure.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Compute the ridge solution with $\lambda = 1$ for $X = \begin{bmatrix} 1 & 0 \\ 0 & 1 \\ 1 & 1 \end{bmatrix}$, $y = (1, 2, 4)$, and compare it to OLS.
+
+<Hint>$X^\top X = \begin{bmatrix} 2 & 1 \\ 1 & 2 \end{bmatrix}$ and $X^\top y = (5, 6)$.</Hint>
+<Solution>
+OLS: $\begin{bmatrix} 2 & 1 \\ 1 & 2 \end{bmatrix}^{-1}(5, 6) = \tfrac13\begin{bmatrix} 2 & -1 \\ -1 & 2 \end{bmatrix}(5, 6) = (4/3,\ 7/3) \approx (1.333,\ 2.333)$.
+
+Ridge: $\begin{bmatrix} 3 & 1 \\ 1 & 3 \end{bmatrix}^{-1}(5, 6) = \tfrac18\begin{bmatrix} 3 & -1 \\ -1 & 3 \end{bmatrix}(5, 6) = (9/8,\ 13/8) = (1.125,\ 1.625)$.
+
+The norm drops from about $2.687$ to about $1.976$. Both coefficients shrink, but not by the same factor, because the shrinkage acts along singular directions, not along coordinates.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+A design matrix has singular values $10$, $1$ and $0.1$. With $\lambda = 1$, find the ridge shrinkage factor for each direction and the effective degrees of freedom.
+
+<Solution>
+$\sigma^2/(\sigma^2 + \lambda)$: $100/101 \approx 0.990$, $1/2 = 0.5$, $0.01/1.01 \approx 0.0099$. The effective degrees of freedom are their sum, $\approx 1.5$: the model behaves like it has one and a half free parameters instead of three. The weakest direction, where OLS would have variance $\sigma^2/0.01 = 100\,\sigma^2$, is almost switched off.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Show that the MAP estimate of $w$ under $y \mid X, w \sim \mathcal N(Xw, \sigma^2 I)$ and independent priors $p(w_j) = \frac{1}{2b}e^{-\lvert w_j\rvert/b}$ is a lasso solution, and find $\lambda$ for the objective $\tfrac12\lVert y - Xw\rVert^2 + \lambda\lVert w\rVert_1$.
+
+<Solution>
+Up to constants, $-\log p(w \mid y) = \frac{1}{2\sigma^2}\lVert y - Xw\rVert^2 + \frac1b\sum_j \lvert w_j\rvert$. Multiplying by $\sigma^2$ (which doesn't change the minimizer) gives $\tfrac12\lVert y - Xw\rVert^2 + \frac{\sigma^2}{b}\lVert w\rVert_1$, so $\lambda = \sigma^2/b$. Note the MAP point is sparse even though the Laplace prior puts zero probability on $w_j = 0$ exactly: sparsity comes from the mode, not from the prior's mass.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Derive the ridge closed form from $J(w) = \lVert y - Xw\rVert^2 + \lambda\lVert w\rVert^2$ and explain why it is well defined even when $X$ has more columns than rows.
+
+<Hint>Expand $J$, take the gradient, and look at the eigenvalues of $X^\top X + \lambda I$.</Hint>
+<Solution>
+$J(w) = y^\top y - 2w^\top X^\top y + w^\top X^\top X w + \lambda w^\top w$, so $\nabla J = -2X^\top y + 2(X^\top X + \lambda I)w = 0$ gives $\hat w = (X^\top X + \lambda I)^{-1}X^\top y$. The Hessian $2(X^\top X + \lambda I)$ is positive definite, so this is the unique global minimum.
+
+If $X$ is $n \times p$ with $p \gt n$, then $X^\top X$ has rank at most $n$ and is singular, so OLS has infinitely many solutions. But $X^\top X$ is positive semidefinite with eigenvalues $\ge 0$, so $X^\top X + \lambda I$ has eigenvalues $\ge \lambda \gt 0$ and is invertible.
+</Solution>
+</Problem>
+
+<Problem level="challenge">
+Assume an orthonormal design, so the OLS coefficient of one feature is $a \sim \mathcal N(w, \sigma^2)$ with true value $w \ne 0$. The ridge estimate is $a/(1 + \lambda)$. Compute its bias, variance and MSE as functions of $\lambda$, show that some $\lambda \gt 0$ always beats OLS, and find the optimal $\lambda$.
+
+<Hint>Differentiate $\operatorname{MSE}(\lambda) = \frac{\lambda^2 w^2 + \sigma^2}{(1 + \lambda)^2}$.</Hint>
+<Solution>
+$\mathbb{E}[a/(1 + \lambda)] = w/(1 + \lambda)$, so the bias is $w/(1 + \lambda) - w = -\lambda w/(1 + \lambda)$. The variance is $\sigma^2/(1 + \lambda)^2$. Hence
+
+$$
+\operatorname{MSE}(\lambda) = \frac{\lambda^2 w^2 + \sigma^2}{(1 + \lambda)^2}.
+$$
+
+By the quotient rule, the numerator of the derivative is $2\lambda w^2(1 + \lambda) - 2(\lambda^2 w^2 + \sigma^2) = 2(\lambda w^2 - \sigma^2)$, so $\operatorname{MSE}'(\lambda) = \frac{2(\lambda w^2 - \sigma^2)}{(1 + \lambda)^3}$. At $\lambda = 0$ it equals $-2\sigma^2 \lt 0$: a little shrinkage always helps. It is zero at
+
+$$
+\lambda^\star = \frac{\sigma^2}{w^2},
+$$
+
+the inverse signal-to-noise ratio. For $w = 2$, $\sigma^2 = 1$: $\lambda^\star = 0.25$, and the MSE drops from $1$ (OLS) to $\frac{0.0625 \cdot 4 + 1}{1.5625} = 0.8$. Strong signal means little shrinkage; weak signal means a lot.
+</Solution>
+</Problem>

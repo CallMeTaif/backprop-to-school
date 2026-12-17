@@ -1,0 +1,409 @@
+---
+title: 'Exponents & Logarithms'
+tier: foundations
+area: 'Algebra'
+order: 2
+summary: 'Logs turn products into sums and giant ranges into manageable ones, which is why log-likelihoods, softmax and log-loss are everywhere in ML.'
+minutes: 35
+prerequisites: [algebra-and-functions]
+origins:
+  - term: 'Exponent and the notation $a^n$'
+    era: '1544–1637'
+    name: 'From Latin *exponere*, "to put forth, set out". The term was introduced by the German mathematician Michael Stifel (c. 1487–1567) in his *Arithmetica integra* (1544).'
+    story: 'Stifel lined up powers of 2 against the counting numbers, extended the pattern to negative exponents, and noticed that multiplying powers corresponds to adding exponents, the seed of the logarithm. Writing powers as raised numbers, as in $a^3$, was popularized by René Descartes in 1637 (he still often wrote $xx$ for $x^2$). John Wallis and Isaac Newton extended the notation to negative and fractional exponents later in the 17th century.'
+  - term: 'Logarithm'
+    era: '1614'
+    name: 'Coined by John Napier (1550–1617), a Scottish landowner and mathematician, from the Greek *logos* (ratio, reckoning) and *arithmos* (number): roughly "ratio-number".'
+    story: 'Astronomers and navigators of the time spent days multiplying long numbers by hand. Napier worked for about twenty years on tables that turn multiplication into addition and published them in *Mirifici Logarithmorum Canonis Descriptio* (1614); the Swiss clockmaker Jost Bürgi built similar tables independently (published 1620). After visiting Napier, Henry Briggs reworked the idea into base-10 logarithms, and tables of those (1617, 1624) were a standard calculating tool for more than three centuries, until electronic calculators.'
+  - term: 'Euler''s number $e \approx 2.71828$'
+    era: '1683–1748'
+    name: 'Named after Leonhard Euler (1707–1783), the Swiss mathematician who first used the letter $e$ for it (in a manuscript around 1727–28, in print in 1736); why he picked $e$ is not known. It is sometimes called Napier''s constant, although Napier never defined it.'
+    story: 'Jacob Bernoulli met the constant in 1683 while studying compound interest: what does $(1 + 1/n)^n$ approach as interest is compounded more and more often? Euler identified the limit as the base of the natural logarithm, showed it equals the series $\sum_k 1/k!$, and in his *Introductio in analysin infinitorum* (1748) computed it to 18 decimal places.'
+  - term: 'Natural logarithm $\ln x$'
+    era: '1647–1668'
+    name: 'Called "natural" (*logarithmus naturalis*, a phrase usually credited to Nicholas Mercator in 1668) because it arises on its own from areas under the hyperbola $y = 1/x$, with no arbitrary choice of base. It was long also known as the hyperbolic logarithm.'
+    story: 'Grégoire de Saint-Vincent showed in 1647 that areas under $y = 1/x$ behave additively: stretching an interval by a fixed factor adds a fixed amount of area, exactly like a logarithm, and his fellow Jesuit Alphonse Antonio de Sarasa made the link explicit in 1649. In *Logarithmotechnia* (1668) Mercator published the series $\ln(1+x) = x - x^2/2 + x^3/3 - \cdots$, found independently by Isaac Newton and Johannes Hudde, which made these logarithms easy to compute.'
+  - term: 'Logistic curve and the logit $\ln\frac{p}{1-p}$'
+    era: '1838–1944'
+    name: 'The Belgian mathematician Pierre-François Verhulst (1804–1849) named his S-shaped population curve *logistique* in 1845 without explaining the choice. "Logit" was coined in 1944 by the American statistician Joseph Berkson, by analogy with the existing "probit" (probability unit).'
+    story: 'Verhulst proposed in 1838 that a population grows exponentially at first and then slows as it approaches a ceiling, giving the curve now called the sigmoid. It was rediscovered for population studies in the 1920s, and Berkson promoted its inverse, the log-odds, as a simpler alternative to probit models in bioassay. Logistic regression, and with it the logit output of every classifier, descends from that work.'
+  - term: 'Softmax'
+    era: '1868; 1989–1990'
+    name: 'Coined by the speech-recognition researcher John S. Bridle around 1989 as a "soft" (smooth, differentiable) version of picking the maximum. The formula itself is much older: it is the Boltzmann (or Gibbs) distribution of statistical physics.'
+    story: 'Ludwig Boltzmann (from 1868) and later Josiah Willard Gibbs described how particles spread across energy levels with probabilities proportional to $e^{-E/kT}$, which is a softmax of negative energies scaled by temperature. Bridle applied the same normalized exponential to neural-network outputs so they could be read as class probabilities and trained by maximum likelihood. That physics heritage is why the knob that sharpens or flattens a softmax is still called the temperature.'
+realLife:
+  - icon: '🌍'
+    title: 'Earthquake magnitudes'
+    text: 'Magnitude is a logarithmic scale: each whole step up multiplies the energy released by $10^{1.5} \approx 32$. So a magnitude 7 quake releases $10^3 = 1000$ times the energy of a magnitude 5.'
+  - icon: '🔊'
+    title: 'Decibels at a concert'
+    text: 'Sound level is $10\log_{10}(I/I_0)$ decibels, so every $+10$ dB means $10\times$ the intensity. A 100 dB concert carries 1000 times the intensity of a 70 dB sound, and doubling the intensity adds only $10\log_{10}2 \approx 3$ dB.'
+  - icon: '🏦'
+    title: 'How fast savings double'
+    text: 'Money growing at 6% a year is $N_0 \cdot 1.06^t$, which doubles when $t = \ln 2 / \ln 1.06 \approx 11.9$ years. The banker''s "rule of 72" ($72/6 = 12$) is a handy rounding of this log formula.'
+  - icon: '🦴'
+    title: 'Carbon dating'
+    text: 'Carbon-14 has a half-life of about 5,730 years, so the fraction left after $t$ years is $(1/2)^{t/5730}$. Taking logs, a bone with 25% of its original carbon-14 is about $2 \times 5730$ = 11,460 years old.'
+flashcards:
+  - front: 'The three core exponent laws'
+    back: '$a^m a^n = a^{m+n}$, $\quad (a^m)^n = a^{mn}$, $\quad (ab)^n = a^n b^n$. Plus $a^0 = 1$, $a^{-n} = 1/a^n$ and $a^{1/n} = \sqrt[n]{a}$.'
+  - front: 'Definition of $\log_b x$'
+    back: 'The exponent you need: $\log_b x = y \iff b^y = x$ (for $b > 0$, $b \ne 1$, $x > 0$).'
+  - front: 'The three log laws'
+    back: '$\log(xy) = \log x + \log y$, $\quad \log(x/y) = \log x - \log y$, $\quad \log(x^k) = k \log x$.'
+  - front: 'Change of base'
+    back: '$\log_b x = \dfrac{\ln x}{\ln b}$ (any base works on top and bottom, as long as it is the same).'
+  - front: 'What makes $e \approx 2.718$ special?'
+    back: '$e^x$ is its own derivative, and $e = \lim_{n \to \infty} (1 + 1/n)^n$. Its inverse is the natural log $\ln$.'
+  - front: 'Half-life of $N(t) = N_0 e^{-kt}$'
+    back: '$t_{1/2} = \dfrac{\ln 2}{k}$. Likewise, $N_0 e^{kt}$ doubles every $\ln 2 / k$.'
+  - front: 'Softmax of logits $z$'
+    back: '$\operatorname{softmax}(z)_i = \dfrac{e^{z_i}}{\sum_j e^{z_j}}$. Adding the same constant to every $z_i$ does not change it.'
+  - front: 'The log-sum-exp trick'
+    back: '$\log \sum_i e^{z_i} = m + \log \sum_i e^{z_i - m}$ with $m = \max_i z_i$. No overflow, since every exponent is at most $0$.'
+  - front: 'Binary log-loss for label $y \in \lbrace 0, 1 \rbrace$ and predicted probability $p$'
+    back: '$-\big[y \ln p + (1 - y)\ln(1 - p)\big]$: the negative log of the probability given to the true label.'
+  - front: 'In NumPy, `np.log` is…'
+    back: 'The **natural** log $\ln$. Use `np.log2` and `np.log10` for the other bases, and `np.log1p(x)` for an accurate $\ln(1 + x)$ when $x$ is tiny.'
+quiz:
+  - q: 'What is $\log_2 64$?'
+    numeric: 6
+    explain: '$2^6 = 64$, so the exponent you need is $6$.'
+  - q: 'Which expression equals $\log(a b^2)$ for positive $a, b$?'
+    choices: ['$2 \log(ab)$', '$\log a + 2 \log b$', '$\log a \cdot 2 \log b$', '$(\log a)(\log b)^2$']
+    answer: 1
+    explain: 'The product becomes a sum and the power comes down as a factor: $\log a + \log b^2 = \log a + 2\log b$. Writing $2\log(ab)$ would wrongly square $a$ too.'
+  - q: 'A quantity decays as $N(t) = N_0 e^{-0.1 t}$. What is its half-life? (2 decimals)'
+    numeric: 6.93
+    tol: 0.01
+    explain: 'Solve $e^{-0.1 t} = \tfrac12$: $t = \ln 2 / 0.1 \approx 6.93$.'
+  - q: 'You add the same constant $c$ to every logit before applying softmax. What happens to the output probabilities?'
+    choices: ['Each gets multiplied by $e^c$', 'Each gets $c$ added', 'Nothing changes', 'The distribution becomes more peaked']
+    answer: 2
+    explain: 'Every numerator and the denominator pick up the same factor $e^c$, which cancels. This is exactly why we may subtract the max logit for stability.'
+  - q: 'What is the second entry of $\operatorname{softmax}(0, \ln 3)$?'
+    numeric: 0.75
+    explain: '$\frac{e^{\ln 3}}{e^0 + e^{\ln 3}} = \frac{3}{1 + 3} = 0.75$.'
+  - q: 'A classifier gives the true class probability $0.9$. What is its log-loss, using the natural log? (3 decimals)'
+    numeric: 0.105
+    tol: 0.001
+    explain: '$-\ln 0.9 \approx 0.105$. Compare $-\ln 0.1 \approx 2.303$ for a confident wrong answer: the loss punishes confident mistakes hard.'
+  - q: 'You plot $y = 5 \cdot 3^x$ with a logarithmic $y$-axis. What does the curve look like?'
+    choices: ['A parabola', 'An exponential curve', 'A hyperbola', 'A straight line']
+    answer: 3
+    explain: '$\log y = \log 5 + x \log 3$ is linear in $x$, with slope $\log 3$. Exponentials become straight lines on a log axis.'
+exercises:
+  - id: logsumexp
+    title: 'A log-sum-exp that never overflows'
+    prompt: 'Implement `logsumexp(z)` for a 1-D NumPy array, returning the float $\log \sum_i e^{z_i}$. Subtract the maximum first so that it works for logits like `[1000, 1001, 1002]` (where `np.exp` overflows) and `[-1000, -1001]` (where it underflows to $0$).'
+    starter: |
+      import numpy as np
+
+      def logsumexp(z):
+          z = np.asarray(z, dtype=float)
+          # TODO: shift by the max, then add it back
+          pass
+
+      print(logsumexp([1000.0, 1001.0, 1002.0]))  # about 1002.4076
+    solution: |
+      import numpy as np
+
+      def logsumexp(z):
+          z = np.asarray(z, dtype=float)
+          m = np.max(z)
+          return float(m + np.log(np.sum(np.exp(z - m))))
+
+      print(logsumexp([1000.0, 1001.0, 1002.0]))  # about 1002.4076
+    test: |
+      import numpy as np
+      z = np.array([0.5, -1.0, 2.0])
+      r = logsumexp(z)
+      assert r is not None and np.isclose(r, np.log(np.exp(z).sum())), f"small inputs should match the naive formula, got {r}"
+      r = logsumexp([1000.0, 1001.0, 1002.0])
+      assert np.isfinite(r) and abs(r - 1002.4076059644444) < 1e-9, f"expected about 1002.4076, got {r}"
+      r = logsumexp([-1000.0, -1001.0])
+      assert np.isfinite(r) and abs(r - (-1000 + np.log1p(np.exp(-1.0)))) < 1e-9, f"large negative inputs should not give -inf, got {r}"
+      assert np.isclose(logsumexp(np.zeros(8)), np.log(8)), "logsumexp of n zeros is log(n)"
+  - id: ce-from-logits
+    title: 'Cross-entropy straight from logits'
+    prompt: 'Implement `cross_entropy(z, y)`: the loss $-\log \operatorname{softmax}(z)_y$ for a 1-D array of logits `z` and an integer class index `y`. Use the identity $-\log \operatorname{softmax}(z)_y = \operatorname{LSE}(z) - z_y$ so it never computes a probability that rounds to $0$.'
+    starter: |
+      import numpy as np
+
+      def cross_entropy(z, y):
+          z = np.asarray(z, dtype=float)
+          # TODO: log-sum-exp of z (stable), minus z[y]
+          pass
+    solution: |
+      import numpy as np
+
+      def cross_entropy(z, y):
+          z = np.asarray(z, dtype=float)
+          m = np.max(z)
+          lse = m + np.log(np.sum(np.exp(z - m)))
+          return float(lse - z[y])
+    test: |
+      import numpy as np
+      z = np.array([2.0, 1.0, 0.1])
+      p = np.exp(z) / np.exp(z).sum()
+      r = cross_entropy(z, 0)
+      assert r is not None and np.isclose(r, -np.log(p[0])), f"expected {-np.log(p[0])}, got {r}"
+      assert np.isclose(cross_entropy([0.0, np.log(3.0)], 1), -np.log(0.75)), "softmax(0, ln 3) gives 0.75 to class 1"
+      r = cross_entropy([1000.0, 1001.0, 1002.0], 0)
+      assert np.isfinite(r) and abs(r - 2.4076059644444) < 1e-9, f"large logits: expected about 2.4076, got {r}"
+      r = cross_entropy([0.0, 800.0], 0)
+      assert np.isfinite(r) and abs(r - 800.0) < 1e-9, f"a very wrong prediction should cost about 800, not inf; got {r}"
+---
+
+## The big picture
+
+Exponentials describe things that multiply: compound growth, decay, probabilities of many independent events. Logarithms undo them, and in doing so they turn **multiplication into addition** and **enormous ranges into small ones**. A probability of $10^{-2000}$ is unrepresentable in a float, but its log, about $-4605$, is a perfectly ordinary number.
+
+That single trick explains a surprising amount of ML: why we maximize log-likelihoods instead of likelihoods, why classifiers output logits, why softmax is implemented with a max-subtraction, and why learning rates are searched on a log scale.
+
+## Recap
+
+### Exponent laws
+
+For $a, b > 0$ and real $m, n$:
+
+| Law | Formula |
+|---|---|
+| Product | $a^m a^n = a^{m+n}$ |
+| Quotient | $a^m / a^n = a^{m-n}$ |
+| Power of a power | $(a^m)^n = a^{mn}$ |
+| Power of a product | $(ab)^n = a^n b^n$ |
+| Zero and negatives | $a^0 = 1$, $\ a^{-n} = 1/a^n$ |
+| Fractional | $a^{m/n} = \sqrt[n]{a^m}$ |
+
+### Logarithms
+
+<KeyIdea title="A log is an exponent">
+For a base $b > 0$ with $b \ne 1$ and $x > 0$,
+
+$$
+\log_b x = y \iff b^y = x.
+$$
+
+So $\log_b$ is the inverse function of $b^x$: $\log_b(b^x) = x$ and $b^{\log_b x} = x$. It is only defined for **positive** inputs.
+</KeyIdea>
+
+Each exponent law has a log twin:
+
+$$
+\log(xy) = \log x + \log y, \qquad \log\frac{x}{y} = \log x - \log y, \qquad \log(x^k) = k\log x.
+$$
+
+**Change of base** lets you compute any log from the natural log:
+
+$$
+\log_b x = \frac{\ln x}{\ln b}.
+$$
+
+### The number e and the natural log
+
+$e \approx 2.71828$ is the base for which the exponential is its own derivative: $\frac{d}{dx} e^x = e^x$. Its inverse is $\ln x = \log_e x$. In ML papers, "$\log$" almost always means $\ln$, and so does `np.log`. In information theory, $\log_2$ measures in **bits** and $\ln$ in **nats**; one nat is $1/\ln 2 \approx 1.443$ bits.
+
+### Growth, decay and log scales
+
+Exponential growth or decay has the form $N(t) = N_0 e^{kt}$. With $k > 0$ it doubles every $\ln 2 / k$ time units; with $N_0 e^{-kt}$ it halves every $t_{1/2} = \ln 2 / k$. The same process can be written as $N_0 b^t$ with $b = e^k$.
+
+On a **log scale**, equal distances mean equal *ratios*: $1 \to 10 \to 100$ are evenly spaced. Two consequences you use constantly:
+
+- On a log $y$-axis, $y = a\,b^x$ is a straight line with slope $\log b$.
+- On log-log axes, a power law $y = a x^k$ is a straight line with slope $k$ (this is how neural scaling laws are usually plotted).
+
+<KeyIdea title="Logs turn products into sums">
+$$
+\log \prod_{i=1}^n p_i = \sum_{i=1}^n \log p_i .
+$$
+
+Because $\log$ is strictly increasing, maximizing a product of probabilities and maximizing the sum of their logs give **the same** answer. The sum is far easier to differentiate and does not underflow.
+</KeyIdea>
+
+<Pitfall title="Log mistakes that break code">
+- $\log(a + b) \ne \log a + \log b$. Logs simplify products, not sums. That is what log-sum-exp is for.
+- $\log 0 = -\infty$. A model that outputs a probability of exactly $0$ for the true class gives an infinite loss. Compute losses from logits, or clip probabilities to $[\varepsilon, 1 - \varepsilon]$.
+- `np.exp(1000)` is `inf` and `np.exp(-1000)` is `0.0` in 64-bit floats. Always shift by the max before exponentiating many logits.
+- Mixing bases: a loss in nats and one in bits differ by a factor of $\ln 2$.
+</Pitfall>
+
+## Worked examples
+
+<Example title="Solving exponential equations">
+**(a)** $3 \cdot 2^x = 48$. Divide by 3: $2^x = 16 = 2^4$, so $x = 4$.
+
+**(b)** $5^x = 20$. Take $\ln$ of both sides: $x \ln 5 = \ln 20$, so
+
+$$
+x = \frac{\ln 20}{\ln 5} \approx \frac{2.9957}{1.6094} \approx 1.861.
+$$
+
+That is just $\log_5 20$ via the change-of-base formula.
+
+**(c)** $e^{2x} - 5e^x + 6 = 0$. Substitute $u = e^x$: $u^2 - 5u + 6 = (u - 2)(u - 3) = 0$, so $e^x = 2$ or $e^x = 3$, giving $x = \ln 2$ or $x = \ln 3$.
+</Example>
+
+<Example title="Why we log probabilities">
+A model assigns probability $0.01$ to each of $1000$ independent observations. The likelihood is $0.01^{1000} = 10^{-2000}$. The smallest positive 64-bit float is about $5 \times 10^{-324}$, so this **underflows to exactly 0**, and every model looks equally bad.
+
+The log-likelihood is
+
+$$
+\sum_{i=1}^{1000} \ln 0.01 = 1000 \ln 0.01 \approx -4605.17,
+$$
+
+an ordinary number. Different models now get different, comparable scores.
+</Example>
+
+<Example title="Softmax and log-sum-exp with huge logits">
+Take logits $z = (1000, 1001, 1002)$. Naively, $e^{1000}$ overflows to `inf` and the softmax becomes `inf/inf = nan`.
+
+Subtract the max $m = 1002$ (allowed, since softmax ignores constant shifts): $z - m = (-2, -1, 0)$, and
+
+$$
+e^{-2} + e^{-1} + e^{0} \approx 0.1353 + 0.3679 + 1 = 1.5032.
+$$
+
+So $\operatorname{softmax}(z) \approx (0.0900, 0.2447, 0.6652)$ and
+
+$$
+\log\sum_i e^{z_i} = 1002 + \ln 1.5032 \approx 1002.4076.
+$$
+</Example>
+
+<Example title="How long until the learning rate decays?">
+An exponential schedule sets $\eta_t = 0.1 \cdot 0.96^t$ after $t$ epochs. When does it first drop below $0.01$?
+
+Solve $0.96^t = 0.1$: $t = \frac{\ln 0.1}{\ln 0.96} \approx 56.4$. Since $t$ counts whole epochs, check both neighbours: $\eta_{56} \approx 0.01017$ and $\eta_{57} \approx 0.00976$. So it first drops below $0.01$ at epoch $57$.
+</Example>
+
+## Where it shows up in ML
+
+<MLConnection>
+- **Log-likelihood.** Maximum likelihood estimation maximizes $\sum_i \log p_\theta(x_i)$ instead of $\prod_i p_\theta(x_i)$: same maximizer, no underflow, and derivatives of sums are sums of derivatives.
+- **Log-loss and cross-entropy.** Classification losses are $-\log$ of the probability assigned to the true label. Because $-\ln p \to \infty$ as $p \to 0$, confident mistakes are punished heavily.
+- **Logits and softmax.** A classifier outputs unnormalized log-probabilities (logits) $z$, and softmax exponentiates and normalizes them. For two classes, softmax reduces to the sigmoid, and the logit is the log-odds $\ln\frac{p}{1-p}$.
+- **Log-sum-exp.** The normalizer of softmax, $\log\sum_i e^{z_i}$, appears in every cross-entropy loss, in attention, and in log-space dynamic programming (HMMs, CTC). Frameworks always compute it with the max-shift.
+- **Learning-rate schedules and search.** Exponential decay $\eta_t = \eta_0 \gamma^t$ is a classic schedule. Learning rates and weight decays are searched on a **log scale** (say $10^{-5}$ to $10^{-1}$) because their effect depends on order of magnitude.
+- **Perplexity.** A language model's perplexity is $\exp(\text{average negative log-likelihood per token})$, turning a loss in nats back into an "effective number of choices".
+</MLConnection>
+
+## Going deeper
+
+<DeepDive title="Why the change-of-base formula works">
+Let $y = \log_b x$, so $b^y = x$. Take the natural log of both sides and use the power law:
+
+$$
+\ln(b^y) = \ln x \;\Rightarrow\; y \ln b = \ln x \;\Rightarrow\; y = \frac{\ln x}{\ln b}.
+$$
+
+Nothing about $\ln$ was special here: any base works, as long as you use the same one on top and bottom. One consequence: logs in different bases are **constant multiples** of each other, which is why switching between bits and nats only rescales a loss and never changes where its minimum is.
+</DeepDive>
+
+<DeepDive title="Where e comes from">
+Put one unit of money in an account paying 100% interest per year, compounded $n$ times a year. After a year you have $(1 + 1/n)^n$: $2$ for $n = 1$, $2.25$ for $n = 2$, $2.613$ for monthly, $2.7146$ for daily. As $n \to \infty$ this approaches
+
+$$
+e = \lim_{n \to \infty}\Big(1 + \frac1n\Big)^n \approx 2.71828.
+$$
+
+Continuous compounding is "growth proportional to current size", the differential equation $N' = N$, whose solution is $e^t$. That is the deeper reason $\frac{d}{dx}e^x = e^x$. For any other base, $b^x = e^{x\ln b}$, so $\frac{d}{dx} b^x = (\ln b)\, b^x$: every exponential is secretly $e$ to some multiple of $x$.
+</DeepDive>
+
+<DeepDive title="Log-sum-exp is a smooth maximum">
+The shift identity is exact. With any constant $m$,
+
+$$
+\log \sum_i e^{z_i} = \log\Big(e^m \sum_i e^{z_i - m}\Big) = m + \log \sum_i e^{z_i - m}.
+$$
+
+Choosing $m = \max_i z_i$ makes the largest term $e^0 = 1$, so the sum lies between $1$ and $n$. That gives the bounds
+
+$$
+\max_i z_i \;\le\; \operatorname{LSE}(z) \;\le\; \max_i z_i + \log n .
+$$
+
+So LSE behaves like a "soft" maximum: close to the max when one logit dominates, and differentiable everywhere. Its gradient with respect to $z$ is exactly $\operatorname{softmax}(z)$, a "soft argmax", which is where the name softmax comes from.
+</DeepDive>
+
+## Practice problems
+
+<Problem level="warm-up">
+Simplify without a calculator: (a) $\dfrac{2^5 \cdot 2^{-2}}{2^4}$, (b) $\log_3 81$, (c) $8^{2/3}$, (d) $\ln(e^3) - \ln 1$.
+
+<Solution>
+(a) $2^{5 - 2 - 4} = 2^{-1} = \tfrac12$. (b) $3^4 = 81$, so $4$. (c) $\big(\sqrt[3]{8}\big)^2 = 2^2 = 4$. (d) $3 - 0 = 3$.
+</Solution>
+</Problem>
+
+<Problem level="warm-up">
+Expand $\ln \dfrac{x^3 \sqrt{y}}{z}$ into a sum of simple logs (all variables positive).
+
+<Solution>
+$\ln x^3 + \ln y^{1/2} - \ln z = 3\ln x + \tfrac12 \ln y - \ln z$.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Find the inverse of the sigmoid $\sigma(x) = \dfrac{1}{1 + e^{-x}}$, and evaluate it at $0.8$.
+
+<Hint>Set $p = \sigma(x)$, solve for $e^{-x}$, then take logs.</Hint>
+<Solution>
+From $p(1 + e^{-x}) = 1$ we get $e^{-x} = \frac{1 - p}{p}$, so
+
+$$
+x = \ln \frac{p}{1 - p}.
+$$
+
+This is the **logit**, or log-odds. At $p = 0.8$: $\ln(0.8/0.2) = \ln 4 \approx 1.386$. That is why the raw output of a binary classifier is called a logit.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Money grows by 7% per year. How many years does it take to double? Compare with the "rule of 72" estimate $72/7$.
+
+<Hint>Solve $1.07^t = 2$.</Hint>
+<Solution>
+$t = \frac{\ln 2}{\ln 1.07} \approx \frac{0.6931}{0.0677} \approx 10.24$ years. The rule of 72 gives $72/7 \approx 10.29$, very close. It works because $\ln(1 + r) \approx r$ for small $r$, so $t \approx 0.693/r$, and $72$ is a convenient number near $69.3$ with many divisors.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+A language model has an average cross-entropy of $2.0$ nats per token on a test set. What is its perplexity? What is the same loss in bits, and does the perplexity change if you compute it from the loss in bits (as $2^{\text{bits}}$)?
+
+<Solution>
+Perplexity $= e^{2.0} \approx 7.39$: the model is about as uncertain as a uniform choice among 7.39 tokens.
+
+In bits the loss is $2.0 / \ln 2 \approx 2.885$. Then $2^{2.885} = e^{2.885 \ln 2} = e^{2.0} \approx 7.39$: the same perplexity, because the change of base cancels out.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Show that $\operatorname{softmax}(z) = \operatorname{softmax}(z - c\mathbf{1})$ for any constant $c$, and compute $\operatorname{softmax}(1000, 1000, 1000 + \ln 2)$.
+
+<Solution>
+$\frac{e^{z_i - c}}{\sum_j e^{z_j - c}} = \frac{e^{-c} e^{z_i}}{e^{-c}\sum_j e^{z_j}} = \frac{e^{z_i}}{\sum_j e^{z_j}}$.
+
+Shift by $1000$: the logits become $(0, 0, \ln 2)$, with exponentials $(1, 1, 2)$. So the softmax is $(\tfrac14, \tfrac14, \tfrac12)$.
+</Solution>
+</Problem>
+
+<Problem level="challenge">
+Let $\operatorname{softmax}_T(z)_i = \dfrac{e^{z_i / T}}{\sum_j e^{z_j / T}}$ be softmax with temperature $T > 0$. Assuming the largest logit is unique, show that as $T \to 0^+$ the output approaches a one-hot vector on the largest logit, and as $T \to \infty$ it approaches the uniform distribution.
+
+<Hint>Shift by the max first, then look at what happens to each $e^{(z_i - m)/T}$.</Hint>
+<Solution>
+Let $m = \max_j z_j$, attained at index $k$. Shifting does not change softmax, so
+
+$$
+\operatorname{softmax}_T(z)_i = \frac{e^{(z_i - m)/T}}{\sum_j e^{(z_j - m)/T}}.
+$$
+
+**$T \to 0^+$:** for $i = k$ the exponent is $0$, so the term is $1$. For every $i \ne k$, $z_i - m < 0$, so $(z_i - m)/T \to -\infty$ and the term goes to $0$. The denominator tends to $1$, so the output tends to the one-hot vector at $k$.
+
+**$T \to \infty$:** every exponent $(z_i - m)/T \to 0$, so every term tends to $1$, the denominator to $n$, and each probability to $1/n$.
+
+This is why sampling temperature controls how "greedy" or "random" a language model's outputs are.
+</Solution>
+</Problem>

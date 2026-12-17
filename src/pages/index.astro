@@ -1,0 +1,180 @@
+---
+import Base from '../layouts/Base.astro';
+import Logo from '../components/Logo.astro';
+import { getTopics, groupByTier } from '../lib/topics';
+import { renderRich } from '../lib/math';
+import { url } from '../lib/url';
+
+const topics = await getTopics();
+const tiers = groupByTier(topics);
+const totalCards = topics.reduce((n, t) => n + t.data.flashcards.length, 0);
+const totalProblems = topics.reduce((n, t) => n + (t.body?.match(/<Problem\b/g) || []).length, 0);
+const totalEx = topics.reduce((n, t) => n + t.data.exercises.length, 0);
+
+// question-of-the-day pool (picked client-side by date)
+const pool = topics.flatMap((t) =>
+  t.data.quiz.map((q) => ({
+    slug: t.id,
+    title: t.data.title,
+    q: renderRich(q.q),
+    choices: q.choices?.map((c) => renderRich(c)) ?? null,
+    answer: q.answer ?? null,
+    numeric: q.numeric ?? null,
+    tol: q.tol ?? null,
+    explain: renderRich(q.explain),
+  })),
+);
+const titles = Object.fromEntries(topics.map((t) => [t.id, t.data.title]));
+const order = topics.map((t) => t.id);
+---
+<Base>
+  <div class="container">
+    <section class="hero">
+      <div>
+        <span class="pill">Free · open · runs in your browser</span>
+        <h1>Backprop to <span class="grad">School</span></h1>
+        <p class="lead">
+          The math you learned, forgot, and suddenly need again: {topics.length} bite-sized topics from logarithms to the ELBO,
+          with quizzes, flashcards, interactive demos and Python you can run right here.
+        </p>
+        <div class="row" style="margin-top:1.5rem">
+          <a class="btn primary" id="cta" href={url(`/topics/${order[0]}`)}>Start with topic #1 →</a>
+          <a class="btn plan-only" href={url('/plan')}>See my study plan</a>
+          <a class="btn" href={url('/topics')}>Browse all topics</a>
+        </div>
+        <p class="small muted plan-off-only" style="margin-top:0.8rem">Like a schedule? There's an <a href={url('/plan')}>optional study plan</a> you can switch on.</p>
+        <p class="small muted" style="margin-top:1rem">
+          {totalProblems} practice problems · {pool.length} quiz questions · {totalEx} coding exercises · {totalCards} flashcards
+        </p>
+      </div>
+      <Logo class="hero-art" />
+    </section>
+
+    <section class="stats" id="stats">
+      <div class="card stat"><div class="v" data-stat="done">0</div><div class="l">topics done of {topics.length}</div></div>
+      <div class="card stat"><div class="v" data-stat="streak">0</div><div class="l">day streak 🔥</div></div>
+      <div class="card stat"><div class="v" data-stat="due">0</div><div class="l"><a href={url('/review')}>flashcards due</a></div></div>
+      <div class="card stat"><div class="v" data-stat="quiz">—</div><div class="l">average best quiz score</div></div>
+    </section>
+
+    <section class="grid" style="margin-top:1.5rem; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));">
+      <div class="card" id="qotd">
+        <div class="row"><strong>🧩 Question of the day</strong><span class="spacer"></span><a class="small" data-qotd-link></a></div>
+        <div class="quiz-item" style="margin-bottom:0">
+          <div class="quiz-q" data-qotd-q></div>
+          <div class="choices" data-qotd-choices></div>
+          <div class="row hidden" data-qotd-num><input class="numeric-in" type="text" placeholder="Your answer" /><button class="btn small" type="button">Check</button></div>
+          <div class="explain hidden" data-qotd-explain></div>
+        </div>
+      </div>
+      <div class="card">
+        <strong>🧭 How to use this site</strong>
+        <ol style="margin:0.6rem 0 0; padding-left:1.2rem">
+          <li><strong>Read the recap</strong>. Open the <em>Go deeper</em> boxes when you want the proofs.</li>
+          <li><strong>Solve the problems</strong> on paper before you peek at the hints.</li>
+          <li><strong>Take the quiz</strong> and <strong>code it</strong> in NumPy to make sure it really clicked.</li>
+          <li><strong>Review flashcards</strong> daily. Spaced repetition keeps it from leaking out again.</li>
+          <li>Study with a friend: export your progress and <a href={url('/progress')}>compare</a>.</li>
+        </ol>
+      </div>
+    </section>
+
+    {tiers.map(({ tier, meta, topics: ts, areas }) => (
+      <section class={`tier-band ${tier}`}>
+        <span class={`pill ${tier}`}>{meta.tagline}</span>
+        <h2>{meta.label} <span class="muted small">· {ts.length} topics</span></h2>
+        <p class="muted" style="margin-top:0">{meta.blurb}</p>
+        <div class="row">
+          {areas.map((a) => <span class="pill">{a.area} · {a.topics.length}</span>)}
+          <span class="spacer"></span>
+          <a href={url(`/topics#${tier}`)}>Browse →</a>
+        </div>
+      </section>
+    ))}
+  </div>
+
+  <script type="application/json" id="qotd-pool" set:html={JSON.stringify(pool)} />
+  <script type="application/json" id="home-meta" set:html={JSON.stringify({ titles, order, cards: topics.map((t) => [t.id, t.data.flashcards.length]), quizTotals: topics.map((t) => [t.id, t.data.quiz.length]) })} />
+</Base>
+
+<script>
+  import { load, update, streak, today } from '../scripts/store';
+  import { evalNumber, closeEnough, fmtNum } from '../scripts/numparse';
+  const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+  const pool = JSON.parse(document.getElementById('qotd-pool')!.textContent!);
+  const meta = JSON.parse(document.getElementById('home-meta')!.textContent!);
+
+  function stats() {
+    const p = load();
+    const done = Object.values(p.topics).filter((t) => t.status === 'done').length;
+    const t = today();
+    let due = 0;
+    for (const [slug, n] of meta.cards as [string, number][]) {
+      const st = p.topics[slug]?.status;
+      if (!st || st === 'not-started') continue;
+      for (let i = 0; i < n; i++) { const c = p.cards[`${slug}:${i}`]; if (!c || c.due <= t) due++; }
+    }
+    const qs = Object.values(p.quizzes);
+    const avg = qs.length ? Math.round((100 * qs.reduce((s, q) => s + q.best / q.total, 0)) / qs.length) + '%' : '—';
+    const set = (k: string, v: string | number) => (document.querySelector(`[data-stat="${k}"]`)!.textContent = String(v));
+    set('done', done); set('streak', streak(p).current); set('due', due); set('quiz', avg);
+
+    // "continue" button: most recently visited unfinished topic, else first not-started topic
+    const visited = Object.entries(p.topics).filter(([, v]) => v.status === 'learning' && v.lastVisit).sort((a, b) => (b[1].lastVisit! > a[1].lastVisit! ? 1 : -1));
+    const cta = document.getElementById('cta') as HTMLAnchorElement;
+    const nextNew = (meta.order as string[]).find((s) => !p.topics[s] || p.topics[s].status === 'not-started');
+    const target = visited[0]?.[0] ?? nextNew;
+    if (target && Object.keys(p.topics).length) {
+      cta.href = `${base}/topics/${target}`;
+      cta.textContent = `${visited[0] ? 'Continue' : 'Next up'}: ${meta.titles[target]} →`;
+    }
+  }
+  stats();
+
+  // question of the day
+  const t = today();
+  let h = 0; for (const ch of t) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  const q = pool[h % pool.length];
+  if (q) {
+    const root = document.getElementById('qotd')!;
+    const link = root.querySelector<HTMLAnchorElement>('[data-qotd-link]')!;
+    link.href = `${base}/topics/${q.slug}`; link.textContent = `from ${q.title} →`;
+    root.querySelector('[data-qotd-q]')!.innerHTML = q.q;
+    const ex = root.querySelector<HTMLElement>('[data-qotd-explain]')!;
+    const finish = (ok: boolean) => {
+      ex.innerHTML = `<span class="verdict ${ok ? 'ok' : 'no'}">${ok ? 'Correct!' : 'Not quite.'}</span>` + q.explain;
+      ex.classList.remove('hidden');
+      update((p) => { if (p.qotd[t] === undefined) p.qotd[t] = ok; });
+      stats();
+    };
+    if (q.choices) {
+      const box = root.querySelector<HTMLElement>('[data-qotd-choices]')!;
+      q.choices.forEach((c: string, j: number) => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'choice';
+        b.innerHTML = `<span class="letter">${'ABCDEFGH'[j]}</span><span>${c}</span>`;
+        b.onclick = () => {
+          if (!ex.classList.contains('hidden')) return;
+          box.querySelectorAll<HTMLElement>('.choice').forEach((x, k) => { if (k === q.answer) x.classList.add('right'); });
+          if (j !== q.answer) b.classList.add('wrong');
+          finish(j === q.answer);
+        };
+        box.appendChild(b);
+      });
+    } else {
+      const row = root.querySelector<HTMLElement>('[data-qotd-num]')!;
+      row.classList.remove('hidden');
+      const inp = row.querySelector('input')!;
+      const check = () => {
+        if (!ex.classList.contains('hidden')) return;
+        const v = evalNumber(inp.value);
+        const ok = v !== null && closeEnough(v, q.numeric, q.tol ?? undefined);
+        inp.classList.add(ok ? 'right' : 'wrong');
+        finish(ok);
+        if (!ok) ex.querySelector('.verdict')!.textContent = `Not quite. Answer ≈ ${fmtNum(q.numeric)}.`;
+      };
+      row.querySelector('button')!.onclick = check;
+      inp.onkeydown = (e) => { if (e.key === 'Enter') check(); };
+    }
+  }
+</script>

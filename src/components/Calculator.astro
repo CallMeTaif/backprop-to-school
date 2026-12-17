@@ -1,0 +1,212 @@
+<button class="calc-fab" id="calc-fab" type="button" aria-label="Open calculator" title="Calculator">🧮</button>
+
+<div class="calc hidden" id="calc" role="dialog" aria-label="Calculator">
+  <div class="calc-head" id="calc-drag">
+    <strong>Calculator</strong>
+    <button type="button" class="calc-mode" id="calc-mode" title="Angle unit for sin/cos/tan">RAD</button>
+    <span class="spacer"></span>
+    <button type="button" class="calc-x" id="calc-close" aria-label="Close calculator">✕</button>
+  </div>
+  <div class="calc-history" id="calc-history" aria-live="polite"></div>
+  <div class="calc-display">
+    <input id="calc-in" type="text" inputmode="text" autocomplete="off" spellcheck="false" placeholder="e.g. sqrt(2)/2, 5!, nCr(10,3)" aria-label="Expression" />
+    <div class="calc-preview" id="calc-preview">&nbsp;</div>
+  </div>
+  <div class="calc-keys" id="calc-keys">
+    <button data-k="2nd" class="fn" title="Inverse functions">2nd</button>
+    <button data-k="(" class="op">(</button>
+    <button data-k=")" class="op">)</button>
+    <button data-k="AC" class="danger">AC</button>
+    <button data-k="DEL" class="danger" aria-label="Backspace">⌫</button>
+
+    <button data-k="sin(" data-k2="asin(" class="fn">sin</button>
+    <button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button>
+    <button data-k="/" class="op">÷</button>
+
+    <button data-k="cos(" data-k2="acos(" class="fn">cos</button>
+    <button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button>
+    <button data-k="*" class="op">×</button>
+
+    <button data-k="tan(" data-k2="atan(" class="fn">tan</button>
+    <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button>
+    <button data-k="-" class="op">−</button>
+
+    <button data-k="ln(" data-k2="exp(" class="fn">ln</button>
+    <button data-k="0">0</button><button data-k=".">.</button>
+    <button data-k="ans" class="fn" title="Previous answer">ans</button>
+    <button data-k="+" class="op">+</button>
+
+    <button data-k="sqrt(" data-k2="cbrt(" class="fn">√</button>
+    <button data-k="^2" data-k2="^3" class="fn">x²</button>
+    <button data-k="^" class="fn">xʸ</button>
+    <button data-k="pi" class="fn">π</button>
+    <button data-k="e" class="fn">e</button>
+
+    <button data-k="!" class="fn">n!</button>
+    <button data-k="nCr(" data-k2="nPr(" class="fn">nCr</button>
+    <button data-k="log10(" data-k2="log2(" class="fn">log₁₀</button>
+    <button data-k="," class="fn">,</button>
+    <button data-k="=" class="eq">=</button>
+  </div>
+</div>
+
+<style is:global>
+  .calc-fab { position: fixed; right: 1.2rem; bottom: 1.2rem; z-index: 40; width: 52px; height: 52px; border-radius: 50%; border: 1px solid var(--line); background: var(--card); box-shadow: var(--shadow); font-size: 1.5rem; cursor: pointer; display: grid; place-items: center; transition: transform 0.12s; }
+  .calc-fab:hover { transform: scale(1.06); }
+  .calc { position: fixed; right: 1.2rem; bottom: 5rem; z-index: 45; width: 320px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 10px 40px rgba(20, 15, 50, 0.25); overflow: hidden; font-size: 0.95rem; }
+  .calc-head { display: flex; align-items: center; gap: 0.5rem; padding: 0.55rem 0.8rem; background: var(--bg-soft); cursor: move; user-select: none; touch-action: none; }
+  .calc-mode { font: inherit; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.05em; padding: 0.15em 0.55em; border-radius: 6px; border: 1px solid var(--line); background: var(--card); color: var(--accent); cursor: pointer; }
+  .calc-x { border: 0; background: none; color: var(--muted); font-size: 1rem; cursor: pointer; padding: 0.2rem 0.4rem; border-radius: 6px; }
+  .calc-x:hover { background: var(--card); color: var(--text); }
+  .calc-history { max-height: 96px; overflow-y: auto; padding: 0.35rem 0.8rem 0; font-family: var(--mono); font-size: 0.8rem; color: var(--muted); }
+  .calc-history div { cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: right; padding: 1px 0; }
+  .calc-history div:hover { color: var(--accent); }
+  .calc-display { padding: 0.3rem 0.8rem 0.6rem; }
+  .calc-display input { width: 100%; font-family: var(--mono); font-size: 1.15rem; text-align: right; border: 1px solid var(--line); border-radius: 10px; padding: 0.5rem 0.6rem; background: var(--bg); color: var(--text); }
+  .calc-display input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  .calc-preview { font-family: var(--mono); text-align: right; color: var(--muted); font-size: 0.85rem; min-height: 1.3em; margin-top: 0.2rem; }
+  .calc-keys { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; padding: 0 0.8rem 0.8rem; }
+  .calc-keys button { font: inherit; font-weight: 600; padding: 0.55rem 0; border-radius: 9px; border: 1px solid var(--line); background: var(--bg); color: var(--text); cursor: pointer; }
+  .calc-keys button:hover { border-color: var(--accent); }
+  .calc-keys button:active { transform: translateY(1px); }
+  .calc-keys .fn { background: var(--bg-soft); font-size: 0.85rem; }
+  .calc-keys .op { color: var(--accent); font-size: 1.05rem; }
+  .calc-keys .danger { color: var(--bad); }
+  .calc-keys .eq { background: var(--accent); border-color: var(--accent); color: #fff; font-size: 1.1rem; }
+  :root[data-theme='dark'] .calc-keys .eq { color: #14131c; }
+  .calc.second .calc-keys [data-k2] { color: var(--t-next); }
+  .calc-keys [data-k='2nd'].on { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+  @media (max-width: 560px) {
+    .calc { left: 0.5rem !important; right: 0.5rem !important; top: auto !important; bottom: 4.6rem !important; width: auto; }
+    .calc-fab { right: 0.9rem; bottom: 0.9rem; }
+  }
+  @media print { .calc, .calc-fab { display: none !important; } }
+</style>
+
+<script>
+  import { evalNumber } from '../scripts/numparse';
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const panel = $('calc');
+  const input = $<HTMLInputElement>('calc-in');
+  const preview = $('calc-preview');
+  const hist = $('calc-history');
+  const modeBtn = $('calc-mode');
+  const K = 'bts-calc';
+  const state: { deg: boolean; ans: number; history: string[]; pos?: { x: number; y: number } } = Object.assign(
+    { deg: false, ans: 0, history: [] },
+    JSON.parse(localStorage.getItem(K) || '{}'),
+  );
+  const persist = () => localStorage.setItem(K, JSON.stringify(state));
+  let second = false;
+
+  const fmt = (x: number) => {
+    if (Number.isInteger(x) && Math.abs(x) < 1e15) return String(x);
+    const s = x.toPrecision(12);
+    return s.includes('e') ? s.replace(/\.?0+e/, 'e') : s.replace(/\.?0+$/, '');
+  };
+  const evaluate = (src: string) => evalNumber(src, { deg: state.deg, vars: { ans: state.ans } });
+
+  function renderHistory() {
+    hist.innerHTML = '';
+    for (const h of state.history.slice(-12)) {
+      const d = document.createElement('div');
+      d.textContent = h;
+      d.title = 'Click to reuse the result';
+      d.onclick = () => { insertAtCursor(h.split(' = ').pop()!); };
+      hist.appendChild(d);
+    }
+    hist.scrollTop = hist.scrollHeight;
+  }
+  function renderMode() { modeBtn.textContent = state.deg ? 'DEG' : 'RAD'; }
+  function updatePreview() {
+    const v = input.value.trim();
+    if (!v) { preview.innerHTML = '&nbsp;'; return; }
+    const r = evaluate(v);
+    preview.textContent = r === null ? '…' : '= ' + fmt(r);
+  }
+  function insertAtCursor(text: string) {
+    const a = input.selectionStart ?? input.value.length, b = input.selectionEnd ?? a;
+    input.value = input.value.slice(0, a) + text + input.value.slice(b);
+    const p = a + text.length;
+    input.setSelectionRange(p, p);
+    input.focus();
+    updatePreview();
+  }
+  function equals() {
+    const src = input.value.trim();
+    if (!src) return;
+    const r = evaluate(src);
+    if (r === null) { preview.textContent = 'Error: check the expression'; return; }
+    state.ans = r;
+    state.history.push(`${src} = ${fmt(r)}`);
+    state.history = state.history.slice(-50);
+    persist();
+    renderHistory();
+    input.value = fmt(r);
+    input.setSelectionRange(input.value.length, input.value.length);
+    preview.innerHTML = '&nbsp;';
+  }
+
+  function open() {
+    panel.classList.remove('hidden');
+    if (state.pos && window.innerWidth > 560) {
+      const x = Math.min(Math.max(0, state.pos.x), window.innerWidth - 340);
+      const y = Math.min(Math.max(0, state.pos.y), window.innerHeight - 120);
+      Object.assign(panel.style, { left: x + 'px', top: y + 'px', right: 'auto', bottom: 'auto' });
+    }
+    input.focus();
+  }
+  const close = () => panel.classList.add('hidden');
+  $('calc-fab').addEventListener('click', () => (panel.classList.contains('hidden') ? open() : close()));
+  $('calc-close').addEventListener('click', close);
+  modeBtn.addEventListener('click', () => { state.deg = !state.deg; persist(); renderMode(); updatePreview(); });
+
+  $('calc-keys').addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest('button');
+    if (!b) return;
+    const k = (second && b.dataset.k2) || b.dataset.k!;
+    if (k === '=') equals();
+    else if (k === 'AC') { input.value = ''; updatePreview(); input.focus(); }
+    else if (k === 'DEL') {
+      const a = input.selectionStart ?? input.value.length, z = input.selectionEnd ?? a;
+      if (a !== z) input.value = input.value.slice(0, a) + input.value.slice(z);
+      else if (a > 0) { input.value = input.value.slice(0, a - 1) + input.value.slice(a); input.setSelectionRange(a - 1, a - 1); }
+      updatePreview(); input.focus();
+    } else if (k === '2nd') {
+      second = !second;
+      b.classList.toggle('on', second);
+      panel.classList.toggle('second', second);
+      panel.querySelectorAll<HTMLButtonElement>('[data-k2]').forEach((btn) => {
+        const labels: Record<string, [string, string]> = { 'sin(': ['sin', 'sin⁻¹'], 'cos(': ['cos', 'cos⁻¹'], 'tan(': ['tan', 'tan⁻¹'], 'ln(': ['ln', 'eˣ'], 'sqrt(': ['√', '∛'], '^2': ['x²', 'x³'], 'nCr(': ['nCr', 'nPr'], 'log10(': ['log₁₀', 'log₂'] };
+        const l = labels[btn.dataset.k!];
+        if (l) btn.textContent = l[second ? 1 : 0];
+      });
+    } else insertAtCursor(k);
+  });
+  input.addEventListener('input', updatePreview);
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === '=') { e.preventDefault(); equals(); }
+    if (e.key === 'Escape') close();
+  });
+
+  // drag to move (desktop)
+  const handle = $('calc-drag');
+  handle.addEventListener('pointerdown', (e) => {
+    if ((e.target as HTMLElement).closest('button') || window.innerWidth <= 560) return;
+    const r = panel.getBoundingClientRect();
+    const dx = e.clientX - r.left, dy = e.clientY - r.top;
+    handle.setPointerCapture(e.pointerId);
+    const move = (ev: PointerEvent) => {
+      const x = Math.min(Math.max(0, ev.clientX - dx), window.innerWidth - r.width);
+      const y = Math.min(Math.max(0, ev.clientY - dy), window.innerHeight - 60);
+      Object.assign(panel.style, { left: x + 'px', top: y + 'px', right: 'auto', bottom: 'auto' });
+      state.pos = { x, y };
+    };
+    const up = () => { handle.removeEventListener('pointermove', move); handle.removeEventListener('pointerup', up); persist(); };
+    handle.addEventListener('pointermove', move);
+    handle.addEventListener('pointerup', up);
+  });
+
+  renderMode();
+  renderHistory();
+</script>

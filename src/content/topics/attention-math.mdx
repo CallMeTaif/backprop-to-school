@@ -1,0 +1,453 @@
+---
+title: 'The Math of Attention'
+tier: next
+area: 'Deep Learning'
+order: 40
+summary: 'Softmax, dot-product similarity and scaled dot-product attention with every shape worked out: why we divide by the square root of the key dimension, how masks, heads and positional encodings work, and where the quadratic cost comes from.'
+minutes: 60
+prerequisites: [vectors-and-norms, matrices-and-transformations, random-variables-expectation-variance, numerical-stability]
+origins:
+  - term: 'Softmax $e^{z_i}/\sum_j e^{z_j}$'
+    era: '1868–1989'
+    name: 'A *soft* (smooth, differentiable) version of picking the maximum; strictly it softens the argmax, so some prefer the name *softargmax*. John Bridle popularized the name for neural network outputs around 1989–1990.'
+    story: 'The formula is much older than the name. It is the Boltzmann distribution of statistical physics (Ludwig Boltzmann from 1868, J. Willard Gibbs in 1902) and the multinomial logit model of choice (R. Duncan Luce, 1959; Daniel McFadden in the 1970s, Nobel Prize 2000). Bridle proposed it as the output layer of classification networks so that the outputs could be read as class probabilities.'
+  - term: 'Temperature $\operatorname{softmax}(z/T)$'
+    era: '1870s; 1983'
+    name: 'Borrowed from physics: in the Boltzmann factor $e^{-E/kT}$ a higher temperature makes states more equally likely, exactly as dividing logits by a larger $T$ flattens a softmax.'
+    story: 'Machine learning took the analogy literally in simulated annealing (Scott Kirkpatrick, Daniel Gelatt and Mario Vecchi, 1983), which slowly lowers a temperature to find good optima, and in Boltzmann machines (Geoffrey Hinton and Terrence Sejnowski, 1980s). Hinton, Oriol Vinyals and Jeff Dean used a raised temperature for knowledge distillation in 2015, and the same knob now controls how adventurous text generation is.'
+  - term: 'Attention'
+    era: '2014'
+    name: 'A metaphor from psychology: like human selective attention, the model focuses on the parts of the input most relevant to what it is producing right now.'
+    story: 'Dzmitry Bahdanau, Kyunghyun Cho and Yoshua Bengio introduced it for machine translation in 2014 (published at ICLR 2015): instead of squeezing a sentence into one vector, the decoder takes a softmax over all encoder states to decide where to look, learning to align and translate jointly. Minh-Thang Luong and colleagues studied simpler dot-product scores in 2015, and Alex Graves had used a related soft window for handwriting generation in 2013.'
+  - term: 'Scaled dot-product and multi-head attention $\operatorname{softmax}(QK^\top/\sqrt{d_k})V$'
+    era: '2017'
+    name: 'Named for its parts: dot-product scores, *scaled* by $1/\sqrt{d_k}$, with several *heads* run in parallel. The architecture built from it was named the *Transformer*.'
+    story: 'Ashish Vaswani, Noam Shazeer, Niki Parmar, Jakob Uszkoreit, Llion Jones, Aidan Gomez, Łukasz Kaiser and Illia Polosukhin, at Google, introduced it in "Attention Is All You Need" (2017), dropping recurrence entirely. The paper gave the $\sqrt{d_k}$ variance argument, multi-head attention and sinusoidal positional encodings. Its title is widely read as a nod to the Beatles song "All You Need Is Love", and the Transformer now underlies most large language models.'
+  - term: 'Rotary position embedding (RoPE)'
+    era: '2021'
+    name: '*Rotary* because it encodes position by rotating each pair of query and key coordinates through an angle proportional to the position.'
+    story: 'Jianlin Su and colleagues introduced it in the RoFormer paper (2021), using the fact that rotations make dot products depend only on relative offsets. Treating each coordinate pair as a complex number, the rotation is multiplication by $e^{i p\omega}$, which rests on Euler''s formula. It was quickly adopted by open large language models such as GPT-NeoX and LLaMA.'
+  - term: 'FlashAttention'
+    era: '2022'
+    name: 'The name advertises speed: it computes exact attention faster by never writing the full $n \times n$ score matrix to slow GPU memory.'
+    story: 'Tri Dao, Daniel Fu, Stefano Ermon, Atri Rudra and Christopher Ré introduced it in 2022. It processes keys and values in tiles, keeping a running maximum and running sum so the softmax stays numerically stable block by block, building on earlier online-softmax tricks. The extra memory grows only linearly in sequence length, although the work is still $O(n^2 d)$.'
+realLife:
+  - icon: '🌡️'
+    title: 'Smoothing a noisy temperature record'
+    text: 'Statisticians have long smoothed noisy series with kernel smoothing: the estimate at day $x$ is $\sum_i w_i y_i$ with $w_i \propto e^{-(x - x_i)^2/(2h^2)}$, which is a softmax over negative squared distances. Attention is the same similarity-weighted average; the difference is that its similarity is a learned dot product.'
+  - icon: '🎬'
+    title: 'Recommendations by similarity'
+    text: 'Classic "people who liked this also liked" recommenders predict your rating of a new film as a similarity-weighted average of your past ratings. Similarities $0.9$ and $0.3$ to films you rated 5 and 2 give $(0.9 \cdot 5 + 0.3 \cdot 2)/1.2 = 4.25$: a soft lookup, like attention with fixed rather than learned similarities.'
+  - icon: '🚆'
+    title: 'Forecasting how commuters travel'
+    text: 'Transport planners model the chance that a commuter picks car, bus or train with the multinomial logit model, $P(i) = e^{V_i}/\sum_j e^{V_j}$, where $V_i$ scores each option''s appeal. That is exactly a softmax: appeal scores $(1, 0, 0)$ give probabilities of about $(0.58, 0.21, 0.21)$.'
+  - icon: '🔥'
+    title: 'Where "temperature" comes from'
+    text: 'In physics, a system in equilibrium is in a state with energy $E_i$ with probability proportional to $e^{-E_i/kT}$: a softmax of $-E_i/kT$. For two states one energy unit apart, $kT = 1$ gives $(0.73, 0.27)$ and $kT = 2$ gives $(0.62, 0.38)$; heating flattens the distribution, just like raising the softmax temperature.'
+flashcards:
+  - front: 'Softmax of $z \in \mathbb{R}^n$'
+    back: '$\operatorname{softmax}(z)_i = \dfrac{e^{z_i}}{\sum_j e^{z_j}}$: positive entries that sum to $1$, order-preserving.'
+  - front: 'Shift invariance of softmax'
+    back: '$\operatorname{softmax}(z + c\mathbf 1) = \operatorname{softmax}(z)$ for any scalar $c$. Subtracting $\max_i z_i$ before exponentiating is therefore free and prevents overflow.'
+  - front: 'Softmax with temperature $T$'
+    back: '$\operatorname{softmax}(z/T)$. As $T \to 0$ it approaches a one-hot vector on the argmax (if the maximum is unique); as $T \to \infty$ it approaches uniform.'
+  - front: 'Scaled dot-product attention'
+    back: '$\operatorname{Attention}(Q, K, V) = \operatorname{softmax}\!\left(\dfrac{QK^\top}{\sqrt{d_k}}\right)V$, softmax applied to each row (over the keys).'
+  - front: 'Shapes in attention'
+    back: '$Q$: $n \times d_k$, $K$: $m \times d_k$, $V$: $m \times d_v$. Scores and weights: $n \times m$. Output: $n \times d_v$, one row per query.'
+  - front: 'Why divide by $\sqrt{d_k}$?'
+    back: 'If $q, k$ have independent zero-mean, unit-variance entries, $\operatorname{Var}(q^\top k) = d_k$. Dividing by $\sqrt{d_k}$ keeps the logits at unit variance so the softmax doesn''t saturate and its gradients don''t vanish.'
+  - front: 'Causal mask'
+    back: 'Set score $(i, j)$ to $-\infty$ for $j > i$ before the softmax, so position $i$ only attends to positions $1, \dots, i$. Those weights become exactly $0$.'
+  - front: 'Multi-head attention'
+    back: 'Run $h$ attentions in parallel on learned projections $QW_i^Q, KW_i^K, VW_i^V$ (usually $d_k = d_{\text{model}}/h$), concatenate the outputs and multiply by $W^O$.'
+  - front: 'RoPE in one sentence'
+    back: 'Rotate each 2-D pair of query/key coordinates by an angle proportional to the position, $R_m q$ and $R_n k$; then $(R_m q)^\top (R_n k) = q^\top R_{n-m} k$ depends only on the offset $n - m$.'
+  - front: 'Cost of self-attention on a length-$n$ sequence'
+    back: 'Time $O(n^2 d)$ and memory $O(n^2)$ per head for the score matrix. Doubling the context length quadruples both.'
+quiz:
+  - q: 'For any vector $z$ and scalar $c$, $\operatorname{softmax}(z + c\mathbf 1)$ equals…'
+    choices: ['$e^{c}\operatorname{softmax}(z)$', '$\operatorname{softmax}(z) + c$', '$\operatorname{softmax}(z)$', '$\operatorname{softmax}(cz)$']
+    answer: 2
+    explain: 'The common factor $e^{c}$ appears in every numerator and in the denominator, so it cancels. Multiplying by $c$ (not adding) is what changes the distribution: that is temperature.'
+  - q: 'A query and a key in $\mathbb{R}^{64}$ have independent entries with mean $0$ and variance $1$. What is the standard deviation of the unscaled dot product $q^\top k$?'
+    numeric: 8
+    explain: '$\operatorname{Var}(q^\top k) = \sum_{i=1}^{64} \operatorname{Var}(q_i k_i) = 64 \cdot 1 = 64$, so the standard deviation is $8$. Dividing by $\sqrt{64} = 8$ brings it back to $1$.'
+  - q: '$Q$ is $10 \times 64$, $K$ is $20 \times 64$ and $V$ is $20 \times 32$. What is the shape of $\operatorname{softmax}(QK^\top/\sqrt{64})V$?'
+    choices: ['$10 \times 32$', '$20 \times 32$', '$10 \times 20$', '$10 \times 64$']
+    answer: 0
+    explain: '$QK^\top$ is $10 \times 20$ (one row of key scores per query), and multiplying by the $20 \times 32$ matrix $V$ gives $10 \times 32$: one $d_v$-dimensional output per query.'
+  - q: 'With a causal mask on a sequence of length $5$, how many (query, key) pairs get a nonzero attention weight?'
+    numeric: 15
+    explain: 'Position $i$ attends to positions $1, \dots, i$, so the count is $1 + 2 + 3 + 4 + 5 = 15 = n(n+1)/2$: the lower triangle including the diagonal.'
+  - q: 'As the temperature $T \to 0^+$, $\operatorname{softmax}(z/T)$ for a vector $z$ with a unique maximum approaches…'
+    choices: ['the uniform distribution', '$z / \sum_i z_i$', 'a vector of zeros', 'a one-hot vector on the largest entry of $z$']
+    answer: 3
+    explain: 'Dividing by a tiny $T$ stretches the gaps between logits, so the largest one dominates exponentially. Large $T$ does the opposite and flattens toward uniform.'
+  - q: 'What is the second entry of $\operatorname{softmax}\big((0, \ln 3)\big)$?'
+    numeric: 0.75
+    explain: 'The exponentials are $e^{0} = 1$ and $e^{\ln 3} = 3$, so the softmax is $(1/4, 3/4)$.'
+  - q: 'You double the sequence length $n$ while keeping $d$ fixed. Roughly how does the cost of computing $QK^\top$ for self-attention change?'
+    choices: ['It doubles', 'It quadruples', 'It stays the same', 'It grows by a factor of $\sqrt 2$']
+    answer: 1
+    explain: '$QK^\top$ is an $n \times n$ matrix and each entry costs $O(d)$, so the cost is $O(n^2 d)$. Doubling $n$ multiplies it by $4$, and the same holds for the memory of the score matrix.'
+exercises:
+  - id: causal-attention
+    title: 'Scaled dot-product attention with a causal mask'
+    prompt: 'Implement `attention(Q, K, V, causal=False)` returning `(out, weights)`, where `weights = softmax(Q @ K.T / sqrt(d_k))` row by row and `out = weights @ V`. When `causal=True` (assume `Q` and `K` have the same number of rows), set the scores with column index greater than the row index to `-np.inf` before the softmax. Subtract the row maximum inside the softmax for stability.'
+    starter: |
+      import numpy as np
+
+      def attention(Q, K, V, causal=False):
+          d_k = Q.shape[-1]
+          # TODO: scores = Q K^T / sqrt(d_k); optionally mask; stable row softmax; weights @ V
+          pass
+
+      rng = np.random.default_rng(0)
+      X = rng.normal(size=(4, 8))
+      print(attention(X, X, X, causal=True))
+    solution: |
+      import numpy as np
+
+      def attention(Q, K, V, causal=False):
+          d_k = Q.shape[-1]
+          scores = Q @ K.T / np.sqrt(d_k)
+          if causal:
+              n, m = scores.shape
+              mask = np.triu(np.ones((n, m), dtype=bool), k=1)
+              scores = np.where(mask, -np.inf, scores)
+          scores = scores - scores.max(axis=1, keepdims=True)
+          w = np.exp(scores)
+          w = w / w.sum(axis=1, keepdims=True)
+          return w @ V, w
+
+      rng = np.random.default_rng(0)
+      X = rng.normal(size=(4, 8))
+      print(attention(X, X, X, causal=True))
+    test: |
+      import numpy as np
+      rng = np.random.default_rng(0)
+      Q = rng.normal(size=(4, 8)); K = rng.normal(size=(6, 8)); V = rng.normal(size=(6, 3))
+      res = attention(Q, K, V)
+      assert res is not None, "return (out, weights)"
+      out, w = res
+      assert out.shape == (4, 3) and w.shape == (4, 6), f"wrong shapes {out.shape}, {w.shape}"
+      assert np.allclose(w.sum(axis=1), 1), "each row of weights must sum to 1"
+      def loop_attention(Q, K, V, causal):
+          n, d = Q.shape
+          o = np.zeros((n, V.shape[1]))
+          for i in range(n):
+              last = i + 1 if causal else K.shape[0]
+              s = np.array([Q[i] @ K[j] / np.sqrt(d) for j in range(last)])
+              a = np.exp(s - s.max()); a = a / a.sum()
+              for j in range(last):
+                  o[i] += a[j] * V[j]
+          return o
+      assert np.allclose(out, loop_attention(Q, K, V, False)), "does not match the loop implementation"
+      X = rng.normal(size=(5, 8)); Vx = rng.normal(size=(5, 2))
+      out_c, w_c = attention(X, X, Vx, causal=True)
+      assert np.allclose(np.triu(w_c, 1), 0), "causal: weights above the diagonal must be exactly 0"
+      assert np.allclose(w_c.sum(axis=1), 1), "causal: rows must still sum to 1"
+      assert np.allclose(out_c[0], Vx[0]), "causal: the first position can only attend to itself"
+      assert np.allclose(out_c, loop_attention(X, X, Vx, True)), "causal output does not match the loop implementation"
+      big, wb = attention(100 * Q, K, V)
+      assert np.all(np.isfinite(big)), "softmax overflowed: subtract the row max before exp"
+  - id: rope
+    title: 'Rotary position embeddings'
+    prompt: 'Implement `apply_rope(x, pos, base=10000.0)` for a 1-D vector `x` of even length $d$. For each pair $i = 0, \dots, d/2 - 1$, rotate $(x_{2i}, x_{2i+1})$ by the angle $\theta_i = \text{pos} \cdot \text{base}^{-2i/d}$, giving $(x_{2i}\cos\theta_i - x_{2i+1}\sin\theta_i,\ x_{2i}\sin\theta_i + x_{2i+1}\cos\theta_i)$. Return the rotated vector. The tests check that the dot product of a rotated query and key depends only on their relative position.'
+    starter: |
+      import numpy as np
+
+      def apply_rope(x, pos, base=10000.0):
+          d = x.shape[0]
+          # TODO: angles theta_i = pos * base**(-2i/d); rotate pairs (x[2i], x[2i+1])
+          pass
+    solution: |
+      import numpy as np
+
+      def apply_rope(x, pos, base=10000.0):
+          d = x.shape[0]
+          i = np.arange(d // 2)
+          theta = pos * base ** (-2.0 * i / d)
+          c, s = np.cos(theta), np.sin(theta)
+          x0, x1 = x[0::2], x[1::2]
+          out = np.empty_like(x, dtype=float)
+          out[0::2] = x0 * c - x1 * s
+          out[1::2] = x0 * s + x1 * c
+          return out
+    test: |
+      import numpy as np
+      r = apply_rope(np.array([1.0, 0.0]), 1)
+      assert r is not None, "return the rotated vector"
+      assert np.allclose(r, [np.cos(1), np.sin(1)]), f"d=2, pos=1 should rotate (1,0) by 1 radian, got {r}"
+      rng = np.random.default_rng(0)
+      q = rng.normal(size=16); k = rng.normal(size=16)
+      assert np.allclose(apply_rope(q, 0), q), "position 0 must leave the vector unchanged"
+      assert np.isclose(np.linalg.norm(apply_rope(q, 37)), np.linalg.norm(q)), "a rotation must preserve the norm"
+      a = apply_rope(q, 5) @ apply_rope(k, 2)
+      b = apply_rope(q, 105) @ apply_rope(k, 102)
+      c = apply_rope(q, 5) @ apply_rope(k, 3)
+      assert np.isclose(a, b), "the score must depend only on the offset between positions"
+      assert not np.isclose(a, c), "different offsets should give different scores"
+---
+
+## The big picture
+
+Attention is a **soft, differentiable dictionary lookup**. Each position asks a question (a *query*), every position advertises what it contains (a *key*), and the answer is a weighted average of the positions' *values*, with weights given by how well the query matches each key. There is no hard "pick one": the softmax turns similarity scores into a probability distribution, so the whole operation is smooth and trainable by gradient descent.
+
+The formula fits on one line, but nearly every symbol in it hides a design decision: why a dot product, why a softmax, why that square root, why several heads, and where positions come in. This page walks through each one with the shapes written out, because shape bugs and scaling bugs are exactly where attention implementations go wrong.
+
+## Recap
+
+### Softmax
+
+$$
+\operatorname{softmax}(z)_i = \frac{e^{z_i}}{\sum_{j=1}^n e^{z_j}} .
+$$
+
+It maps any real vector to a probability vector (positive entries summing to $1$) and preserves the order of the entries. Three properties do most of the work:
+
+- **Shift invariance**: $\operatorname{softmax}(z + c\mathbf 1) = \operatorname{softmax}(z)$. Only differences between logits matter, so implementations subtract $\max_i z_i$ to avoid overflow in $e^{z_i}$.
+- **Temperature**: $\operatorname{softmax}(z/T)$ is sharper for $T$ below $1$ (approaching one-hot on the argmax as $T \to 0$) and flatter for $T$ above $1$ (approaching uniform as $T \to \infty$). Scaling the logits *is* changing the temperature.
+- **Saturation**: when one logit is far above the rest, the output is nearly one-hot and its gradient is nearly zero (see the deep dive on the Jacobian).
+
+### Dot-product similarity
+
+$q^\top k = \lVert q\rVert \lVert k\rVert \cos\theta$ is large when the vectors point the same way. It is cheap (one matrix multiply scores every query against every key) and, after learned projections, flexible enough to express "which positions are relevant to this one".
+
+### Scaled dot-product attention
+
+<KeyIdea title="Scaled dot-product attention">
+Stack queries, keys and values as rows: $Q \in \mathbb{R}^{n \times d_k}$, $K \in \mathbb{R}^{m \times d_k}$, $V \in \mathbb{R}^{m \times d_v}$. Then
+
+$$
+\operatorname{Attention}(Q, K, V) = \underbrace{\operatorname{softmax}\!\left(\frac{QK^\top}{\sqrt{d_k}}\right)}_{n \times m \text{ weights } A} V \ \in \mathbb{R}^{n \times d_v},
+$$
+
+with the softmax applied to each **row**. Row $i$ of the output is $\sum_j A_{ij} v_j$: a convex combination of the value vectors, weighted by how well query $i$ matches each key.
+</KeyIdea>
+
+| Object | Shape | Meaning |
+|---|---|---|
+| $Q$ | $n \times d_k$ | one query per output position |
+| $K$ | $m \times d_k$ | one key per input position |
+| $V$ | $m \times d_v$ | one value per input position |
+| $QK^\top/\sqrt{d_k}$ | $n \times m$ | score of every query against every key |
+| $A$ (after row softmax) | $n \times m$ | each row sums to $1$ |
+| $AV$ | $n \times d_v$ | one output vector per query |
+
+In **self-attention** all three come from the same sequence $X \in \mathbb{R}^{n \times d_{\text{model}}}$: $Q = XW^Q$, $K = XW^K$, $V = XW^V$, so $m = n$. In **cross-attention** (e.g. a decoder reading an encoder) the queries come from one sequence and the keys and values from another.
+
+**Why $\sqrt{d_k}$.** If the entries of $q$ and $k$ are roughly independent with mean $0$ and variance $1$, then $q^\top k$ has mean $0$ and variance $d_k$. With $d_k = 64$ the raw scores have standard deviation $8$, which pushes the softmax deep into saturation where gradients vanish. Dividing by $\sqrt{d_k}$ restores unit variance at initialization. The derivation is in the first deep dive below.
+
+### Masking
+
+To forbid query $i$ from looking at key $j$, add $-\infty$ to score $(i, j)$ before the softmax; $e^{-\infty} = 0$, so that weight is exactly zero and the remaining weights renormalize. A **causal mask** blocks every $j > i$, so a language model's prediction at position $i$ can only use positions $1, \dots, i$. That is what lets a decoder be trained on all positions of a sequence in parallel without peeking at the answer. **Padding masks** do the same for padded positions in a batch.
+
+### Multi-head attention
+
+One softmax produces one weighting per query, which can only focus on one "kind" of relationship. Multi-head attention runs $h$ attentions in parallel on different learned projections:
+
+$$
+\text{head}_i = \operatorname{Attention}(XW_i^Q, XW_i^K, XW_i^V), \qquad \operatorname{MHA}(X) = [\text{head}_1, \dots, \text{head}_h]\, W^O .
+$$
+
+Usually $d_k = d_v = d_{\text{model}}/h$, so the total cost matches a single full-width head. The four projection matrices add up to $4 d_{\text{model}}^2$ parameters (ignoring biases), independent of $h$.
+
+### Positional information
+
+Without positions, self-attention is **permutation equivariant**: shuffle the input rows and the output rows shuffle the same way. Word order is invisible. Two standard fixes:
+
+- **Sinusoidal encodings** add a fixed vector to each input embedding: $\text{PE}(p, 2i) = \sin(p\,\omega_i)$ and $\text{PE}(p, 2i+1) = \cos(p\,\omega_i)$ with frequencies $\omega_i = 10000^{-2i/d}$. Each pair of coordinates is a point on a circle turning at its own speed, like the hands of a clock.
+- **Rotary embeddings (RoPE)** instead *rotate* each 2-D pair of query and key coordinates by an angle $p\,\omega_i$ that grows with the position $p$. Rotations preserve norms, and because $R_m^\top R_n = R_{n-m}$, the score $(R_m q)^\top (R_n k)$ depends only on the **relative** offset $n - m$.
+
+### Cost
+
+For self-attention on $n$ tokens with head size $d$: computing $QK^\top$ costs about $n^2 d$ multiply-adds, and so does $AV$. The score matrix has $n^2$ entries per head. So time is $O(n^2 d)$ and memory is $O(n^2)$ per head per layer, which is the main obstacle to long contexts. Memory-efficient kernels such as FlashAttention avoid storing the $n \times n$ matrix but still do $O(n^2 d)$ work.
+
+**Facts worth memorizing**
+
+| Fact | Formula |
+|---|---|
+| Shift invariance | $\operatorname{softmax}(z + c\mathbf 1) = \operatorname{softmax}(z)$ |
+| Softmax Jacobian | $\partial s_i/\partial z_j = s_i(\delta_{ij} - s_j)$ |
+| Attention | $\operatorname{softmax}(QK^\top/\sqrt{d_k})\,V$ |
+| Score variance (unscaled) | $\operatorname{Var}(q^\top k) = d_k$ |
+| Head size | $d_k = d_{\text{model}}/h$ |
+| MHA parameters | $4 d_{\text{model}}^2$ (no biases) |
+| Causal pairs | $n(n+1)/2$ |
+| Self-attention cost | $O(n^2 d)$ time, $O(n^2)$ memory per head |
+
+<Pitfall title="Softmax over the wrong axis">
+The softmax runs over the **keys** (the last axis of the $n \times m$ score matrix), so each *row* sums to $1$. Normalizing over queries instead (axis 0) still produces numbers between $0$ and $1$ and trains without crashing, but it computes something else. A quick check: `weights.sum(axis=-1)` should be all ones.
+</Pitfall>
+
+<Pitfall title="Fully masked rows produce NaN">
+If every key in a row is masked (for instance a padding query in a batch), the row is all $-\infty$, the max-subtraction gives $-\infty - (-\infty)$, and the result is `NaN`, which then spreads through the backward pass. Use a large finite negative number such as $-10^9$ instead of $-\infty$, or make sure each query can see at least one key.
+</Pitfall>
+
+## Worked examples
+
+<Example title="Softmax by hand: shift and temperature">
+Take $z = (2, 1, 0)$. The exponentials are $e^2 \approx 7.389$, $e^1 \approx 2.718$, $e^0 = 1$, summing to $11.107$:
+
+$$
+\operatorname{softmax}(z) \approx (0.665,\ 0.245,\ 0.090).
+$$
+
+- **Shift**: $z + 100 = (102, 101, 100)$ gives exactly the same answer. Computing $e^{102}$ directly is fine in float64, but $e^{1000}$ overflows; subtracting the max turns any input into one whose largest logit is $0$.
+- **Temperature $T = 2$**: $z/2 = (1, 0.5, 0)$ gives $\approx (0.506,\ 0.307,\ 0.186)$, flatter.
+- **Temperature $T = 0.5$**: $2z = (4, 2, 0)$ gives $\approx (0.867,\ 0.117,\ 0.016)$, sharper.
+</Example>
+
+<Example title="One query through attention, with shapes">
+Let $d_k = 4$ (so $\sqrt{d_k} = 2$), one query $q = (1, 0, 1, 0)$, three keys and three 2-D values:
+
+$$
+K = \begin{bmatrix} 1 & 0 & 1 & 0 \\ 0 & 1 & 0 & 1 \\ 1 & 1 & 1 & 1 \end{bmatrix}, \qquad V = \begin{bmatrix} 1 & 0 \\ 0 & 1 \\ 1 & 1 \end{bmatrix}.
+$$
+
+Shapes: $q$ is $1 \times 4$, $K$ is $3 \times 4$, $V$ is $3 \times 2$, so the scores are $1 \times 3$ and the output is $1 \times 2$.
+
+1. Scores: $qK^\top = (2, 0, 2)$; scaled: $(1, 0, 1)$.
+2. Weights: $\operatorname{softmax}(1, 0, 1) = \left(\frac{e}{2e+1}, \frac{1}{2e+1}, \frac{e}{2e+1}\right) \approx (0.422,\ 0.155,\ 0.422)$.
+3. Output: $0.422\,(1,0) + 0.155\,(0,1) + 0.422\,(1,1) \approx (0.845,\ 0.578)$.
+
+Keys 1 and 3 match the query equally well, so they share most of the weight; key 2 is orthogonal to $q$ but still gets a little, because softmax never assigns exactly zero.
+</Example>
+
+<Example title="A causal mask on three tokens">
+Suppose the scaled scores are $S = \begin{bmatrix} 1 & 0 & 0 \\ 1 & 2 & 0 \\ 0 & 1 & 1 \end{bmatrix}$. The causal mask replaces the entries above the diagonal with $-\infty$:
+
+$$
+\begin{bmatrix} 1 & -\infty & -\infty \\ 1 & 2 & -\infty \\ 0 & 1 & 1 \end{bmatrix} \ \xrightarrow{\text{row softmax}}\ \begin{bmatrix} 1 & 0 & 0 \\ 0.269 & 0.731 & 0 \\ 0.155 & 0.422 & 0.422 \end{bmatrix}.
+$$
+
+Row 1 can only see itself, so its weight is $1$ and its output is exactly $v_1$. Row 2 is a two-way softmax of $(1, 2)$: $\left(\frac{1}{1+e}, \frac{e}{1+e}\right)$. Row 3 sees everything. Note that the $0$ scores above the diagonal would have received real weight without the mask.
+</Example>
+
+## Where it shows up in ML
+
+<MLConnection>
+- **Transformers** (GPT-style decoders, BERT-style encoders, encoder–decoder translation models) are stacks of multi-head attention plus feed-forward layers. Decoders use causal self-attention; encoders use unmasked self-attention; encoder–decoder models add cross-attention.
+- **Vision transformers** cut an image into patches, treat each patch as a token, and run the same attention. Their cost is quadratic in the number of patches, which is why patch size matters.
+- **Sampling temperature** in language models is literally the softmax temperature applied to the output logits: low $T$ gives near-greedy, repetitive text; high $T$ gives diverse, riskier text. Knowledge distillation also softens teacher logits with a temperature.
+- **Long-context engineering** is a fight with $O(n^2)$: FlashAttention (exact, memory-efficient tiling), sliding-window and sparse attention, and the KV cache, which stores past keys and values so that generating each new token costs $O(n d)$ instead of recomputing everything.
+- **RoPE** is the positional scheme in many open LLMs; context-extension tricks work by rescaling its rotation frequencies.
+- **Contrastive learning** (e.g. CLIP) uses the same ingredients, dot-product similarities divided by a temperature and fed to a softmax, to match images with captions.
+</MLConnection>
+
+## Going deeper
+
+<DeepDive title="Deriving the score variance, and why saturation kills gradients">
+Assume the components $q_i, k_i$ are all independent with mean $0$ and variance $1$. Each product has
+
+$$
+\mathbb{E}[q_i k_i] = \mathbb{E}[q_i]\,\mathbb{E}[k_i] = 0, \qquad \operatorname{Var}(q_i k_i) = \mathbb{E}[q_i^2 k_i^2] - 0 = \mathbb{E}[q_i^2]\,\mathbb{E}[k_i^2] = 1 .
+$$
+
+The $d_k$ products are independent, so their variances add:
+
+$$
+\operatorname{Var}(q^\top k) = \sum_{i=1}^{d_k} \operatorname{Var}(q_i k_i) = d_k, \qquad \operatorname{Var}\!\left(\frac{q^\top k}{\sqrt{d_k}}\right) = 1 .
+$$
+
+Why does large variance hurt? The softmax Jacobian is
+
+$$
+\frac{\partial s_i}{\partial z_j} = s_i(\delta_{ij} - s_j), \qquad \text{i.e.}\quad J = \operatorname{diag}(s) - s s^\top .
+$$
+
+If one weight $s_k$ is close to $1$ and the rest are close to $0$, every entry of $J$ is close to $0$: $s_k(1 - s_k) \approx 0$ and $s_i s_j \approx 0$. Almost no gradient flows back to the queries and keys. With $d_k = 256$, unscaled logits have standard deviation $16$, and a gap of $16$ between two logits already gives weights of about $(0.9999999, 0.0000001)$. With the scaling the same gap would be $1$, giving $(0.731, 0.269)$, which is a healthy regime for learning.
+
+(Note also that $J\mathbf 1 = s - s(s^\top\mathbf 1) = 0$: moving all logits together changes nothing, which is shift invariance in derivative form.)
+</DeepDive>
+
+<DeepDive title="Why sinusoidal encodings make relative positions linear">
+Fix one frequency $\omega$ and look at the pair $\big(\sin(p\omega), \cos(p\omega)\big)$. By the angle-addition formulas,
+
+$$
+\begin{bmatrix} \sin((p+k)\omega) \\ \cos((p+k)\omega) \end{bmatrix} = \begin{bmatrix} \cos(k\omega) & \sin(k\omega) \\ -\sin(k\omega) & \cos(k\omega) \end{bmatrix} \begin{bmatrix} \sin(p\omega) \\ \cos(p\omega) \end{bmatrix}.
+$$
+
+The matrix depends on the offset $k$ but **not** on $p$. So the encoding of position $p + k$ is a fixed linear map (a block-diagonal rotation) applied to the encoding of position $p$, for every $p$. A model can therefore learn "look three tokens back" with linear projections. The geometric range of frequencies, from $1$ down to $1/10000$, gives each position a unique code (fast pairs resolve nearby positions, slow pairs distinguish distant ones), much like the digits of a number in different bases.
+
+RoPE takes the idea one step further: rather than adding these rotations to the input and hoping the projections keep them, it applies the rotation to $q$ and $k$ directly at every layer, which builds the relative-offset property into the score itself (see the challenge problem).
+</DeepDive>
+
+## Practice problems
+
+<Problem level="warm-up">
+Compute $\operatorname{softmax}(3, 3, 3, 3)$. Does the answer change if you use temperature $T = 10$?
+
+<Solution>
+All logits are equal, so each weight is $e^3/(4e^3) = 1/4$. Temperature rescales the logits to $(0.3, 0.3, 0.3, 0.3)$, still all equal, so the answer stays $(0.25, 0.25, 0.25, 0.25)$. Equal logits always give the uniform distribution.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Prove that $\operatorname{softmax}(z + c\mathbf 1) = \operatorname{softmax}(z)$, then use it to evaluate $\operatorname{softmax}(1000, 999)$ without overflow.
+
+<Hint>Factor $e^c$ out of the numerator and the denominator.</Hint>
+<Solution>
+$$
+\frac{e^{z_i + c}}{\sum_j e^{z_j + c}} = \frac{e^{c}e^{z_i}}{e^{c}\sum_j e^{z_j}} = \frac{e^{z_i}}{\sum_j e^{z_j}} .
+$$
+
+Subtract the max, $1000$: $\operatorname{softmax}(0, -1) = \left(\frac{1}{1 + e^{-1}}, \frac{e^{-1}}{1 + e^{-1}}\right) \approx (0.731,\ 0.269)$. Computing $e^{1000}$ directly would overflow to `inf` and give `inf/inf = NaN`.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+A multi-head self-attention layer has $d_{\text{model}} = 512$ and $h = 8$ heads, and processes a batch of $B = 8$ sequences of length $n = 128$.
+
+1. What is the head size $d_k$?
+2. What is the shape of the attention-weight tensor (batch, heads, queries, keys)?
+3. How many parameters do $W^Q, W^K, W^V, W^O$ have in total (no biases)?
+
+<Solution>
+1. $d_k = 512/8 = 64$.
+2. $(8, 8, 128, 128)$: for every sequence and every head, a $128 \times 128$ matrix whose rows sum to $1$. That is $1{,}048{,}576$ numbers.
+3. Each projection is $512 \times 512$ (the eight per-head $512 \times 64$ matrices stacked side by side), so $4 \cdot 512^2 = 1{,}048{,}576$ parameters. The count does not depend on $h$.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+A model has $16$ heads and stores attention weights in 16-bit floats (2 bytes each). How much memory does one layer's attention-weight tensor take for a single sequence of length $n = 8192$? What happens at $n = 16384$?
+
+<Solution>
+$n^2 \cdot h \cdot 2 = 8192^2 \cdot 16 \cdot 2 = 2{,}147{,}483{,}648$ bytes $= 2$ GiB, for one layer and one sequence. Doubling $n$ multiplies this by $4$, giving $8$ GiB. This quadratic growth is why long-context training relies on kernels that never materialize the full matrix.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Suppose all $m$ keys are identical: $k_1 = \dots = k_m = k$. Show that the attention output is the same for every query, and find it.
+
+<Hint>What do the scores in one row look like?</Hint>
+<Solution>
+For any query $q$, every score in its row equals $q^\top k/\sqrt{d_k}$. A softmax of equal logits is uniform, so every weight is $1/m$ and the output is $\frac1m \sum_j v_j$, the mean of the values, regardless of $q$. Attention can only discriminate between positions through differences between their keys.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+With $d_k = 256$ and unit-variance, independent query and key entries, what is the standard deviation of an unscaled score? If one key scores $16$ above another, what weight does a two-way softmax give the higher one, with and without the $1/\sqrt{d_k}$ scaling?
+
+<Solution>
+The standard deviation is $\sqrt{256} = 16$, so a gap of $16$ is just one standard deviation: entirely typical. Unscaled: $\frac{1}{1 + e^{-16}} \approx 0.99999989$, essentially one-hot with a vanishing gradient. Scaled by $1/16$ the gap becomes $1$: $\frac{1}{1 + e^{-1}} \approx 0.731$.
+</Solution>
+</Problem>
+
+<Problem level="challenge">
+In 2-D, RoPE maps a query at position $m$ to $R_m q$ and a key at position $n$ to $R_n k$, where $R_p = \begin{bmatrix} \cos p\omega & -\sin p\omega \\ \sin p\omega & \cos p\omega \end{bmatrix}$. Prove that $(R_m q)^\top (R_n k) = q^\top R_{n-m}\, k$, so the score depends only on the offset $n - m$. Why does the same hold in $d$ dimensions?
+
+<Hint>Rotations satisfy $R_a^\top = R_{-a}$ and $R_a R_b = R_{a+b}$.</Hint>
+<Solution>
+$$
+(R_m q)^\top (R_n k) = q^\top R_m^\top R_n\, k = q^\top R_{-m} R_n\, k = q^\top R_{n-m}\, k .
+$$
+
+$R_m^\top = R_{-m}$ because the transpose of a rotation is the rotation by the opposite angle, and $R_{-m}R_n = R_{n-m}$ because rotating by $n\omega$ and then by $-m\omega$ is rotating by $(n-m)\omega$. Shifting both positions by the same amount leaves $n - m$ and therefore the score unchanged.
+
+In $d$ dimensions RoPE uses a block-diagonal matrix of $d/2$ such $2 \times 2$ rotations with frequencies $\omega_i$. Block-diagonal matrices multiply block by block, so the same identity holds in each block, and the score is a sum of per-block terms that each depend only on $n - m$. Rotations also preserve $\lVert q\rVert$ and $\lVert k\rVert$, so RoPE changes angles but never the scale of the scores.
+</Solution>
+</Problem>

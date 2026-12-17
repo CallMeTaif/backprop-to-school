@@ -1,0 +1,433 @@
+---
+title: 'Sequences, Series & Summation'
+tier: foundations
+area: 'Sequences & Series'
+order: 5
+summary: 'Sigma notation, geometric series, Taylor series and big-O: the tools behind every averaged loss, discounted return and moving average in ML.'
+minutes: 40
+prerequisites: [algebra-and-functions, exponents-and-logarithms]
+origins:
+  - term: 'Sigma notation $\sum$'
+    era: '1755'
+    name: 'Uses the Greek capital letter sigma, the counterpart of S, for the Latin *summa* ("sum"). Leonhard Euler (1707–1783) introduced it.'
+    story: 'Before compact notation, mathematicians wrote sums out term by term followed by "and so on". Euler used $\Sigma$ for a sum in his *Institutiones calculi differentialis* (1755), and Joseph Fourier is credited with writing the limits of summation below and above the sign, in the 1820s. A matching capital pi for products came into use during the 19th century.'
+  - term: 'Arithmetic series $\sum_{k=1}^n k = \frac{n(n+1)}{2}$'
+    era: 'Antiquity; Gauss legend c. 1786'
+    name: '"Arithmetic" from the Greek *arithmos*, "number"; each term is the arithmetic mean (average) of its neighbours. The partial sums $1, 3, 6, 10, \dots$ are the "triangular numbers" of Greek mathematics, since that many dots form a triangle.'
+    story: 'Greek mathematicians studied triangular numbers, and Āryabhaṭa (499 CE) gave rules for sums of consecutive numbers, squares and cubes. A famous story says that the schoolboy Carl Friedrich Gauss, set to add 1 through 100 as busywork, instantly paired the numbers into 50 pairs summing to 101. It is a legend: it traces back to a memoir published soon after Gauss''s death (1856), and the specific numbers and other details were added in later retellings.'
+  - term: 'Geometric series $\sum_{k \ge 0} r^k = \frac{1}{1-r}$'
+    era: 'c. 300 – 250 BCE'
+    name: 'Called geometric because each term is the geometric mean of its two neighbours, just as each term of an arithmetic series is their arithmetic mean.'
+    story: 'Euclid''s *Elements* (Book IX, Proposition 35) already gives the sum of a finite geometric progression. Archimedes, in *Quadrature of the Parabola* (c. 250 BCE), found the area of a parabolic segment by stacking ever smaller triangles, effectively summing $1 + \tfrac14 + \tfrac{1}{16} + \cdots = \tfrac43$, while avoiding infinite sums with a careful argument by contradiction. Zeno''s earlier paradoxes, such as Achilles never catching the tortoise, are essentially puzzles about series like this one.'
+  - term: 'Harmonic series $\sum 1/k$'
+    era: 'c. 1350'
+    name: 'From music: the overtones of a vibrating string have wavelengths $\tfrac12, \tfrac13, \tfrac14, \dots$ of the string''s length, the "harmonics". Each term is also the harmonic mean of its two neighbours.'
+    story: 'The French scholar Nicole Oresme proved around 1350 that the series diverges, by grouping terms into blocks that each add up to more than $\tfrac12$, the same proof taught today. His result was forgotten and re-proved in the 17th century by Pietro Mengoli and by the Bernoulli brothers. Mengoli also posed the problem of summing $1/k^2$, later called the Basel problem after the Bernoullis'' home city, which Euler solved in 1734–35 with the answer $\pi^2/6$.'
+  - term: 'Taylor series'
+    era: 'c. 1400 – 1715'
+    name: 'Named after the English mathematician Brook Taylor (1685–1731), who published the general method in 1715. A Stigler''s-law case: the Kerala school in India and James Gregory had such series earlier, and the special case at $0$ is named after Colin Maclaurin (1742), who did not invent it either.'
+    story: 'Mādhava of Saṅgamagrāma (c. 1340–1425) and his successors in Kerala found power series for sine, cosine and arctangent, known to us through later texts of that school. In Europe James Gregory and Isaac Newton worked with such expansions in the 1660s and 1670s, and Taylor published the general formula in *Methodus Incrementorum* (1715). Joseph-Louis Lagrange later gave a formula for the error of a truncated series, which made it a dependable approximation tool.'
+  - term: 'Big-O notation $O(g(n))$'
+    era: '1894–1976'
+    name: 'The O is usually read as German *Ordnung*, "order" (of growth). It was introduced by the German number theorist Paul Bachmann (1837–1920) and popularized by Edmund Landau, so the family is also called the Landau symbols.'
+    story: 'Bachmann used $O$ in 1894 to describe how error terms grow in number theory, and Landau adopted it in 1909 and added little-$o$. Donald Knuth brought the notation into computer science in the 1970s, also popularizing $\Omega$ and $\Theta$ for lower and tight bounds.'
+realLife:
+  - icon: '🏠'
+    title: 'Your monthly mortgage payment'
+    text: 'The payment on a loan $P$ at monthly rate $r$ over $n$ months comes from summing a geometric series of discounted payments: $M = \frac{P r}{1 - (1 + r)^{-n}}$. A €200,000 mortgage at 6% a year ($r = 0.005$) over 30 years ($n = 360$) costs about €1,199 a month.'
+  - icon: '💊'
+    title: 'Repeat doses build up'
+    text: 'Take 100 mg of a medicine once every half-life and the amount right after each dose is $100(1 + \tfrac12 + \tfrac14 + \cdots)$: 100, 150, 175, 187.5 mg and so on. The geometric series caps it at $100/(1 - \tfrac12) = 200$ mg, the steady state that dosing schedules are designed around.'
+  - icon: '🎾'
+    title: 'A bouncing ball''s total trip'
+    text: 'Drop a ball from 2 m and let each bounce reach 60% of the previous height. Its total path is $2 + 2(1.2 + 0.72 + \cdots) = 2 + 2 \cdot \frac{1.2}{1 - 0.6} = 8$ m: finite, even though it bounces infinitely often.'
+  - icon: '⏱️'
+    title: 'Pendulum clocks'
+    text: 'The Taylor approximation $\sin\theta \approx \theta$ for small swings gives a pendulum the period $T = 2\pi\sqrt{L/g}$. That is why a pendulum about 0.994 m long ticks once a second (a 2 s period), and why it only keeps good time while its swings stay small.'
+flashcards:
+  - front: 'Linearity of $\Sigma$'
+    back: '$\sum_i (c\,a_i + b_i) = c\sum_i a_i + \sum_i b_i$. Constants come out and sums split, but $\sum_i a_i b_i \ne \big(\sum_i a_i\big)\big(\sum_i b_i\big)$ in general.'
+  - front: 'Turning a product into a sum'
+    back: '$\log \prod_i a_i = \sum_i \log a_i$ (for positive $a_i$).'
+  - front: '$\sum_{k=1}^n k$ and $\sum_{k=1}^n k^2$'
+    back: '$\dfrac{n(n+1)}{2}$ and $\dfrac{n(n+1)(2n+1)}{6}$.'
+  - front: 'Finite geometric series'
+    back: '$\sum_{k=0}^{n-1} r^k = \dfrac{1 - r^n}{1 - r}$ for $r \ne 1$ ($n$ terms, starting at $r^0 = 1$).'
+  - front: 'Infinite geometric series'
+    back: '$\sum_{k=0}^{\infty} r^k = \dfrac{1}{1 - r}$ if $\lvert r \rvert < 1$; it diverges otherwise.'
+  - front: 'If $a_k \to 0$, does $\sum a_k$ converge?'
+    back: 'Not necessarily. $a_k \to 0$ is **necessary** but not sufficient: the harmonic series $\sum 1/k$ diverges (like $\ln n$), while $\sum 1/k^2 = \pi^2/6$ converges.'
+  - front: 'Taylor series of $f$ around $a$'
+    back: '$f(x) = \sum_{k=0}^{\infty} \dfrac{f^{(k)}(a)}{k!}(x - a)^k$, valid inside the radius of convergence for analytic $f$ (all the usual functions).'
+  - front: 'Taylor series of $e^x$, $\sin x$, $\ln(1+x)$ at $0$'
+    back: '$e^x = \sum_k \frac{x^k}{k!}$, $\ \sin x = x - \frac{x^3}{3!} + \frac{x^5}{5!} - \cdots$, $\ \ln(1+x) = x - \frac{x^2}{2} + \frac{x^3}{3} - \cdots$ (the last only for $-1 < x \le 1$).'
+  - front: 'Discounted return with constant reward $R$ and discount $\gamma$'
+    back: '$\sum_{k=0}^{\infty} \gamma^k R = \dfrac{R}{1 - \gamma}$. The "effective horizon" is about $1/(1 - \gamma)$ steps.'
+  - front: 'Exponential moving average $m_t = \beta m_{t-1} + (1 - \beta)x_t$ with $m_0 = 0$, unrolled'
+    back: '$m_t = (1 - \beta)\sum_{k=1}^{t} \beta^{t-k} x_k$. The weights sum to $1 - \beta^t$, which is why Adam divides by $1 - \beta^t$.'
+quiz:
+  - q: 'For positive numbers $p_1, \dots, p_n$, what is $\log \prod_{i=1}^n p_i$?'
+    choices: ['$\sum_i \log p_i$', '$\prod_i \log p_i$', '$\log \sum_i p_i$', '$n \log p_1$']
+    answer: 0
+    explain: 'The log of a product is the sum of the logs. This is why likelihoods (products) become log-likelihoods (sums).'
+  - q: 'What is $\sum_{k=0}^{\infty} (1/3)^k$?'
+    numeric: 1.5
+    explain: 'A geometric series with $r = 1/3$: $\frac{1}{1 - 1/3} = \frac32$.'
+  - q: 'Which series diverges?'
+    choices: ['$\sum_{k \ge 1} 1/k^2$', '$\sum_{k \ge 0} 0.99^k$', '$\sum_{k \ge 1} 1/k$', '$\sum_{k \ge 0} 2^{-k}$']
+    answer: 2
+    explain: 'The harmonic series grows like $\ln n$ without bound, even though its terms go to $0$. The others converge: to $\pi^2/6$, $100$ and $2$.'
+  - q: 'An agent receives reward $2$ at every step forever, with discount $\gamma = 0.95$. What is its discounted return?'
+    numeric: 40
+    explain: '$\sum_{k \ge 0} 0.95^k \cdot 2 = \frac{2}{1 - 0.95} = 40$.'
+  - q: 'Which is the Taylor series of $e^x$ around $0$?'
+    choices: ['$\sum_k x^k$', '$\sum_k \frac{x^k}{k!}$', '$\sum_k \frac{(-1)^{k+1} x^k}{k}$', '$\sum_k k!\, x^k$']
+    answer: 1
+    explain: 'Every derivative of $e^x$ is $e^x$, which equals $1$ at $0$, so the coefficients are $1/k!$. The first option is $1/(1-x)$ and the third is $\ln(1+x)$.'
+  - q: 'A double loop runs `for i in range(n): for j in range(i): ...`. How does the number of inner iterations grow?'
+    choices: ['$O(n)$', '$O(n \log n)$', '$O(2^n)$', '$O(n^2)$']
+    answer: 3
+    explain: 'It runs $\sum_{i=0}^{n-1} i = \frac{n(n-1)}{2}$ times, which is $O(n^2)$. Halving the constant does not change the growth rate.'
+  - q: 'An EMA with $\beta = 0.9$ and $m_0 = 0$ is fed the constant input $1$. What is the (uncorrected) $m_2$?'
+    numeric: 0.19
+    explain: '$m_1 = 0.1$, then $m_2 = 0.9 \cdot 0.1 + 0.1 = 0.19 = 1 - 0.9^2$. The EMA starts biased toward $0$; dividing by $1 - \beta^2 = 0.19$ corrects it to $1$.'
+exercises:
+  - id: discounted-returns
+    title: 'Discounted returns, backwards'
+    prompt: 'Implement `discounted_returns(rewards, gamma)`. For a 1-D array of rewards $r_0, \dots, r_{T-1}$ return the array $G$ with $G_t = \sum_{k=0}^{T-1-t} \gamma^k r_{t+k}$. Use the recursion $G_t = r_t + \gamma G_{t+1}$ (with $G_T = 0$), looping from the end, so the cost is $O(T)$.'
+    starter: |
+      import numpy as np
+
+      def discounted_returns(rewards, gamma):
+          rewards = np.asarray(rewards, dtype=float)
+          G = np.zeros_like(rewards)
+          # TODO: loop backwards, G[t] = rewards[t] + gamma * G[t + 1]
+          pass
+
+      print(discounted_returns([1, 0, 0, 10], 0.9))  # [8.29 8.1 9. 10.]
+    solution: |
+      import numpy as np
+
+      def discounted_returns(rewards, gamma):
+          rewards = np.asarray(rewards, dtype=float)
+          G = np.zeros_like(rewards)
+          running = 0.0
+          for t in range(len(rewards) - 1, -1, -1):
+              running = rewards[t] + gamma * running
+              G[t] = running
+          return G
+
+      print(discounted_returns([1, 0, 0, 10], 0.9))  # [8.29 8.1 9. 10.]
+    test: |
+      import numpy as np
+      G = discounted_returns([1, 0, 0, 10], 0.9)
+      assert G is not None and np.allclose(G, [8.29, 8.1, 9.0, 10.0]), f"expected [8.29, 8.1, 9, 10], got {G}"
+      G = discounted_returns(np.ones(300), 0.9)
+      assert np.isclose(G[0], (1 - 0.9 ** 300) / 0.1), "constant rewards should give a finite geometric sum"
+      rng = np.random.default_rng(0)
+      r = rng.normal(size=50)
+      ref = np.array([sum(0.97 ** k * r[t + k] for k in range(50 - t)) for t in range(50)])
+      assert np.allclose(discounted_returns(r, 0.97), ref), "mismatch with the direct double sum"
+  - id: ema-bias-correction
+    title: 'Exponential moving average with bias correction'
+    prompt: 'Implement `ema(x, beta, correct=True)` for a 1-D array `x`. Start from $m_0 = 0$, update $m_t = \beta m_{t-1} + (1 - \beta)x_t$ for $t = 1, \dots, T$, and return the array of all $m_t$. If `correct` is true, return $\hat m_t = m_t / (1 - \beta^t)$ instead (as Adam does).'
+    starter: |
+      import numpy as np
+
+      def ema(x, beta, correct=True):
+          x = np.asarray(x, dtype=float)
+          # TODO
+          pass
+
+      print(ema([4, 2, 6], 0.5, correct=False))  # [2. 2. 4.]
+    solution: |
+      import numpy as np
+
+      def ema(x, beta, correct=True):
+          x = np.asarray(x, dtype=float)
+          out = np.zeros_like(x)
+          m = 0.0
+          for t in range(len(x)):
+              m = beta * m + (1 - beta) * x[t]
+              out[t] = m / (1 - beta ** (t + 1)) if correct else m
+          return out
+
+      print(ema([4, 2, 6], 0.5, correct=False))  # [2. 2. 4.]
+    test: |
+      import numpy as np
+      m = ema([4, 2, 6], 0.5, correct=False)
+      assert m is not None and np.allclose(m, [2, 2, 4]), f"uncorrected EMA should be [2, 2, 4], got {m}"
+      assert np.allclose(ema([4, 2, 6], 0.5), [4, 8 / 3, 32 / 7]), "bias-corrected EMA is wrong"
+      assert np.allclose(ema(np.full(20, 3.0), 0.9), 3.0), "a constant input should give a constant corrected EMA"
+      assert np.allclose(ema(np.ones(5), 0.9, correct=False), 1 - 0.9 ** np.arange(1, 6)), "uncorrected EMA of ones is 1 - beta^t"
+      rng = np.random.default_rng(0)
+      x = rng.normal(size=30)
+      t = 30
+      ref = 0.1 * sum(0.9 ** (t - k) * x[k - 1] for k in range(1, t + 1))
+      assert np.isclose(ema(x, 0.9, correct=False)[-1], ref), "last value should match the unrolled weighted sum"
+---
+
+## The big picture
+
+Almost every quantity you compute in ML is a **sum**: a loss averaged over a dataset, a log-likelihood over examples, a return accumulated over time steps, a moving average over past gradients. Being fluent with $\Sigma$ notation, and knowing a few closed forms, turns pages of algebra into a line.
+
+Two series deserve special attention. The **geometric series** is the math behind discounting in reinforcement learning and the exponential moving averages inside momentum and Adam. The **Taylor series** is how we approximate complicated functions by polynomials, which is the idea behind gradient descent itself.
+
+## Recap
+
+### Sigma and Pi notation
+
+$\sum_{k=m}^{n} a_k$ means $a_m + a_{m+1} + \dots + a_n$, and $\prod_{k=m}^n a_k$ means the product. The index name is a dummy: $\sum_k a_k = \sum_j a_j$.
+
+| Rule | Formula |
+|---|---|
+| Linearity | $\sum_k (c\,a_k + b_k) = c\sum_k a_k + \sum_k b_k$ |
+| Constant term | $\sum_{k=1}^n c = nc$ |
+| Splitting the range | $\sum_{k=1}^n a_k = \sum_{k=1}^m a_k + \sum_{k=m+1}^n a_k$ |
+| Shifting the index | $\sum_{k=1}^n a_k = \sum_{j=0}^{n-1} a_{j+1}$ |
+| Telescoping | $\sum_{k=1}^n (a_{k+1} - a_k) = a_{n+1} - a_1$ |
+| Double sums factor | $\sum_i\sum_j a_i b_j = \big(\sum_i a_i\big)\big(\sum_j b_j\big)$ |
+| Swapping order (finite) | $\sum_i\sum_j c_{ij} = \sum_j\sum_i c_{ij}$ |
+| Product to sum | $\log\prod_k a_k = \sum_k \log a_k$ |
+
+### Arithmetic and geometric series
+
+An **arithmetic** sequence adds a constant each step; its sum is (number of terms) times (average of first and last). That gives the first formula below; the sum of squares is a closed form worth memorizing too:
+
+$$
+\sum_{k=1}^n k = \frac{n(n+1)}{2}, \qquad \sum_{k=1}^n k^2 = \frac{n(n+1)(2n+1)}{6}.
+$$
+
+A **geometric** sequence multiplies by a constant ratio $r$ each step.
+
+<KeyIdea title="Geometric series">
+For $r \ne 1$,
+
+$$
+\sum_{k=0}^{n-1} r^k = \frac{1 - r^n}{1 - r}, \qquad\text{and if } \lvert r \rvert < 1:\quad \sum_{k=0}^{\infty} r^k = \frac{1}{1 - r}.
+$$
+
+For $\lvert r \rvert \ge 1$ the infinite series diverges.
+</KeyIdea>
+
+### Convergence basics
+
+An infinite series $\sum a_k$ **converges** if its partial sums $S_n = \sum_{k \le n} a_k$ approach a finite limit. Two facts cover most practical cases:
+
+- If $a_k$ does not tend to $0$, the series diverges. The converse is **false**: the harmonic series $\sum 1/k$ has terms tending to $0$ yet diverges, growing like $\ln n$.
+- The $p$-series $\sum_{k \ge 1} 1/k^p$ converges exactly when $p > 1$ (for example $\sum 1/k^2 = \pi^2/6$). A geometric series converges exactly when $\lvert r \rvert < 1$.
+
+### Taylor and power series
+
+<KeyIdea title="Taylor series">
+Most functions you meet (the *analytic* ones, such as $e^x$, $\sin x$ and $\ln(1+x)$) can be written near a point $a$ as a power series built from their derivatives:
+
+$$
+f(x) = \sum_{k=0}^{\infty} \frac{f^{(k)}(a)}{k!}(x - a)^k = f(a) + f'(a)(x - a) + \frac{f''(a)}{2}(x - a)^2 + \cdots
+$$
+
+Truncating after degree $n$ gives the best degree-$n$ polynomial approximation near $a$. The series only represents $f$ inside its **radius of convergence**.
+</KeyIdea>
+
+| Function | Series around $0$ | Valid for |
+|---|---|---|
+| $e^x$ | $1 + x + \frac{x^2}{2!} + \frac{x^3}{3!} + \cdots$ | all $x$ |
+| $\sin x$ | $x - \frac{x^3}{3!} + \frac{x^5}{5!} - \cdots$ | all $x$ |
+| $\cos x$ | $1 - \frac{x^2}{2!} + \frac{x^4}{4!} - \cdots$ | all $x$ |
+| $\frac{1}{1 - x}$ | $1 + x + x^2 + x^3 + \cdots$ | $-1 < x < 1$ |
+| $\ln(1 + x)$ | $x - \frac{x^2}{2} + \frac{x^3}{3} - \cdots$ | $-1 < x \le 1$ |
+
+Play with the degree and the center below. Watch how $\ln(1 + x)$ and $1/(1 - x)$ refuse to converge outside their radius no matter how many terms you add, while $e^x$ and $\sin x$ always eventually do.
+
+<Demo name="taylor" />
+
+### Big-O and growth rates
+
+$f(n) = O(g(n))$ means $f$ grows **at most** like $g$: there is a constant $C$ with $\lvert f(n) \rvert \le C\,g(n)$ for all large $n$. Constants and lower-order terms are ignored, so $3n^2 + 100n = O(n^2)$. The usual hierarchy, slowest to fastest:
+
+$$
+1 \ \ll\ \log n \ \ll\ \sqrt n \ \ll\ n \ \ll\ n\log n \ \ll\ n^2 \ \ll\ n^3 \ \ll\ 2^n \ \ll\ n!
+$$
+
+The same notation is used for small quantities: $e^x = 1 + x + O(x^2)$ as $x \to 0$ means the error is at most a constant times $x^2$.
+
+<Pitfall title="Summation slips">
+- $\sum_i a_i b_i$ is **not** $\big(\sum_i a_i\big)\big(\sum_i b_i\big)$, and $\big(\sum_i x_i\big)^2$ is not $\sum_i x_i^2$.
+- Off-by-one in geometric sums: $\sum_{k=0}^{n-1} r^k$ has $n$ terms and starts at $1$; $\sum_{k=1}^{n} r^k = r\,\frac{1 - r^n}{1 - r}$ starts at $r$.
+- Terms going to zero does **not** make a series converge.
+- A truncated Taylor series is only trustworthy near its center and inside the radius of convergence. Using the series for $\ln(1 + x)$ at $x = 2$ gives nonsense.
+</Pitfall>
+
+## Worked examples
+
+<Example title="Manipulating a sum">
+Compute $\sum_{k=1}^{100} (3k - 2)$. Split it with linearity:
+
+$$
+3\sum_{k=1}^{100} k - \sum_{k=1}^{100} 2 = 3 \cdot \frac{100 \cdot 101}{2} - 2 \cdot 100 = 15150 - 200 = 14950.
+$$
+
+Check with the arithmetic-series shortcut: $100$ terms, first $1$, last $298$, average $149.5$, total $100 \cdot 149.5 = 14950$ ✓.
+</Example>
+
+<Example title="Discounted returns are geometric series">
+An agent earns reward $1$ per step and discounts with $\gamma = 0.9$. Over an infinite horizon its return is
+
+$$
+\sum_{k=0}^{\infty} 0.9^k = \frac{1}{1 - 0.9} = 10.
+$$
+
+Over only $10$ steps it is $\frac{1 - 0.9^{10}}{1 - 0.9} \approx 6.513$: the first $10$ steps already earn about $65\%$ of the infinite total. That is the sense in which $1/(1 - \gamma) = 10$ is the "effective horizon": rewards much further away barely count. With $\gamma = 0.99$ the horizon stretches to about $100$ steps.
+</Example>
+
+<Example title="A Taylor approximation and its error">
+Approximate $e^{0.5}$ with the degree-3 Taylor polynomial at $0$:
+
+$$
+1 + 0.5 + \frac{0.5^2}{2} + \frac{0.5^3}{6} = 1 + 0.5 + 0.125 + 0.020833 = 1.645833.
+$$
+
+The true value is $e^{0.5} \approx 1.648721$, so the error is about $0.00289$. That is close to the first omitted term, $0.5^4/24 \approx 0.0026$, as expected when the terms shrink quickly.
+</Example>
+
+## Where it shows up in ML
+
+<MLConnection>
+- **Losses are sums.** Empirical risk is $\frac1N\sum_{i=1}^N \ell(f(x_i), y_i)$. Linearity means its gradient is the average of per-example gradients, which is exactly why a random minibatch gives an unbiased estimate of the full gradient.
+- **Likelihoods are products, log-likelihoods are sums.** $\log\prod_i p(x_i) = \sum_i \log p(x_i)$ for independent data.
+- **Discounted returns in RL.** The return $G_t = \sum_{k \ge 0}\gamma^k r_{t+k}$ is finite for $\gamma \lt 1$ and bounded rewards: at most $R_{\max}/(1 - \gamma)$ by the geometric series. It satisfies $G_t = r_t + \gamma G_{t+1}$, the recursion behind the Bellman equation. (Many texts index the reward that follows the action as $r_{t+1}$; the math is the same.)
+- **Momentum and Adam.** Both keep exponential moving averages of gradients, $m_t = \beta m_{t-1} + (1 - \beta) g_t$, which unroll into geometrically weighted sums. With $\beta = 0.9$ the average effectively covers the last $\sim 10$ steps; with $\beta = 0.999$ (Adam's second moment), about $1000$. Adam's bias correction comes straight from the finite geometric sum.
+- **Taylor expansions.** Gradient descent minimizes a first-order Taylor approximation of the loss (plus a step-size penalty), and Newton's method a second-order one. Approximations such as the $\tanh$ form of GELU, and stable functions like `log1p` and `expm1`, rest on the same series.
+- **Big-O.** Self-attention costs $O(n^2 d)$ for sequence length $n$ and width $d$, which is why doubling the context roughly quadruples its cost. Classic step-size theory asks for $\sum_t \eta_t = \infty$ but $\sum_t \eta_t^2 \lt \infty$ (e.g. $\eta_t = 1/t$): a convergence-of-series condition.
+</MLConnection>
+
+## Going deeper
+
+<DeepDive title="Proof of the geometric series formula">
+Let $S = 1 + r + r^2 + \dots + r^{n-1}$. Multiply by $r$:
+
+$$
+rS = r + r^2 + \dots + r^{n}.
+$$
+
+Subtracting, almost everything cancels (it telescopes): $S - rS = 1 - r^n$, so $S = \frac{1 - r^n}{1 - r}$ for $r \ne 1$.
+
+If $\lvert r \rvert < 1$ then $r^n \to 0$, so the partial sums approach $\frac{1}{1 - r}$. If $\lvert r \rvert \ge 1$ the terms $r^k$ do not go to $0$, so the series cannot converge.
+
+A related trick (adding a reversed copy) proves $\sum_{k=1}^n k = \frac{n(n+1)}{2}$: write the sum forwards and backwards, add them term by term to get $n$ copies of $n + 1$, and halve.
+</DeepDive>
+
+<DeepDive title="Why the harmonic series diverges">
+Group the terms in blocks that double in length:
+
+$$
+1 + \frac12 + \Big(\frac13 + \frac14\Big) + \Big(\frac15 + \dots + \frac18\Big) + \Big(\frac19 + \dots + \frac1{16}\Big) + \cdots
+$$
+
+Each bracket has $2^j$ terms, each at least $\frac{1}{2^{j+1}}$, so each bracket is at least $\frac12$. Infinitely many halves add up to infinity.
+
+The growth is slow, though: $\sum_{k=1}^n \frac1k \approx \ln n + 0.5772$, where $0.5772\ldots$ is the Euler–Mascheroni constant. The first thousand terms only sum to about $7.49$. This is a good reminder that "the terms get tiny" and "the sum is finite" are different statements.
+</DeepDive>
+
+<DeepDive title="Where Adam's bias correction comes from">
+Unroll $m_t = \beta m_{t-1} + (1 - \beta)g_t$ starting from $m_0 = 0$:
+
+$$
+m_t = (1 - \beta)\big(g_t + \beta g_{t-1} + \beta^2 g_{t-2} + \dots + \beta^{t-1}g_1\big) = (1 - \beta)\sum_{k=1}^{t}\beta^{t-k} g_k .
+$$
+
+The weights add up to $(1 - \beta)\frac{1 - \beta^t}{1 - \beta} = 1 - \beta^t$, which is less than $1$. So early on, $m_t$ is shrunk toward the initial value $0$. For example, if every gradient equals $g$, then $m_t = (1 - \beta^t)g$, and with $\beta = 0.999$ that is only $0.001g$ after one step.
+
+Dividing by the weight total fixes this:
+
+$$
+\hat m_t = \frac{m_t}{1 - \beta^t},
+$$
+
+a properly normalized weighted average whose weights sum to $1$. As $t$ grows, $\beta^t \to 0$ and the correction fades away.
+</DeepDive>
+
+## Practice problems
+
+<Problem level="warm-up">
+Use the closed forms to compute (a) $\sum_{k=1}^{10} k^2$ and (b) $\sum_{k=0}^{9} 3 \cdot 2^k$.
+
+<Solution>
+(a) $\frac{10 \cdot 11 \cdot 21}{6} = 385$.
+
+(b) $3 \cdot \frac{1 - 2^{10}}{1 - 2} = 3 \cdot 1023 = 3069$.
+</Solution>
+</Problem>
+
+<Problem level="warm-up">
+Write $1 + \frac12 + \frac14 + \dots + \frac{1}{1024}$ in $\Sigma$ notation and evaluate it exactly.
+
+<Hint>$1024 = 2^{10}$. How many terms are there?</Hint>
+<Solution>
+$\sum_{k=0}^{10} \big(\tfrac12\big)^k$, which has $11$ terms. By the geometric formula,
+
+$$
+\frac{1 - (1/2)^{11}}{1 - 1/2} = 2 - \frac{1}{1024} = \frac{2047}{1024} \approx 1.999.
+$$
+</Solution>
+</Problem>
+
+<Problem level="standard">
+An episode has rewards $(r_0, r_1, r_2, r_3) = (1, 0, 0, 10)$ and $\gamma = 0.9$. Compute $G_t = \sum_{k \ge 0}\gamma^k r_{t+k}$ for every $t$.
+
+<Hint>Start at the end and use $G_t = r_t + \gamma G_{t+1}$.</Hint>
+<Solution>
+$G_3 = 10$, $G_2 = 0 + 0.9 \cdot 10 = 9$, $G_1 = 0 + 0.9 \cdot 9 = 8.1$, $G_0 = 1 + 0.9 \cdot 8.1 = 8.29$.
+
+Check $G_0$ directly: $1 + 0.9^3 \cdot 10 = 1 + 7.29 = 8.29$ ✓. Working backwards costs $O(T)$ instead of the $O(T^2)$ of computing each sum separately.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Let $a = b = (1, 2, 3)$. Compute $\sum_i\sum_j a_i b_j$ and $\sum_i a_i b_i$, and explain why they differ.
+
+<Solution>
+$\sum_i\sum_j a_i b_j = \big(\sum_i a_i\big)\big(\sum_j b_j\big) = 6 \cdot 6 = 36$: all nine cross products.
+
+$\sum_i a_i b_i = 1 + 4 + 9 = 14$: only the three "diagonal" products (this is the dot product).
+
+The double sum has independent indices, so it factors. The single sum ties the indices together, so it does not.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Approximate $\ln(1.1)$ with the degree-3 Taylor polynomial of $\ln(1 + x)$ at $0$, and estimate the error. Why can't the same series compute $\ln 3$?
+
+<Solution>
+$0.1 - \frac{0.01}{2} + \frac{0.001}{3} = 0.1 - 0.005 + 0.000333 = 0.095333$. The true value is $\ln 1.1 \approx 0.095310$, an error of about $2.3 \times 10^{-5}$, close to the next term $0.1^4/4 = 2.5 \times 10^{-5}$.
+
+$\ln 3 = \ln(1 + 2)$ needs $x = 2$, outside the radius of convergence (the series needs $-1 < x \le 1$): the terms $2^k/k$ grow, so the partial sums swing wildly instead of converging. (In practice you would use $\ln 3 = -\ln(1 - \tfrac23)$ or a range reduction.)
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Order these by growth rate: $n^2$, $\log n$, $2^n$, $n \log n$, $n!$, $n$. If an attention layer takes 1 second for a sequence of length $n$, roughly how long for $4n$?
+
+<Solution>
+$\log n \ll n \ll n\log n \ll n^2 \ll 2^n \ll n!$.
+
+Attention cost is $O(n^2)$ in the sequence length, so $4\times$ the length costs about $4^2 = 16\times$ as much: roughly 16 seconds.
+</Solution>
+</Problem>
+
+<Problem level="challenge">
+Prove that $\sum_{k=1}^{\infty} k\,r^k = \dfrac{r}{(1 - r)^2}$ for $\lvert r \rvert < 1$, and use it to evaluate $\sum_{k=1}^\infty \dfrac{k}{2^k}$. (This is the calculation behind the mean of a geometric distribution, e.g. the expected number of trials until a first success.)
+
+<Hint>Call the sum $S$ and compute $S - rS$, as in the geometric-series proof.</Hint>
+<Solution>
+Write $S = r + 2r^2 + 3r^3 + \cdots$ and $rS = r^2 + 2r^3 + \cdots$. Subtracting term by term,
+
+$$
+S - rS = r + r^2 + r^3 + \cdots = \frac{r}{1 - r}.
+$$
+
+So $S(1 - r) = \frac{r}{1 - r}$, giving $S = \frac{r}{(1 - r)^2}$. (Subtracting termwise is valid because both series converge absolutely when $\lvert r \rvert < 1$.)
+
+With $r = \tfrac12$: $S = \frac{1/2}{1/4} = 2$.
+</Solution>
+</Problem>

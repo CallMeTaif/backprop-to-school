@@ -1,0 +1,420 @@
+---
+title: 'Trigonometry'
+tier: foundations
+area: 'Trigonometry'
+order: 3
+summary: 'Angles, the unit circle and rotations: the geometry behind cosine similarity, rotation matrices and the positional encodings inside transformers.'
+minutes: 35
+prerequisites: [algebra-and-functions]
+origins:
+  - term: 'Trigonometry'
+    era: '2nd century BCE – 1595'
+    name: 'From the Greek *trigōnon* (triangle) and *metron* (measure). The word was coined by the German mathematician Bartholomaeus Pitiscus as the title of his 1595 book.'
+    story: 'Trigonometry began as a tool for astronomy, not for triangles on paper. Hipparchus of Nicaea (2nd century BCE) is credited with the first table of chords, which let astronomers convert between angles and lengths, and Ptolemy''s *Almagest* (c. 150 CE) contains a full chord table. Indian astronomers then switched from whole chords to half-chords, our sine, and astronomers of the Islamic Golden Age added the tangent and the other functions and developed spherical trigonometry for timekeeping and for finding the direction of Mecca.'
+  - term: 'Sine and cosine'
+    era: 'c. 500 – 1620'
+    name: '"Sine" comes from a translation chain: Sanskrit *jyā* or *jīvā* (bowstring, for the half-chord) became Arabic *jība*, which is written without vowels and was later read as *jayb* (pocket, fold), which 12th-century Latin translators rendered as *sinus* (bay, fold). "Cosine" is short for *complementi sinus*, the sine of the complementary angle, an abbreviation introduced by the English mathematician Edmund Gunter in 1620.'
+    story: 'Indian astronomers, notably Āryabhaṭa around 499 CE, tabulated half-chords of a circle, the direct ancestor of the sine function. Islamic Golden Age astronomers adopted and refined these tables, and Latin translations of their work brought the sine to Europe. The modern view of sine and cosine as the coordinates of a point on the unit circle, and as functions of a real variable, was established by Euler in the 18th century.'
+  - term: 'Radian'
+    era: '1720s; 1873'
+    name: 'From "radius": one radian is the angle whose arc is as long as the radius. The word first appeared in print in 1873, in exam questions set by the engineer James Thomson (elder brother of Lord Kelvin) at Queen''s College Belfast.'
+    story: 'Roger Cotes (1682–1716), who edited the second edition of Newton''s *Principia*, described this way of measuring angles in all but name, in work published after his death. It is the natural unit for calculus: only in radians is the derivative of $\sin x$ simply $\cos x$. For about 150 years the unit had no name, until Thomson''s term was taken up by the mathematician Thomas Muir, who had been weighing alternatives such as "rad" and "radial".'
+  - term: 'Pythagorean identity $\sin^2\theta + \cos^2\theta = 1$'
+    era: 'c. 1800 BCE – c. 300 BCE'
+    name: 'Named after Pythagoras of Samos (c. 570–495 BCE), a Greek philosopher who left no writings, to whom later followers credited the theorem $a^2 + b^2 = c^2$. A Stigler''s-law case: the relation was known long before him, and nobody knows whether he or his school ever proved it.'
+    story: 'Old Babylonian tablets (around 1800 BCE) list Pythagorean triples and compute the diagonal of a square, and the rule also appears in the Indian *Śulba-sūtras* and in the Chinese *gougu* tradition. The oldest surviving proof is Proposition 47 of Book I of Euclid''s *Elements* (c. 300 BCE). Applied to the point $(\cos\theta, \sin\theta)$ on a circle of radius 1, the theorem becomes this identity.'
+  - term: 'Angle-sum formulas $\sin(\alpha + \beta) = \sin\alpha\cos\beta + \cos\alpha\sin\beta$'
+    era: 'c. 150 – 12th century'
+    name: 'Named descriptively for what they do. Their oldest form is a consequence of Ptolemy''s theorem on quadrilaterals inscribed in a circle, after Claudius Ptolemy of Alexandria (c. 100–170 CE).'
+    story: 'Ptolemy needed chords of many angles for his astronomical tables, and his theorem gives the chord of a sum or difference of two arcs from the chords of each: the angle-sum formula in chord language. In sine form the formulas were stated and proved by medieval astronomers, including Abū al-Wafāʾ al-Būzjānī in 10th-century Baghdad and Bhāskara II in 12th-century India. They let astronomers build large tables from a few known values.'
+  - term: 'Euler''s formula $e^{i\theta} = \cos\theta + i\sin\theta$'
+    era: '1714–1748'
+    name: 'Named after Leonhard Euler (1707–1783), who published it in 1748. Roger Cotes had found an equivalent statement in logarithmic form in 1714, so Euler was not first, but he made it famous and usable.'
+    story: 'Cotes wrote a result equivalent to $i\theta = \ln(\cos\theta + i\sin\theta)$. Euler derived the exponential form in his *Introductio in analysin infinitorum* (1748) by comparing the power series of $e^x$, $\sin x$ and $\cos x$. The picture of complex numbers as points in a plane, which makes multiplication by $e^{i\theta}$ a rotation, came later, from Caspar Wessel (1799) and Jean-Robert Argand (1806).'
+realLife:
+  - icon: '🎸'
+    title: 'Tuning a guitar by beats'
+    text: 'Sound 440 Hz and 443 Hz together and the identity $\sin a + \sin b = 2\sin\tfrac{a+b}{2}\cos\tfrac{a-b}{2}$ turns the pair into a 441.5 Hz tone whose loudness pulses 3 times a second. Musicians turn the peg until the beats slow down and vanish.'
+  - icon: '♿'
+    title: 'Wheelchair ramp slopes'
+    text: 'Accessibility codes such as the ADA cap ramps at a rise of 1 in 12, an angle of $\arctan(1/12) \approx 4.8^\circ$. So a 0.5 m step needs a ramp that runs at least 6 m horizontally.'
+  - icon: '🔌'
+    title: 'The sine wave in your socket'
+    text: 'Mains electricity is a sinusoid $V(t) = V_{\text{peak}}\sin(2\pi f t)$. In Europe the nominal 230 V is an RMS value at $f = 50$ Hz, so the voltage actually swings between about $\pm 230\sqrt2 \approx \pm 325$ V, 50 times a second.'
+  - icon: '🎮'
+    title: 'Turning a game character'
+    text: 'When a top-down game rotates a sprite by $\theta$, each corner goes through $x'' = x\cos\theta - y\sin\theta$, $y'' = x\sin\theta + y\cos\theta$, the rotation matrix $R(\theta)$. Turn the point $(1, 0)$ by $90^\circ$ and it lands on $(0, 1)$.'
+flashcards:
+  - front: 'Degrees to radians'
+    back: 'Multiply by $\pi/180$. A full turn is $2\pi$ rad, a right angle $\pi/2$, and $1$ rad $\approx 57.3^\circ$.'
+  - front: 'Unit-circle definition of $\cos\theta$ and $\sin\theta$'
+    back: 'Walk an angle $\theta$ counterclockwise from $(1, 0)$ along the unit circle. You land at $(\cos\theta, \sin\theta)$.'
+  - front: 'Pythagorean identity'
+    back: '$\sin^2\theta + \cos^2\theta = 1$ for every $\theta$ (the point $(\cos\theta, \sin\theta)$ is on the unit circle).'
+  - front: 'Angle-sum formulas'
+    back: '$\sin(\alpha + \beta) = \sin\alpha\cos\beta + \cos\alpha\sin\beta$ and $\cos(\alpha + \beta) = \cos\alpha\cos\beta - \sin\alpha\sin\beta$.'
+  - front: 'Angle between vectors $a$ and $b$'
+    back: '$\cos\theta = \dfrac{a \cdot b}{\Vert a \Vert\,\Vert b \Vert}$. This ratio is the **cosine similarity**.'
+  - front: '2-D rotation by $\theta$ (counterclockwise)'
+    back: '$R(\theta) = \begin{bmatrix} \cos\theta & -\sin\theta \\ \sin\theta & \cos\theta \end{bmatrix}$, with $R(\alpha)R(\beta) = R(\alpha + \beta)$ and $R(\theta)^\top = R(-\theta)$.'
+  - front: 'Cartesian to polar for $(x, y)$'
+    back: '$r = \sqrt{x^2 + y^2}$ and $\theta = \operatorname{atan2}(y, x)$, which picks the correct quadrant (plain $\arctan(y/x)$ does not).'
+  - front: 'Euler''s formula'
+    back: '$e^{i\theta} = \cos\theta + i\sin\theta$. Multiplying by $e^{i\theta}$ rotates a complex number by $\theta$.'
+  - front: 'Sinusoidal positional encoding (original transformer)'
+    back: '$PE(p, 2i) = \sin\big(p / 10000^{2i/d}\big)$ and $PE(p, 2i+1) = \cos\big(p / 10000^{2i/d}\big)$, one frequency per pair of dimensions.'
+  - front: 'Symmetries of sine and cosine'
+    back: '$\cos(-\theta) = \cos\theta$ (even), $\sin(-\theta) = -\sin\theta$ (odd), both have period $2\pi$, and $\sin\theta = \cos(\theta - \pi/2)$.'
+quiz:
+  - q: 'Convert $135^\circ$ to radians. (3 decimals)'
+    numeric: 2.356
+    tol: 0.001
+    explain: '$135 \cdot \pi / 180 = 3\pi/4 \approx 2.356$.'
+  - q: 'What is $\sin(\pi/6)$?'
+    choices: ['$\frac{\sqrt3}{2}$', '$\frac12$', '$\frac{\sqrt2}{2}$', '$1$']
+    answer: 1
+    explain: '$\pi/6 = 30^\circ$, and $\sin 30^\circ = \tfrac12$. The value $\tfrac{\sqrt3}{2}$ is $\cos 30^\circ$.'
+  - q: 'What is the cosine similarity between $(1, 0)$ and $(-3, 0)$?'
+    choices: ['$-3$', '$0$', '$1$', '$-1$']
+    answer: 3
+    explain: 'They point in exactly opposite directions: $\frac{-3}{1 \cdot 3} = -1$. Cosine similarity ignores length, and by the Cauchy–Schwarz inequality it always lies in $[-1, 1]$.'
+  - q: 'Rotate the point $(1, 0)$ counterclockwise by $\pi/3$. What is the new $y$-coordinate? (3 decimals)'
+    numeric: 0.866
+    tol: 0.001
+    explain: 'The image is $(\cos\frac{\pi}{3}, \sin\frac{\pi}{3}) = (0.5, 0.866)$.'
+  - q: 'If $\sin\theta = 0.6$ and $\theta$ is in the first quadrant, what is $\cos\theta$?'
+    choices: ['$0.8$', '$0.4$', '$0.64$', '$0.36$']
+    answer: 0
+    explain: '$\cos\theta = \sqrt{1 - 0.36} = \sqrt{0.64} = 0.8$ (positive in the first quadrant). $0.4$ comes from the common slip $\cos\theta = 1 - \sin\theta$.'
+  - q: 'With rotary position embeddings (RoPE), the attention score between a query at position $m$ and a key at position $n$ depends on the positions only through…'
+    choices: ['$m + n$', '$m n$', '$m - n$', '$\max(m, n)$']
+    answer: 2
+    explain: 'Rotating $q$ by $m\theta$ and $k$ by $n\theta$ gives $(R(m\theta)q)^\top R(n\theta)k = q^\top R((n - m)\theta)k$, which depends only on the offset.'
+  - q: 'What is the angle, in degrees, between $(1, 2)$ and $(3, 1)$?'
+    numeric: 45
+    tol: 0.01
+    explain: '$\cos\theta = \frac{1\cdot 3 + 2 \cdot 1}{\sqrt5\,\sqrt{10}} = \frac{5}{\sqrt{50}} = \frac{1}{\sqrt2}$, so $\theta = 45^\circ$.'
+exercises:
+  - id: cosine-sim-matrix
+    title: 'All-pairs cosine similarity'
+    prompt: 'Implement `cosine_sim_matrix(A, B)` for arrays of shape `(n, d)` and `(m, d)`. Return the `(n, m)` matrix whose entry `[i, j]` is the cosine similarity between row `i` of `A` and row `j` of `B`. Use no Python loops: normalize the rows, then one matrix product.'
+    starter: |
+      import numpy as np
+
+      def cosine_sim_matrix(A, B):
+          # TODO: divide each row by its norm, then multiply
+          pass
+    solution: |
+      import numpy as np
+
+      def cosine_sim_matrix(A, B):
+          A = np.asarray(A, dtype=float)
+          B = np.asarray(B, dtype=float)
+          An = A / np.linalg.norm(A, axis=1, keepdims=True)
+          Bn = B / np.linalg.norm(B, axis=1, keepdims=True)
+          return An @ Bn.T
+    test: |
+      import numpy as np
+      S = cosine_sim_matrix([[1, 0], [1, 2]], [[-3, 0], [3, 1], [0, 5]])
+      assert S is not None and S.shape == (2, 3), f"expected shape (2, 3), got {None if S is None else S.shape}"
+      assert np.isclose(S[0, 0], -1), "(1,0) and (-3,0) point in opposite directions"
+      assert np.isclose(S[1, 1], 1 / np.sqrt(2)), "(1,2) and (3,1) are 45 degrees apart"
+      assert np.isclose(S[0, 2], 0), "(1,0) and (0,5) are orthogonal"
+      rng = np.random.default_rng(0)
+      A = rng.normal(size=(4, 6)); B = rng.normal(size=(5, 6))
+      ref = np.array([[a @ b / (np.linalg.norm(a) * np.linalg.norm(b)) for b in B] for a in A])
+      assert np.allclose(cosine_sim_matrix(A, B), ref), "mismatch with the loop reference"
+      assert np.allclose(cosine_sim_matrix(10 * A, B), ref), "scaling a vector must not change cosine similarity"
+  - id: sinusoidal-pe
+    title: 'Sinusoidal positional encodings'
+    prompt: 'Implement `sinusoidal_pe(n_pos, d)` returning an array of shape `(n_pos, d)` (with `d` even) where, for position $p$ and $i = 0, \dots, d/2 - 1$, column $2i$ holds $\sin(p\,\omega_i)$ and column $2i + 1$ holds $\cos(p\,\omega_i)$, with $\omega_i = 10000^{-2i/d}$.'
+    starter: |
+      import numpy as np
+
+      def sinusoidal_pe(n_pos, d):
+          # TODO: positions times frequencies, then fill even columns with sin, odd with cos
+          pass
+    solution: |
+      import numpy as np
+
+      def sinusoidal_pe(n_pos, d):
+          p = np.arange(n_pos)[:, None]
+          i = np.arange(d // 2)[None, :]
+          omega = 10000.0 ** (-2 * i / d)
+          PE = np.zeros((n_pos, d))
+          PE[:, 0::2] = np.sin(p * omega)
+          PE[:, 1::2] = np.cos(p * omega)
+          return PE
+    test: |
+      import numpy as np
+      PE = sinusoidal_pe(50, 8)
+      assert PE is not None and PE.shape == (50, 8), "wrong shape"
+      assert np.allclose(PE[0], [0, 1, 0, 1, 0, 1, 0, 1]), "position 0 should be sin(0)=0, cos(0)=1 in every pair"
+      assert np.isclose(PE[3, 0], np.sin(3)) and np.isclose(PE[3, 1], np.cos(3)), "the first pair has frequency 1"
+      assert np.isclose(PE[5, 2], np.sin(0.5)), "with d=8 the second pair has frequency 10000**(-1/4) = 0.1"
+      # shifting the position by k is a fixed rotation of each (sin, cos) pair
+      k = 7
+      for i in range(4):
+          w = 10000.0 ** (-2 * i / 8)
+          M = np.array([[np.cos(w * k), np.sin(w * k)], [-np.sin(w * k), np.cos(w * k)]])
+          pair = PE[:, 2 * i:2 * i + 2]
+          assert np.allclose(pair[k:], pair[:-k] @ M.T), f"pair {i} does not shift by a rotation"
+---
+
+## The big picture
+
+Trigonometry is the math of **angles and rotations**. Strip away the triangle-solving from school and what is left is one picture, the unit circle, plus a few identities that all follow from it. That picture is surprisingly central to modern ML: "how similar are these two embeddings?" is a question about an angle, and transformers tell tokens apart by position using sines, cosines and rotations.
+
+The goal here is to make $\cos\theta$ feel like "how much of one direction lies along another", and to recall the handful of identities that keep showing up in papers.
+
+## Recap
+
+### Radians
+
+An angle in **radians** is the arc length it cuts out of a circle of radius $1$. A full turn is $2\pi$, so
+
+$$
+\text{radians} = \text{degrees} \times \frac{\pi}{180}.
+$$
+
+Calculus and every numerical library (`np.sin`, `np.cos`) work in radians. $1$ radian is about $57.3^\circ$.
+
+### The unit circle
+
+<KeyIdea title="Sine and cosine on the unit circle">
+Start at $(1, 0)$ and walk counterclockwise along the circle of radius $1$ through an angle $\theta$. The point you reach is
+
+$$
+(\cos\theta,\ \sin\theta).
+$$
+
+So $\cos\theta$ is the horizontal coordinate and $\sin\theta$ the vertical one, and $\tan\theta = \sin\theta / \cos\theta$ is the slope of the radius.
+</KeyIdea>
+
+Everything else follows from this picture: the point is on the unit circle, so $\sin^2\theta + \cos^2\theta = 1$; going around once more returns you to the same point, so both functions have period $2\pi$; and reflecting across the $x$-axis gives $\cos(-\theta) = \cos\theta$ and $\sin(-\theta) = -\sin\theta$.
+
+**Values worth memorizing**
+
+| $\theta$ | $0$ | $\pi/6$ | $\pi/4$ | $\pi/3$ | $\pi/2$ | $\pi$ |
+|---|---|---|---|---|---|---|
+| degrees | $0^\circ$ | $30^\circ$ | $45^\circ$ | $60^\circ$ | $90^\circ$ | $180^\circ$ |
+| $\sin\theta$ | $0$ | $\tfrac12$ | $\tfrac{\sqrt2}{2}$ | $\tfrac{\sqrt3}{2}$ | $1$ | $0$ |
+| $\cos\theta$ | $1$ | $\tfrac{\sqrt3}{2}$ | $\tfrac{\sqrt2}{2}$ | $\tfrac12$ | $0$ | $-1$ |
+
+### Identities you actually use
+
+$$
+\sin(\alpha \pm \beta) = \sin\alpha\cos\beta \pm \cos\alpha\sin\beta, \qquad \cos(\alpha \pm \beta) = \cos\alpha\cos\beta \mp \sin\alpha\sin\beta .
+$$
+
+Setting $\alpha = \beta$ gives the double-angle formulas $\sin 2\theta = 2\sin\theta\cos\theta$ and $\cos 2\theta = \cos^2\theta - \sin^2\theta = 1 - 2\sin^2\theta$.
+
+### Sine and cosine as projections
+
+A vector of length $r$ at angle $\theta$ from the $x$-axis is $(r\cos\theta, r\sin\theta)$: its "shadow" on the $x$-axis has length $r\cos\theta$. More generally, the component of a vector $a$ along a **unit** direction $u$ is $\Vert a \Vert\cos\theta$, where $\theta$ is the angle between them. Combined with the dot product, this gives the formula you will use most:
+
+<KeyIdea title="The angle between two vectors">
+$$
+a \cdot b = \Vert a \Vert\, \Vert b \Vert \cos\theta \qquad\Longleftrightarrow\qquad \cos\theta = \frac{a \cdot b}{\Vert a \Vert\,\Vert b \Vert}.
+$$
+
+$\cos\theta = 1$ means same direction, $0$ means orthogonal, $-1$ means opposite. This works in any number of dimensions, which is how we talk about angles between 768-dimensional embeddings.
+</KeyIdea>
+
+### Rotations and polar coordinates
+
+Rotating a point counterclockwise by $\theta$ about the origin is the matrix
+
+$$
+R(\theta) = \begin{bmatrix} \cos\theta & -\sin\theta \\ \sin\theta & \cos\theta \end{bmatrix}.
+$$
+
+Rotations preserve lengths and angles, compose by adding angles, $R(\alpha)R(\beta) = R(\alpha + \beta)$, and are undone by their transpose, $R(\theta)^\top = R(-\theta)$.
+
+**Polar coordinates** describe a point by its distance and angle: $x = r\cos\theta$, $y = r\sin\theta$, and back again with $r = \sqrt{x^2 + y^2}$, $\theta = \operatorname{atan2}(y, x)$.
+
+### Euler's formula, briefly
+
+For complex numbers,
+
+$$
+e^{i\theta} = \cos\theta + i\sin\theta .
+$$
+
+Writing $z = r e^{i\theta}$, multiplication multiplies lengths and **adds angles**: $r_1 e^{i\theta_1} \cdot r_2 e^{i\theta_2} = r_1 r_2\, e^{i(\theta_1 + \theta_2)}$. So multiplying by $e^{i\theta}$ is exactly a rotation by $\theta$, the complex-number version of $R(\theta)$.
+
+<Pitfall title="Trig traps">
+- **Degrees vs radians.** `np.sin(90)` is $\sin(90 \text{ rad}) \approx 0.894$, not $1$. Convert with `np.deg2rad`.
+- **atan vs atan2.** $\arctan(y/x)$ cannot tell $(1, 1)$ from $(-1, -1)$. Use `np.arctan2(y, x)` for angles of points.
+- **Notation.** $\sin^2\theta$ means $(\sin\theta)^2$, but $\sin^{-1}\theta$ means $\arcsin\theta$, not $1/\sin\theta$.
+- **Cosine similarity ignores length.** Two embeddings can have similarity $1$ and wildly different norms. If magnitude carries meaning, use the dot product or a distance instead.
+</Pitfall>
+
+## Worked examples
+
+<Example title="An exact value from the angle-sum formula">
+Find $\cos 75^\circ$ exactly. Write $75^\circ = 45^\circ + 30^\circ$:
+
+$$
+\cos 75^\circ = \cos 45^\circ\cos 30^\circ - \sin 45^\circ \sin 30^\circ = \frac{\sqrt2}{2}\cdot\frac{\sqrt3}{2} - \frac{\sqrt2}{2}\cdot\frac12 = \frac{\sqrt6 - \sqrt2}{4} \approx 0.2588 .
+$$
+
+Sanity check: $75^\circ$ is close to $90^\circ$, so the cosine should be small and positive. ✓
+</Example>
+
+<Example title="Angle between two vectors">
+Let $a = (1, 1, 0)$ and $b = (1, 0, 1)$. Then $a \cdot b = 1$ and $\Vert a \Vert = \Vert b \Vert = \sqrt2$, so
+
+$$
+\cos\theta = \frac{1}{\sqrt2 \cdot \sqrt2} = \frac12 \quad\Rightarrow\quad \theta = 60^\circ = \frac{\pi}{3}.
+$$
+
+Their cosine similarity is $0.5$. Doubling $a$ to $(2, 2, 0)$ doubles the dot product and doubles $\Vert a \Vert$, so the similarity stays $0.5$.
+</Example>
+
+<Example title="Rotating a point, and converting to polar">
+Rotate $p = (2, 1)$ by $90^\circ$ and by $30^\circ$.
+
+$$
+R(90^\circ)\,p = \begin{bmatrix} 0 & -1 \\ 1 & 0 \end{bmatrix}\begin{bmatrix} 2 \\ 1 \end{bmatrix} = \begin{bmatrix} -1 \\ 2 \end{bmatrix}, \qquad R(30^\circ)\,p = \begin{bmatrix} 2\cdot\tfrac{\sqrt3}{2} - \tfrac12 \\ 2\cdot\tfrac12 + \tfrac{\sqrt3}{2} \end{bmatrix} \approx \begin{bmatrix} 1.232 \\ 1.866 \end{bmatrix}.
+$$
+
+Both images have length $\sqrt5 \approx 2.236$, the same as $p$: rotations preserve length.
+
+Now convert $(-1, \sqrt3)$ to polar. $r = \sqrt{1 + 3} = 2$. Naively, $\arctan(\sqrt3 / (-1)) = -60^\circ$, but the point is in the **second** quadrant. $\operatorname{atan2}(\sqrt3, -1) = 120^\circ = 2\pi/3$ gets it right.
+</Example>
+
+## Where it shows up in ML
+
+<MLConnection>
+- **Cosine similarity.** Retrieval, semantic search, contrastive learning (CLIP, SimCLR) and face recognition compare embeddings by the cosine of the angle between them, often after normalizing every vector to unit length so the dot product *is* the cosine.
+- **Rotation matrices.** Rotations are the simplest orthogonal matrices. They appear in image augmentation, in 3-D vision and robotics, and in analysis: PCA chooses a rotated coordinate system aligned with the data.
+- **Sinusoidal positional encodings.** The original transformer adds to each token embedding a vector of sines and cosines of the position at geometrically spaced frequencies, $\omega_i = 10000^{-2i/d}$. Thanks to the angle-sum formulas, moving $k$ positions ahead is a fixed rotation of each (sin, cos) pair, so relative offsets are easy for the model to read off.
+- **Rotary position embeddings (RoPE).** Many current language models rotate each pair of query and key coordinates by an angle proportional to the token's position. Because $R(m\theta)^\top R(n\theta) = R((n - m)\theta)$, the attention score depends only on the **relative** position $n - m$.
+- **Cosine learning-rate schedules.** Cosine annealing sets $\eta_t = \eta_{\min} + \tfrac12(\eta_{\max} - \eta_{\min})\big(1 + \cos(\pi t / T)\big)$, a smooth decay from $\eta_{\max}$ at $t = 0$ to $\eta_{\min}$ at $t = T$.
+</MLConnection>
+
+## Going deeper
+
+<DeepDive title="The angle-sum formulas come from composing rotations">
+Rotating by $\beta$ and then by $\alpha$ is the same as rotating by $\alpha + \beta$, so $R(\alpha)R(\beta) = R(\alpha + \beta)$. Multiply out the left side:
+
+$$
+\begin{bmatrix} \cos\alpha & -\sin\alpha \\ \sin\alpha & \cos\alpha \end{bmatrix}\begin{bmatrix} \cos\beta & -\sin\beta \\ \sin\beta & \cos\beta \end{bmatrix} = \begin{bmatrix} \cos\alpha\cos\beta - \sin\alpha\sin\beta & \cdots \\ \sin\alpha\cos\beta + \cos\alpha\sin\beta & \cdots \end{bmatrix}.
+$$
+
+Comparing the first column with that of $R(\alpha + \beta)$, namely $(\cos(\alpha + \beta), \sin(\alpha + \beta))$, gives both formulas at once. You never need to memorize them separately: they are just "rotations add".
+
+The same idea in complex numbers: $e^{i(\alpha + \beta)} = e^{i\alpha}e^{i\beta}$; expand both sides with Euler's formula and match real and imaginary parts.
+</DeepDive>
+
+<DeepDive title="Why sinusoidal encodings make relative positions linear">
+Fix one frequency $\omega$ and look at the pair $u_p = (\sin\omega p, \cos\omega p)$. By the angle-sum formulas,
+
+$$
+\begin{aligned}
+\sin\omega(p + k) &= \cos\omega k\,\sin\omega p + \sin\omega k\,\cos\omega p, \\
+\cos\omega(p + k) &= -\sin\omega k\,\sin\omega p + \cos\omega k\,\cos\omega p,
+\end{aligned}
+$$
+
+so $u_{p+k} = M_k u_p$ with
+
+$$
+M_k = \begin{bmatrix} \cos\omega k & \sin\omega k \\ -\sin\omega k & \cos\omega k \end{bmatrix},
+$$
+
+a rotation matrix that depends on the offset $k$ but **not** on the position $p$. A linear layer can therefore learn to "look $k$ tokens back" in the same way everywhere in the sequence. Using many frequencies, from $\omega = 1$ down to nearly $10^{-4}$, gives wavelengths from $2\pi \approx 6$ up to nearly $2\pi \cdot 10^4 \approx 63{,}000$ positions, so both fine and coarse position information is available.
+</DeepDive>
+
+<DeepDive title="RoPE as complex multiplication">
+Group the coordinates of a query $q$ and a key $k$ into pairs and treat each pair as a complex number. RoPE multiplies the pair of a query at position $m$ by $e^{im\theta}$ and the pair of a key at position $n$ by $e^{in\theta}$. For one pair, the contribution to the dot product is the real part of one number times the conjugate of the other:
+
+$$
+\operatorname{Re}\big[(q\, e^{im\theta})\,\overline{(k\, e^{in\theta})}\big] = \operatorname{Re}\big[q\,\bar k\, e^{i(m - n)\theta}\big].
+$$
+
+The absolute positions $m$ and $n$ have disappeared; only $m - n$ remains. Each pair uses its own frequency $\theta_i = 10000^{-2i/d}$, just like the sinusoidal encoding, but the position now enters by rotating $q$ and $k$ rather than by being added to the embedding.
+</DeepDive>
+
+## Practice problems
+
+<Problem level="warm-up">
+Convert $60^\circ$ to radians and $3\pi/2$ radians to degrees. Then give $\sin(5\pi/6)$, $\cos(5\pi/6)$ and $\tan(\pi/3)$ exactly.
+
+<Hint>$5\pi/6 = 150^\circ$ is the mirror image of $30^\circ$ across the $y$-axis.</Hint>
+<Solution>
+$60^\circ = \pi/3$ and $3\pi/2 = 270^\circ$.
+
+Mirroring $30^\circ$ across the $y$-axis keeps the height and flips the horizontal coordinate: $\sin(5\pi/6) = \tfrac12$ and $\cos(5\pi/6) = -\tfrac{\sqrt3}{2}$. Finally $\tan(\pi/3) = \frac{\sqrt3/2}{1/2} = \sqrt3$.
+</Solution>
+</Problem>
+
+<Problem level="warm-up">
+Convert the polar point $r = 4$, $\theta = 5\pi/6$ to Cartesian coordinates.
+
+<Solution>
+$x = 4\cos(5\pi/6) = 4 \cdot (-\tfrac{\sqrt3}{2}) = -2\sqrt3 \approx -3.464$ and $y = 4\sin(5\pi/6) = 4 \cdot \tfrac12 = 2$.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Compute the cosine similarity and the angle between $u = (3, 4)$ and $v = (4, 3)$. What happens to the similarity if you replace $u$ with $10u$?
+
+<Solution>
+$u \cdot v = 12 + 12 = 24$ and $\Vert u \Vert = \Vert v \Vert = 5$, so the similarity is $24/25 = 0.96$ and $\theta = \arccos 0.96 \approx 16.26^\circ$.
+
+Replacing $u$ with $10u$ multiplies both the dot product and $\Vert u \Vert$ by $10$, so the similarity is still $0.96$.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Starting from the angle-sum formulas, derive $\sin 2x = 2\sin x\cos x$ and $\cos^2 x = \tfrac12(1 + \cos 2x)$.
+
+<Hint>Set $\alpha = \beta = x$, then use $\sin^2 x = 1 - \cos^2 x$.</Hint>
+<Solution>
+With $\alpha = \beta = x$: $\sin 2x = \sin x\cos x + \cos x\sin x = 2\sin x\cos x$, and $\cos 2x = \cos^2 x - \sin^2 x$.
+
+Substitute $\sin^2 x = 1 - \cos^2 x$: $\cos 2x = 2\cos^2 x - 1$, so $\cos^2 x = \tfrac12(1 + \cos 2x)$. This "power-reduction" identity is handy whenever you need to average $\cos^2$ over a period: the average is $\tfrac12$.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Use Euler's formula to compute $(1 + i)^8$ without expanding.
+
+<Hint>Write $1 + i$ in polar form $r e^{i\theta}$.</Hint>
+<Solution>
+$1 + i$ has length $\sqrt2$ and angle $\pi/4$, so $1 + i = \sqrt2\, e^{i\pi/4}$. Then
+
+$$
+(1 + i)^8 = (\sqrt2)^8\, e^{i \cdot 8\pi/4} = 16\, e^{2\pi i} = 16 .
+$$
+</Solution>
+</Problem>
+
+<Problem level="standard">
+A cosine-annealing schedule uses $\eta_t = \eta_{\min} + \tfrac12(\eta_{\max} - \eta_{\min})\big(1 + \cos(\pi t / T)\big)$ with $\eta_{\max} = 0.1$, $\eta_{\min} = 0.001$ and $T = 100$. Find $\eta_0$, $\eta_{50}$ and $\eta_{100}$.
+
+<Solution>
+At $t = 0$: $\cos 0 = 1$, so $\eta_0 = 0.001 + 0.099 = 0.1$.
+
+At $t = 50$: $\cos(\pi/2) = 0$, so $\eta_{50} = 0.001 + 0.0495 = 0.0505$, exactly halfway.
+
+At $t = 100$: $\cos\pi = -1$, so $\eta_{100} = 0.001$.
+</Solution>
+</Problem>
+
+<Problem level="challenge">
+In RoPE (for one pair of coordinates), a query $q \in \mathbb{R}^2$ at position $m$ becomes $R(m\theta)q$ and a key $k$ at position $n$ becomes $R(n\theta)k$. Prove that their dot product equals $q^\top R((n - m)\theta)\,k$, and conclude that the score is unchanged if both positions are shifted by the same amount.
+
+<Hint>Use $(AB)^\top = B^\top A^\top$, $R(\alpha)^\top = R(-\alpha)$ and $R(\alpha)R(\beta) = R(\alpha + \beta)$.</Hint>
+<Solution>
+$$
+\big(R(m\theta)q\big)^\top \big(R(n\theta)k\big) = q^\top R(m\theta)^\top R(n\theta)\,k = q^\top R(-m\theta)R(n\theta)\,k = q^\top R((n - m)\theta)\,k .
+$$
+
+Replacing $m, n$ by $m + s, n + s$ leaves $n - m$ unchanged, so the score is the same. The model sees *how far apart* two tokens are, not where they sit in the sequence.
+
+($R(\alpha)^\top = R(-\alpha)$ holds because transposing flips the sign of the off-diagonal $\sin$ entries, and $\sin(-\alpha) = -\sin\alpha$ while $\cos(-\alpha) = \cos\alpha$.)
+</Solution>
+</Problem>

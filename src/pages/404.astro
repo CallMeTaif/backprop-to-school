@@ -1,0 +1,12 @@
+---
+import Base from '../layouts/Base.astro';
+import { url } from '../lib/url';
+---
+<Base title="Not found">
+  <div class="container narrow center" style="padding:5rem 0">
+    <div style="font-size:4rem">∇</div>
+    <h1>404: gradient not found</h1>
+    <p class="muted">This page vanished like a gradient in a 50-layer sigmoid network.</p>
+    <a class="btn primary" href={url('/')}>Back to the start</a>
+  </div>
+</Base>

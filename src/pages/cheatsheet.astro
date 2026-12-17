@@ -1,0 +1,58 @@
+---
+import Base from '../layouts/Base.astro';
+import { getTopics, groupByTier } from '../lib/topics';
+import { renderRich } from '../lib/math';
+import { url } from '../lib/url';
+const tiers = groupByTier(await getTopics());
+---
+<Base title="Cheat sheet" description="Every key formula and definition on one page.">
+  <div class="container">
+    <div class="row" style="margin-top:2.5rem">
+      <h1 style="margin:0">Cheat sheet</h1>
+      <span class="spacer"></span>
+      <input id="q" class="numeric-in" type="search" placeholder="Filter… (e.g. variance)" />
+      <button class="btn" onclick="window.print()">🖨 Print / PDF</button>
+    </div>
+    <p class="muted">Every flashcard on one page: the night-before-the-interview edition.</p>
+    {tiers.map(({ tier, meta, topics }) => (
+      <section>
+        <h2><span class={`pill ${tier}`}>{meta.label}</span></h2>
+        {topics.map((t) => (
+          <div class="cs-topic" data-cs>
+            <h3><a href={url(`/topics/${t.id}`)}>{t.data.title}</a></h3>
+            <div class="mini-cards">
+              {t.data.flashcards.map((c) => (
+                <div class="mini-card" data-cs-card><div class="front" set:html={renderRich(c.front)} /><div class="back" set:html={renderRich(c.back)} /></div>
+              ))}
+            </div>
+          </div>
+        ))}
+      </section>
+    ))}
+  </div>
+</Base>
+<style is:global>
+  @media print {
+    .site-header, .site-footer, #q, button { display: none !important; }
+    body { background: #fff; color: #000; font-size: 11px; }
+    .mini-card { break-inside: avoid; box-shadow: none; }
+    .mini-cards { grid-template-columns: repeat(3, 1fr); }
+    h3 { break-after: avoid; }
+  }
+</style>
+<script>
+  const q = document.getElementById('q') as HTMLInputElement;
+  q.addEventListener('input', () => {
+    const s = q.value.trim().toLowerCase();
+    document.querySelectorAll<HTMLElement>('[data-cs]').forEach((topic) => {
+      const titleHit = topic.querySelector('h3')!.textContent!.toLowerCase().includes(s);
+      let any = false;
+      topic.querySelectorAll<HTMLElement>('[data-cs-card]').forEach((c) => {
+        const ok = !s || titleHit || c.textContent!.toLowerCase().includes(s);
+        c.classList.toggle('hidden', !ok);
+        any ||= ok;
+      });
+      topic.classList.toggle('hidden', !any);
+    });
+  });
+</script>

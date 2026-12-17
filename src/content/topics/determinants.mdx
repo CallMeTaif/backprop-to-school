@@ -1,0 +1,420 @@
+---
+title: 'Determinants'
+tier: core
+area: 'Linear Algebra'
+order: 14
+summary: 'One number that tells you how much a matrix scales volume, whether it flips orientation, and whether it can be inverted, plus the log-determinants inside normalizing flows and Gaussian likelihoods.'
+minutes: 45
+prerequisites: [matrices-and-transformations, linear-systems-rank-inverse]
+origins:
+  - term: 'Determinant'
+    era: '1683–1812'
+    name: 'From the Latin *determinare*, "to fix" or "to settle". Gauss used *determinant* in 1801 for a quantity that determines properties of a quadratic form, and Augustin-Louis Cauchy gave the word its modern meaning in 1812.'
+    story: 'Determinants were discovered twice, independently and within a decade: by Seki Takakazu in Japan in 1683 and by Gottfried Wilhelm Leibniz in a 1693 letter to the Marquis de l''Hôpital, both while eliminating unknowns from systems of equations. Determinants came long before matrices: through the 18th century they were studied as expressions attached to systems of equations, and Cauchy''s 1812 memoir turned them into a coherent theory.'
+  - term: 'Cofactor (Laplace) expansion $\det A = \sum_j (-1)^{i+j} a_{ij} \det M_{ij}$'
+    era: '1772'
+    name: 'Named after Pierre-Simon Laplace (1749–1827), the French mathematician and astronomer, who stated the general expansion. A *cofactor* is the signed minor that multiplies each entry.'
+    story: 'Laplace gave the expansion of a determinant in terms of smaller, complementary determinants in a 1772 paper on integral calculus and the motion of the planets. Alexandre-Théophile Vandermonde had published methods for evaluating determinants a year earlier and is often regarded as the first to study them as objects in their own right rather than as a by-product of solving equations.'
+  - term: 'Product rule $\det(AB) = \det A \cdot \det B$'
+    era: '1812'
+    name: 'Its general form for rectangular matrices is the Cauchy–Binet formula, after Augustin-Louis Cauchy (1789–1857) and Jacques Philippe Marie Binet (1786–1856).'
+    story: 'Cauchy and Binet both presented proofs of the multiplication theorem for determinants at the same 1812 meeting of the Institut de France; Cauchy''s treatment was the more complete. His memoir also used the word determinant in its modern sense and set out many of the properties in today''s tables. Geometrically, the rule just says that volume scaling factors multiply when maps are composed.'
+  - term: 'Change of variables $\int_{g(U)} f(x)\, dx = \int_U f(g(u))\, \lvert \det J_g(u) \rvert \, du$'
+    era: '1769–1841'
+    name: 'The factor is the determinant of the Jacobian matrix, named after Carl Gustav Jacob Jacobi (1804–1851), who called it a *functional determinant*. James Joseph Sylvester coined the name *Jacobian* in 1852.'
+    story: 'Leonhard Euler worked out the change of variables for double integrals in 1769, and Joseph-Louis Lagrange handled triple integrals in 1773 while computing the gravitational attraction of ellipsoids. Jacobi''s 1841 treatise *De determinantibus functionalibus* developed these functional determinants systematically for any number of variables, which is the form normalizing flows rely on today.'
+realLife:
+  - icon: '📐'
+    title: 'Land area from corner points'
+    text: 'Surveyors and mapping software compute a plot''s area from its corner coordinates with the shoelace formula: half the sum of the $2 \times 2$ determinants $x_i y_{i+1} - x_{i+1} y_i$ around the boundary. For the triangle $(0,0)$, $(4,0)$, $(0,3)$ it gives $\tfrac12 \det \begin{bmatrix} 4 & 0 \\ 0 & 3 \end{bmatrix} = 6$, and the sign tells you whether the corners were listed clockwise or counterclockwise.'
+  - icon: '🗺️'
+    title: 'Why Greenland looks huge'
+    text: 'The Mercator map stretches both east–west and north–south by $\sec\varphi$ at latitude $\varphi$, so its area factor, the Jacobian determinant, is $\sec^2\varphi$. At $60^\circ$ that is already $4$, which is how Greenland can look comparable to Africa when Africa is really about 14 times larger.'
+  - icon: '🎮'
+    title: 'Skipping hidden triangles'
+    text: 'A GPU decides whether a triangle faces the camera from the sign of a $2 \times 2$ determinant built from two of its edges on screen. Models are built so front faces wind counterclockwise (by the usual convention), so the opposite sign means the back is showing and the triangle is skipped, roughly halving the drawing work for closed objects.'
+  - icon: '🌡️'
+    title: 'Thermal expansion of solids'
+    text: 'Heating a solid by $\Delta T$ stretches every direction by $1 + \alpha\,\Delta T$, i.e. the matrix $(1 + \alpha\,\Delta T) I$, whose determinant is $(1 + \alpha\,\Delta T)^3 \approx 1 + 3\alpha\,\Delta T$. That is why the volume expansion coefficient is about three times the linear one: for steel, roughly $36 \times 10^{-6}$ versus $12 \times 10^{-6}$ per kelvin.'
+flashcards:
+  - front: 'Geometric meaning of $\det A$'
+    back: 'The factor by which $A$ scales areas (2D) or volumes ($n$D). The sign says whether orientation is preserved ($+$) or flipped ($-$).'
+  - front: '$2 \times 2$ determinant'
+    back: '$\det \begin{bmatrix} a & b \\ c & d \end{bmatrix} = ad - bc$'
+  - front: 'Cofactor expansion along row $i$'
+    back: '$\det A = \sum_j (-1)^{i+j} a_{ij} \det M_{ij}$, where $M_{ij}$ deletes row $i$ and column $j$. Signs follow a checkerboard starting with $+$ in the top-left corner.'
+  - front: 'Product rule and its consequences'
+    back: '$\det(AB) = \det A \det B$, so $\det(A^{-1}) = 1/\det A$ and $\det(A^k) = (\det A)^k$.'
+  - front: 'Effect of the three row operations on $\det$'
+    back: 'Swap two rows: multiply by $-1$. Scale a row by $c$: multiply by $c$. Add a multiple of one row to another: no change.'
+  - front: '$\det(cA)$ for an $n \times n$ matrix'
+    back: '$c^n \det A$, because every one of the $n$ rows gets scaled by $c$.'
+  - front: 'Determinant of a triangular matrix'
+    back: 'The product of the diagonal entries.'
+  - front: 'When is $\det A = 0$?'
+    back: 'Exactly when $A$ is singular: dependent columns, a nontrivial null space, rank below $n$. Space gets flattened, so volume becomes $0$.'
+  - front: 'Change of variables for densities'
+    back: 'If $z = f(x)$ is invertible and smooth, $p_x(x) = p_z(f(x))\,\lvert \det J_f(x) \rvert$, i.e. $\log p_x(x) = \log p_z(f(x)) + \log \lvert \det J_f(x) \rvert$.'
+quiz:
+  - q: 'Compute $\det \begin{bmatrix} 5 & 2 \\ 3 & 4 \end{bmatrix}$.'
+    numeric: 14
+    explain: '$ad - bc = 20 - 6 = 14$.'
+  - q: '$A$ is $3 \times 3$ with $\det A = 4$. What is $\det(2A)$?'
+    choices: ['$8$', '$16$', '$12$', '$32$']
+    answer: 3
+    explain: 'Each of the $3$ rows is doubled, so $\det(2A) = 2^3 \cdot 4 = 32$. The tempting answer $8$ treats the determinant as if it were linear in the whole matrix.'
+  - q: 'Swapping two rows of a matrix does what to its determinant?'
+    choices: ['Multiplies it by $-1$', 'Leaves it unchanged', 'Multiplies it by $2$', 'Sets it to zero']
+    answer: 0
+    explain: 'A swap reverses orientation, so the sign flips. Adding a multiple of one row to another is the operation that leaves the determinant unchanged.'
+  - q: 'The matrix $\begin{bmatrix} 2 & 1 \\ 0 & 3 \end{bmatrix}$ maps the unit square to a parallelogram. What is its area?'
+    numeric: 6
+    explain: 'Area $= \lvert \det \rvert = 2 \cdot 3 - 1 \cdot 0 = 6$. The matrix is triangular, so the determinant is the product of the diagonal.'
+  - q: 'If $\det A = 0$ for a square matrix $A$, then…'
+    choices: ['$A$ is the zero matrix', '$A$ has a zero somewhere on its diagonal', 'the columns of $A$ are linearly dependent', '$A$ is symmetric']
+    answer: 2
+    explain: 'Zero volume means space is flattened, which happens exactly when the columns are dependent. $\begin{bmatrix} 1 & 2 \\ 2 & 4 \end{bmatrix}$ has determinant $0$ with no zero entries at all.'
+  - q: 'A flow layer scales its input elementwise: $y = (2x_1,\ 0.5x_2,\ 4x_3)$. What is $\log \lvert \det J \rvert$ (natural log), to two decimals?'
+    numeric: 1.39
+    tol: 0.01
+    explain: 'The Jacobian is $\operatorname{diag}(2, 0.5, 4)$ with determinant $4$, so $\log 4 = \log 2 + \log 0.5 + \log 4 \approx 1.386$. For diagonal Jacobians the log-det is a sum of logs.'
+  - q: 'Which identity holds for **all** $n \times n$ matrices $A$, $B$?'
+    choices: ['$\det(A + B) = \det A + \det B$', '$\det(AB) = \det(BA)$', '$\det(cA) = c \det A$', '$\det(A^\top) = -\det A$']
+    answer: 1
+    explain: 'Both sides equal $\det A \det B$, even though $AB \ne BA$ in general. The determinant is not additive, $\det(cA) = c^n \det A$, and $\det(A^\top) = \det A$.'
+exercises:
+  - id: det-by-elimination
+    title: 'Determinant by elimination'
+    prompt: 'Implement `det_elimination(A)` for a square matrix. Reduce a float copy to upper triangular form with partial pivoting, flip the sign once per row swap, and return the sign times the product of the diagonal. If a column has no nonzero pivot candidate, return `0.0`. Do not call `np.linalg.det`.'
+    starter: |
+      import numpy as np
+
+      def det_elimination(A):
+          U = np.array(A, dtype=float)
+          n = U.shape[0]
+          sign = 1.0
+          # TODO: eliminate below each pivot, tracking row swaps in `sign`
+          pass
+
+      print(det_elimination([[2, 0, 1], [1, 3, 2], [1, 1, 4]]))
+    solution: |
+      import numpy as np
+
+      def det_elimination(A):
+          U = np.array(A, dtype=float)
+          n = U.shape[0]
+          sign = 1.0
+          for k in range(n):
+              p = k + np.argmax(np.abs(U[k:, k]))
+              if U[p, k] == 0:
+                  return 0.0
+              if p != k:
+                  U[[k, p]] = U[[p, k]]
+                  sign = -sign
+              for i in range(k + 1, n):
+                  U[i, k:] -= (U[i, k] / U[k, k]) * U[k, k:]
+          return sign * np.prod(np.diag(U))
+
+      print(det_elimination([[2, 0, 1], [1, 3, 2], [1, 1, 4]]))
+    test: |
+      import numpy as np
+      d = det_elimination([[2, 0, 1], [1, 3, 2], [1, 1, 4]])
+      assert abs(d - 18) < 1e-9, f"expected 18, got {d}"
+      assert abs(det_elimination([[0, 1], [1, 0]]) + 1) < 1e-12, "a single row swap must give -1"
+      assert abs(det_elimination([[1, 2], [2, 4]])) < 1e-12, "a singular matrix has determinant 0"
+      rng = np.random.default_rng(0)
+      for n in (3, 5, 7):
+          M = rng.normal(size=(n, n))
+          assert np.isclose(det_elimination(M), np.linalg.det(M)), f"disagrees with np.linalg.det for a random {n}x{n}"
+  - id: gaussian-logpdf
+    title: 'Gaussian log-density with the Cholesky log-det trick'
+    prompt: 'Implement `gaussian_logpdf(x, mu, Sigma)` returning $\log \mathcal{N}(x; \mu, \Sigma) = -\tfrac12\big(d \log 2\pi + \log\det\Sigma + (x-\mu)^\top \Sigma^{-1} (x-\mu)\big)$. Use `L = np.linalg.cholesky(Sigma)`, get $\log\det\Sigma = 2\sum_i \log L_{ii}$, and compute the quadratic term as $\|z\|^2$ with $z$ solving $Lz = x - \mu$. Never form $\det\Sigma$ or $\Sigma^{-1}$ directly.'
+    starter: |
+      import numpy as np
+
+      def gaussian_logpdf(x, mu, Sigma):
+          x = np.asarray(x, dtype=float)
+          mu = np.asarray(mu, dtype=float)
+          d = x.shape[0]
+          # TODO: Cholesky factor, log-det from its diagonal, triangular solve
+          pass
+    solution: |
+      import numpy as np
+
+      def gaussian_logpdf(x, mu, Sigma):
+          x = np.asarray(x, dtype=float)
+          mu = np.asarray(mu, dtype=float)
+          d = x.shape[0]
+          L = np.linalg.cholesky(Sigma)
+          logdet = 2.0 * np.sum(np.log(np.diag(L)))
+          z = np.linalg.solve(L, x - mu)
+          return -0.5 * (d * np.log(2 * np.pi) + logdet + z @ z)
+    test: |
+      import numpy as np
+      v = gaussian_logpdf([0.0], [0.0], np.array([[1.0]]))
+      assert abs(v + 0.5 * np.log(2 * np.pi)) < 1e-12, f"standard normal at 0 should be -0.9189, got {v}"
+      S = np.array([[2.0, 1.0], [1.0, 2.0]])
+      x = np.array([1.0, -1.0]); mu = np.array([0.0, 0.5])
+      r = x - mu
+      direct = -0.5 * (2 * np.log(2 * np.pi) + np.log(np.linalg.det(S)) + r @ np.linalg.inv(S) @ r)
+      assert np.isclose(gaussian_logpdf(x, mu, S), direct), "disagrees with the direct formula on a 2x2 example"
+      rng = np.random.default_rng(0)
+      sig = rng.uniform(0.5, 2.0, size=4)
+      xx = rng.normal(size=4)
+      uni = np.sum(-0.5 * np.log(2 * np.pi * sig ** 2) - 0.5 * xx ** 2 / sig ** 2)
+      assert np.isclose(gaussian_logpdf(xx, np.zeros(4), np.diag(sig ** 2)), uni), "a diagonal covariance should give a sum of 1-D log-densities"
+      d = 200
+      big = gaussian_logpdf(np.full(d, 0.1), np.zeros(d), 0.01 * np.eye(d))
+      expected = -0.5 * (d * np.log(2 * np.pi) + d * np.log(0.01) + d * 0.01 / 0.01)
+      assert np.isfinite(big) and np.isclose(big, expected), f"in 200 dimensions det(Sigma) = 1e-400 underflows; the log-det must come from the Cholesky diagonal (expected {expected}, got {big})"
+---
+
+## The big picture
+
+A linear map stretches some directions and squashes others. The **determinant** boils all of that down to one number: how much the map scales **volume**. Map the unit square with $A$ and you get a parallelogram of area $\lvert \det A \rvert$. In 3D the unit cube becomes a slanted box of volume $\lvert \det A \rvert$. If the determinant is negative, the map also turns space "inside out" (like a mirror).
+
+The most important special case is $\det A = 0$: the map flattens space into something of lower dimension, information is lost, and $A$ cannot be undone. In ML you rarely compute determinants for their own sake, but **log-determinants** are everywhere densities change shape: the normalizing constant of a Gaussian, and the change-of-variables term that makes normalizing flows work. Watch the shaded unit square in the demo: its area is $\lvert \det A \rvert$.
+
+<Demo name="matrix-transform" />
+
+## Recap
+
+<KeyIdea title="Determinant = signed volume scaling">
+For a square matrix $A$, $\lvert \det A \rvert$ is the factor by which $A$ multiplies areas or volumes, and the sign of $\det A$ tells you whether orientation is preserved. Equivalently, $\lvert \det A \rvert$ is the volume of the parallelepiped spanned by the columns of $A$.
+</KeyIdea>
+
+### Formulas
+
+$$
+\det \begin{bmatrix} a & b \\ c & d \end{bmatrix} = ad - bc ,
+\qquad
+\det \begin{bmatrix} a & b & c \\ d & e & f \\ g & h & i \end{bmatrix} = a(ei - fh) - b(di - fg) + c(dh - eg).
+$$
+
+The $3 \times 3$ formula is a **cofactor expansion** along the first row. In general, for any row $i$ (or any column),
+
+$$
+\det A = \sum_{j=1}^n (-1)^{i+j}\, a_{ij} \det M_{ij},
+$$
+
+where the **minor** $M_{ij}$ is $A$ with row $i$ and column $j$ deleted. The signs form a checkerboard starting with $+$ in the top-left. Expand along whichever row or column has the most zeros.
+
+### Properties
+
+**Facts worth memorizing** (for $n \times n$ matrices)
+
+| Property | Formula |
+|---|---|
+| Identity | $\det I = 1$ |
+| Product rule | $\det(AB) = \det A \cdot \det B$ |
+| Transpose | $\det(A^\top) = \det A$ |
+| Inverse | $\det(A^{-1}) = 1/\det A$ |
+| Scalar multiple | $\det(cA) = c^n \det A$ |
+| Triangular or diagonal | product of the diagonal entries |
+| Row swap | multiplies $\det$ by $-1$ |
+| Scale one row by $c$ | multiplies $\det$ by $c$ |
+| Add a multiple of one row to another | no change |
+| Orthogonal $Q$ | $\det Q = \pm 1$ |
+| Eigenvalues | $\det A = \prod_i \lambda_i$ |
+
+Because $\det(A^\top) = \det A$, every statement about rows is also true for columns.
+
+<KeyIdea title="Zero determinant means singular">
+$$
+\det A \ne 0 \iff A \text{ is invertible}.
+$$
+
+If $\det A = 0$, the columns are dependent and $A$ squashes $\mathbb{R}^n$ into a lower-dimensional subspace, which has zero volume. No map can undo that.
+</KeyIdea>
+
+**How determinants are actually computed.** Cofactor expansion takes about $n!$ operations, hopeless beyond tiny matrices. Instead, row-reduce to an upper triangular $U$ with Gaussian elimination: only swaps change the determinant (each flips the sign), so $\det A = (-1)^{\text{swaps}} \prod_i u_{ii}$. That costs about $n^3$ operations and is what `np.linalg.det` does via the LU factorization.
+
+### A teaser: the Jacobian determinant
+
+A smooth nonlinear map $g : \mathbb{R}^n \to \mathbb{R}^n$ looks linear up close, with its **Jacobian** matrix $J_g(u)$ as the local linear map. So near $u$, $g$ scales tiny volumes by $\lvert \det J_g(u) \rvert$. This gives the multivariable change-of-variables formula
+
+$$
+\int_{g(U)} f(x)\, dx = \int_U f(g(u))\, \lvert \det J_g(u) \rvert \, du ,
+$$
+
+the $n$-dimensional version of $dx = g'(u)\,du$ from single-variable substitution. Jacobians get their own topic later; here the point is that the determinant is the "volume exchange rate".
+
+<Pitfall title="The determinant is not linear, and not a measure of near-singularity">
+$\det(A + B) \ne \det A + \det B$ in general, and $\det(cA) = c^n \det A$, not $c \det A$. Also, a tiny determinant does **not** mean a matrix is nearly singular: $0.1 I$ in $100$ dimensions has $\det = 10^{-100}$ but is perfectly well behaved (every direction is scaled equally). Use the condition number to judge closeness to singularity. And in high dimensions, products of many numbers overflow or underflow, so work with $\log \lvert \det A \rvert$ (`np.linalg.slogdet`) rather than `det`.
+</Pitfall>
+
+## Worked examples
+
+<Example title="Area and orientation in 2D">
+$A = \begin{bmatrix} 3 & 1 \\ 1 & 2 \end{bmatrix}$ sends $e_1 \mapsto (3, 1)$ and $e_2 \mapsto (1, 2)$. The unit square becomes the parallelogram spanned by those two vectors, with area $\det A = 3 \cdot 2 - 1 \cdot 1 = 5$. Any shape's area gets multiplied by $5$.
+
+Swap the columns, $A' = \begin{bmatrix} 1 & 3 \\ 2 & 1 \end{bmatrix}$: now $\det A' = 1 - 6 = -5$. Same parallelogram, same area, but $e_1$ and $e_2$ trade places, so the orientation flips. The reflection $\begin{bmatrix} 0 & 1 \\ 1 & 0 \end{bmatrix}$ has determinant $-1$: it preserves area and reverses orientation.
+</Example>
+
+<Example title="A 3×3 two ways">
+Find $\det A$ for $A = \begin{bmatrix} 2 & 0 & 1 \\ 1 & 3 & 2 \\ 1 & 1 & 4 \end{bmatrix}$.
+
+**Cofactor expansion along row 1** (the $0$ saves one term):
+
+$$
+\det A = 2 \det \begin{bmatrix} 3 & 2 \\ 1 & 4 \end{bmatrix} - 0 + 1 \det \begin{bmatrix} 1 & 3 \\ 1 & 1 \end{bmatrix} = 2(12 - 2) + (1 - 3) = 20 - 2 = 18.
+$$
+
+**Elimination**: $R_2 \leftarrow R_2 - \tfrac12 R_1$ and $R_3 \leftarrow R_3 - \tfrac12 R_1$ give rows $(0, 3, \tfrac32)$ and $(0, 1, \tfrac72)$. Then $R_3 \leftarrow R_3 - \tfrac13 R_2$ gives $(0, 0, 3)$. No swaps, so
+
+$$
+\det A = 2 \cdot 3 \cdot 3 = 18 .
+$$
+
+Both methods agree ✓.
+</Example>
+
+<Example title="Polar coordinates and the Gaussian integral">
+The map $(r, \theta) \mapsto (x, y) = (r\cos\theta, r\sin\theta)$ has Jacobian
+
+$$
+J = \begin{bmatrix} \partial x/\partial r & \partial x/\partial \theta \\ \partial y/\partial r & \partial y/\partial \theta \end{bmatrix} = \begin{bmatrix} \cos\theta & -r\sin\theta \\ \sin\theta & r\cos\theta \end{bmatrix}, \qquad \det J = r\cos^2\theta + r\sin^2\theta = r .
+$$
+
+So $dx\,dy = r\,dr\,d\theta$: a small polar patch far from the origin covers more area. This is what makes the Gaussian integral easy:
+
+$$
+\iint_{\mathbb{R}^2} e^{-(x^2 + y^2)/2}\, dx\, dy = \int_0^{2\pi}\!\! \int_0^\infty e^{-r^2/2}\, r\, dr\, d\theta = 2\pi \cdot 1 = 2\pi .
+$$
+
+The double integral is the square of $\int_{\mathbb{R}} e^{-x^2/2} dx$, so that integral is $\sqrt{2\pi}$, the normalizer of the standard normal density.
+</Example>
+
+## Where it shows up in ML
+
+<MLConnection>
+- **Normalizing flows** transform a simple base density (usually a standard Gaussian) through an invertible network $f$, with $z = f(x)$. The exact log-likelihood is $\log p_x(x) = \log p_z(f(x)) + \log \lvert \det J_f(x) \rvert$. A general $d \times d$ log-determinant costs $O(d^3)$, so flow architectures are designed to have **triangular** Jacobians (coupling layers, autoregressive flows), where the log-det is just a sum of logs of diagonal entries, costing $O(d)$.
+- **Gaussian densities**: $\mathcal{N}(x; \mu, \Sigma) = (2\pi)^{-d/2} \det(\Sigma)^{-1/2} \exp\big(-\tfrac12 (x-\mu)^\top \Sigma^{-1} (x-\mu)\big)$. The factor $\det(\Sigma)^{-1/2}$ compensates for how much $\Sigma$ stretches space, so the density still integrates to $1$. It appears in Gaussian mixture models, LDA/QDA and the Gaussian-process marginal likelihood $-\tfrac12 y^\top K^{-1} y - \tfrac12 \log\det K - \tfrac{n}{2}\log 2\pi$.
+- **The log-det trick**: never compute $\det\Sigma$ and then take its log. Factor $\Sigma = LL^\top$ (Cholesky); then $\log\det\Sigma = 2\sum_i \log L_{ii}$, which is cheap, stable and reuses the factor you need for $\Sigma^{-1}$ anyway.
+- **Volume as diversity**: a determinantal point process picks a subset $S$ of items with probability proportional to $\det K_S$, the squared volume spanned by their feature vectors (for $K$ a Gram matrix). Similar items span little volume, so it favors diverse selections, which is useful for recommendation and summarization.
+</MLConnection>
+
+## Going deeper
+
+<DeepDive title="Why the product rule holds">
+Geometrically: $B$ scales every volume by $\lvert \det B \rvert$, then $A$ scales the result by $\lvert \det A \rvert$, so $AB$ scales by the product. Orientation flips also compose: two flips cancel. That is the whole idea.
+
+Algebraically: if $A$ is singular, so is $AB$ (its column space sits inside that of $A$), and both sides are $0$. Otherwise, $A$ can be written as a product of **elementary matrices** $E_1 E_2 \cdots E_k$ (one per row operation of Gauss–Jordan). Multiplying by an elementary matrix on the left performs that row operation, so by the row-operation rules $\det(E M) = \det(E)\det(M)$ for every $M$: $\det E$ is $-1$ for a swap, $c$ for a scaling and $1$ for a row addition. Applying this $k$ times,
+
+$$
+\det(AB) = \det(E_1) \cdots \det(E_k) \det(B) = \det(A) \det(B).
+$$
+
+Consequences: $\det(A)\det(A^{-1}) = \det(I) = 1$, and for orthogonal $Q$, $\det(Q)^2 = \det(Q^\top Q) = 1$, so $\det Q = \pm 1$.
+</DeepDive>
+
+<DeepDive title="Where the row-operation rules come from">
+The determinant is the **unique** function of the rows (or columns) of a square matrix that is
+
+1. **multilinear**: linear in each row separately, with the others held fixed;
+2. **alternating**: zero whenever two rows are equal;
+3. **normalized**: $\det I = 1$.
+
+These are exactly the rules signed volume should obey: scaling one edge of a box scales its volume, a box with two equal edges is flat, and the unit cube has volume $1$. Everything else follows:
+
+- **Swap flips the sign**: expand $\det(\dots, r_i + r_j, \dots, r_i + r_j, \dots) = 0$ by multilinearity. The terms with $r_i$ twice and $r_j$ twice vanish, leaving $\det(\dots r_i \dots r_j \dots) + \det(\dots r_j \dots r_i \dots) = 0$.
+- **Adding a multiple of a row changes nothing**: $\det(\dots, r_i + c\,r_j, \dots, r_j, \dots) = \det(\dots, r_i, \dots, r_j, \dots) + c \det(\dots, r_j, \dots, r_j, \dots)$, and the last term has two equal rows.
+- **Dependent rows give zero**: if one row is a combination of the others, subtract that combination (no change) to get a zero row, and multilinearity gives $0$.
+
+The cofactor formula is what you get by expanding one row as $\sum_j a_{ij} e_j^\top$ and using multilinearity, so it is a consequence, not the definition.
+</DeepDive>
+
+<DeepDive title="The change-of-variables formula behind normalizing flows">
+In 1-D, let $z = f(x)$ be increasing. Probability is conserved, so $P(X \le x) = P(Z \le f(x))$. Differentiating gives $p_x(x) = p_z(f(x))\, f'(x)$; for decreasing $f$ you get $\lvert f'(x) \rvert$. The derivative is the local stretch factor: where $f$ stretches the line, density gets diluted by that factor.
+
+In $n$-D, near $x$ the map behaves like its Jacobian $J_f(x)$, which multiplies small volumes by $\lvert \det J_f(x) \rvert$. Probability mass in a tiny box must equal the mass in its image, so
+
+$$
+p_x(x) = p_z(f(x))\, \lvert \det J_f(x) \rvert, \qquad \log p_x(x) = \log p_z(f(x)) + \log \lvert \det J_f(x) \rvert .
+$$
+
+For a composition $f = f_K \circ \dots \circ f_1$, the product rule turns the log-det into a sum over layers, $\sum_k \log \lvert \det J_{f_k} \rvert$, evaluated at the intermediate points. That is why a deep flow can be trained by maximum likelihood one cheap log-det at a time.
+</DeepDive>
+
+## Practice problems
+
+<Problem level="warm-up">
+Compute $\det \begin{bmatrix} 3 & 8 \\ 4 & 6 \end{bmatrix}$. By what factor does this matrix scale areas, and does it flip orientation?
+
+<Solution>
+$3 \cdot 6 - 8 \cdot 4 = 18 - 32 = -14$. Areas are multiplied by $14$, and the negative sign means orientation is flipped.
+</Solution>
+</Problem>
+
+<Problem level="warm-up">
+Find $\det \begin{bmatrix} 2 & 5 & -1 \\ 0 & 3 & 4 \\ 0 & 0 & -\frac12 \end{bmatrix}$ without any expansion.
+
+<Hint>Look at the zeros.</Hint>
+<Solution>
+The matrix is upper triangular, so the determinant is the product of the diagonal: $2 \cdot 3 \cdot (-\tfrac12) = -3$.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+For which $k$ is $\begin{bmatrix} 1 & 2 \\ 3 & k \end{bmatrix}$ singular? For that $k$, find a nonzero vector it sends to $0$.
+
+<Solution>
+$\det = k - 6$, which is zero for $k = 6$. Then the second column is twice the first, so $(2, -1)$ works: $2 \cdot (1, 3) - 1 \cdot (2, 6) = (0, 0)$.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Compute $\det \begin{bmatrix} 1 & 2 & 0 \\ 3 & -1 & 4 \\ 0 & 2 & 1 \end{bmatrix}$ by cofactor expansion.
+
+<Hint>Expanding along the first row, the third term vanishes because of the $0$.</Hint>
+<Solution>
+$$
+1 \cdot \det \begin{bmatrix} -1 & 4 \\ 2 & 1 \end{bmatrix} - 2 \cdot \det \begin{bmatrix} 3 & 4 \\ 0 & 1 \end{bmatrix} + 0 = 1 \cdot (-1 - 8) - 2 \cdot (3 - 0) = -9 - 6 = -15.
+$$
+</Solution>
+</Problem>
+
+<Problem level="standard">
+$A$ is a $3 \times 3$ matrix with $\det A = -2$. Find $\det(A^\top)$, $\det(A^{-1})$, $\det(A^2)$, $\det(2A)$ and $\det(-A)$.
+
+<Hint>Use the product rule, and remember $\det(cA) = c^n \det A$ with $n = 3$.</Hint>
+<Solution>
+$\det(A^\top) = -2$. $\det(A^{-1}) = -\tfrac12$. $\det(A^2) = (-2)^2 = 4$. $\det(2A) = 2^3 \cdot (-2) = -16$. $\det(-A) = (-1)^3 \cdot (-2) = 2$.
+
+Note that for odd $n$, $\det(-A) = -\det A$, so a real $3 \times 3$ matrix with $A^\top = -A$ (skew-symmetric) always has $\det A = \det(A^\top) = \det(-A) = -\det A$, i.e. $\det A = 0$.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Show that the determinant of an orthogonal matrix is $\pm 1$, and give a $2 \times 2$ example of each sign. What does each sign mean geometrically?
+
+<Hint>Take the determinant of both sides of $Q^\top Q = I$.</Hint>
+<Solution>
+$\det(Q^\top Q) = \det(Q^\top)\det(Q) = \det(Q)^2$, and $\det I = 1$, so $\det Q = \pm 1$.
+
+The rotation $R_\theta = \begin{bmatrix} \cos\theta & -\sin\theta \\ \sin\theta & \cos\theta \end{bmatrix}$ has $\det = \cos^2\theta + \sin^2\theta = 1$: it preserves area and orientation. The reflection $\begin{bmatrix} 1 & 0 \\ 0 & -1 \end{bmatrix}$ has $\det = -1$: it preserves area but flips orientation. Orthogonal matrices never change volume, consistent with their preserving all lengths.
+</Solution>
+</Problem>
+
+<Problem level="challenge">
+An affine coupling layer (as in RealNVP-style flows) splits $x = (x_a, x_b)$ and outputs
+
+$$
+y_a = x_a, \qquad y_b = x_b \odot \exp\big(s(x_a)\big) + t(x_a),
+$$
+
+where $s$ and $t$ are arbitrary neural networks and $\odot$ and $\exp$ act elementwise. Show that $\log \lvert \det J \rvert = \sum_i s_i(x_a)$, and explain why the layer is easy to invert even though $s$ and $t$ are not.
+
+<Hint>Write the Jacobian in $2 \times 2$ block form. Which block is zero?</Hint>
+<Solution>
+Ordering the variables as $(x_a, x_b)$,
+
+$$
+J = \begin{bmatrix} \partial y_a / \partial x_a & \partial y_a / \partial x_b \\ \partial y_b / \partial x_a & \partial y_b / \partial x_b \end{bmatrix} = \begin{bmatrix} I & 0 \\ \ast & \operatorname{diag}\big(\exp(s(x_a))\big) \end{bmatrix}.
+$$
+
+The top-right block is $0$ because $y_a$ does not depend on $x_b$. The matrix is block lower triangular with diagonal blocks that are themselves diagonal, so it is lower triangular, and its determinant is the product of its diagonal: $1 \cdot \prod_i \exp(s_i(x_a))$. This is positive, so $\log \lvert \det J \rvert = \sum_i s_i(x_a)$. The messy block $\ast$ (derivatives of the networks) never needs computing.
+
+Inverting: $x_a = y_a$ directly, and then $x_b = (y_b - t(y_a)) \odot \exp(-s(y_a))$. You only ever evaluate $s$ and $t$ forward, never invert them. Stacking such layers, with the roles of $a$ and $b$ alternating, gives an expressive flow whose log-likelihood costs $O(d)$ per layer instead of $O(d^3)$.
+</Solution>
+</Problem>

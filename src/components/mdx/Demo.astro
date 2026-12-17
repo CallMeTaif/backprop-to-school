@@ -1,0 +1,11 @@
+---
+import MatrixTransform from '../demos/MatrixTransform.astro';
+import GradientDescent from '../demos/GradientDescent.astro';
+import Distributions from '../demos/Distributions.astro';
+import Taylor from '../demos/Taylor.astro';
+const { name } = Astro.props;
+---
+{name === 'matrix-transform' && <MatrixTransform />}
+{name === 'gradient-descent' && <GradientDescent />}
+{name === 'distributions' && <Distributions />}
+{name === 'taylor' && <Taylor />}

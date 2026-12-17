@@ -1,0 +1,360 @@
+---
+title: 'Kernels & Inner Product Spaces'
+tier: next
+area: 'Machine Learning Theory'
+order: 35
+summary: 'Any algorithm that only needs dot products can run in a huge feature space for free. Kernels make that precise, and explain SVMs, Gaussian processes and a surprising view of attention.'
+minutes: 60
+prerequisites: [vectors-and-norms, orthogonality-and-projections, eigenvalues-and-eigenvectors, bias-variance-and-regularization]
+origins:
+  - term: 'Cauchy–Schwarz inequality $\lvert\langle x, y\rangle\rvert \le \lVert x\rVert\,\lVert y\rVert$'
+    era: '1821–1888'
+    name: 'Named after Augustin-Louis Cauchy (1789–1857) and Hermann Amandus Schwarz (1843–1921). In Russia it is often called the Cauchy–Bunyakovsky–Schwarz inequality, after Viktor Bunyakovsky (1804–1889).'
+    story: 'Cauchy proved the version for finite sums in his *Cours d''analyse* (1821). Bunyakovsky gave a version for integrals in 1859, and Schwarz published an integral version independently in 1888, with the style of proof now used for any inner product. It is what makes angles and cosine similarity well defined.'
+  - term: 'Hilbert space'
+    era: '1904–1929'
+    name: 'Named after David Hilbert (1862–1943) of Göttingen, whose work on integral equations used infinite sequences with a finite sum of squares. John von Neumann (1903–1957) attached Hilbert''s name to the abstract concept in his 1927 papers on quantum mechanics.'
+    story: 'Hilbert studied integral equations from 1904 to 1910 by turning functions into infinite coordinate vectors. Erhard Schmidt and Frigyes Riesz developed the geometry of such spaces around 1907–1908, with orthogonality and projections, and von Neumann gave the abstract axioms in 1927–1929. Every RKHS is a Hilbert space, which is why penalties on $\lVert f\rVert_{\mathcal H}$ make sense.'
+  - term: 'Kernel and Mercer''s theorem'
+    era: '1909'
+    name: '*Kernel* translates the German *Kern* (core, nucleus), the word used around 1904 for the function $K(x, y)$ inside an integral equation, notably by Hilbert. Mercer''s theorem is named after the English mathematician James Mercer (1883–1932).'
+    story: 'Mercer showed in 1909 that a continuous symmetric kernel of *positive type* (all its Gram matrices positive semidefinite) has an expansion $k(x, z) = \sum_m \lambda_m \psi_m(x)\psi_m(z)$ with $\lambda_m \ge 0$. That is exactly the statement that $k$ is an inner product of feature vectors, the fact that justifies the kernel trick in machine learning.'
+  - term: 'Reproducing kernel Hilbert space (RKHS)'
+    era: '1907–1950'
+    name: '*Reproducing* refers to the property $f(x) = \langle f, k(x, \cdot)\rangle$: taking an inner product with the kernel reproduces the value of the function.'
+    story: 'Reproducing kernels appeared in Stanisław Zaremba''s work on boundary value problems (1907) and in Stefan Bergman''s on analytic functions (1920s), and E. H. Moore studied positive definite kernels in general. Nachman Aronszajn (1907–1980) unified the theory in "Theory of Reproducing Kernels" (1950), showing that every positive definite kernel has a unique RKHS; the result is now called the Moore–Aronszajn theorem.'
+  - term: 'The kernel trick and support vector machines'
+    era: '1964–1995'
+    name: '*Support vectors* are the training points that hold up (support) the decision boundary, the only ones with nonzero weight. *Kernel trick* is informal jargon for swapping dot products for kernel evaluations.'
+    story: 'Mark Aizerman, Emmanuel Braverman and Lev Rozonoer used kernels as inner products in a feature space in their 1964 potential-function method for pattern recognition. Bernhard Boser, Isabelle Guyon and Vladimir Vapnik combined this with Vapnik''s maximum-margin classifier in 1992, and Corinna Cortes and Vapnik added the soft margin in 1995. Kernel SVMs were among the most popular classifiers through the 2000s.'
+  - term: 'Representer theorem'
+    era: '1970–2001'
+    name: 'So called because the minimizer can be *represented* as a finite combination $\sum_i \alpha_i k(x_i, \cdot)$ of kernels centred on the training points.'
+    story: 'George Kimeldorf and Grace Wahba proved it for spline smoothing with squared loss in 1970–1971, linking splines, RKHS penalties and Bayesian estimation with Gaussian processes. Bernhard Schölkopf, Ralf Herbrich and Alex Smola extended it in 2001 to general losses and any increasing function of the norm. It turns an infinite-dimensional search into solving for $n$ coefficients.'
+realLife:
+  - icon: '📷'
+    title: 'How JPEG stores a photo'
+    text: 'JPEG cuts an image into 8×8 pixel blocks and writes each block as a combination of 64 orthogonal cosine patterns. Because the patterns are orthogonal, each coefficient is just a (scaled) inner product of the block with one pattern; the small high-frequency coefficients are then rounded away to save space.'
+  - icon: '📡'
+    title: 'Radar''s matched filter'
+    text: 'Radar and sonar receivers find a faint echo by sliding a copy of the transmitted pulse along the incoming signal and taking inner products. By Cauchy–Schwarz, $\lvert\langle s, t\rangle\rvert \le \lVert s\rVert\,\lVert t\rVert$, with equality only when the echo has the pulse''s shape, which is why this matched filter maximizes the signal-to-noise ratio in white noise.'
+  - icon: '⛏️'
+    title: 'Kriging for ore and rainfall'
+    text: 'Geologists estimate ore grades between drill holes, and meteorologists map rainfall between stations, with kriging, which is Gaussian process regression under another name. The covariance model plays the role of the kernel and must be positive definite; an invalid one can produce negative prediction variances.'
+  - icon: '🔍'
+    title: 'Ranking search results'
+    text: 'Classic search engines represent documents and queries as word-count vectors and rank results by cosine similarity, the inner product of the normalized vectors. Vectors $(1, 1, 0)$ and $(1, 0, 1)$ share one word out of two each, giving $\cos\theta = 1/(\sqrt2 \cdot \sqrt2) = 0.5$.'
+flashcards:
+  - front: 'The three inner product axioms'
+    back: '**Symmetry** $\langle x, y\rangle = \langle y, x\rangle$, **linearity** in each argument, **positive definiteness** $\langle x, x\rangle \ge 0$ with equality only for $x = 0$.'
+  - front: 'What is a kernel $k(x, z)$?'
+    back: 'A function that equals an inner product in some feature space: $k(x, z) = \langle \varphi(x), \varphi(z)\rangle$ for a feature map $\varphi$.'
+  - front: 'The kernel trick'
+    back: 'If an algorithm uses the data only through dot products $x_i^\top x_j$, replace each by $k(x_i, x_j)$. You get the algorithm in feature space without ever computing $\varphi$.'
+  - front: 'Property every Gram matrix $K_{ij} = k(x_i, x_j)$ of a valid kernel has'
+    back: 'Symmetric positive semidefinite: $c^\top K c = \|\sum_i c_i\varphi(x_i)\|^2 \ge 0$ for all $c$.'
+  - front: 'The RBF (Gaussian) kernel'
+    back: '$k(x, z) = \exp\!\big(-\|x - z\|^2 / (2\ell^2)\big)$, also written $\exp(-\gamma\|x - z\|^2)$. Its feature space is infinite-dimensional, and $k(x, x) = 1$.'
+  - front: 'Kernel ridge regression: fit and predict'
+    back: '$\alpha = (K + \lambda I)^{-1} y$ and $f(x) = \sum_i \alpha_i k(x_i, x)$.'
+  - front: 'Representer theorem (informal)'
+    back: 'For a loss on the training points plus an increasing function of $\|f\|_{\mathcal H}$, a minimizer has the form $f = \sum_{i=1}^n \alpha_i k(x_i, \cdot)$.'
+  - front: 'Distance between feature vectors using only the kernel'
+    back: '$\|\varphi(x) - \varphi(z)\|^2 = k(x, x) - 2k(x, z) + k(z, z)$.'
+quiz:
+  - q: 'Compute the polynomial kernel $k(x, z) = (x^\top z + 1)^2$ for $x = (1, 2)$ and $z = (1, 1)$.'
+    numeric: 16
+    explain: '$x^\top z = 1 + 2 = 3$, so $k = (3 + 1)^2 = 16$.'
+  - q: 'What is the RBF kernel $k(x, z) = \exp(-\|x - z\|^2/2)$ for $x = (0, 0)$ and $z = (1, 1)$? (3 decimals)'
+    numeric: 0.368
+    tol: 0.001
+    explain: '$\|x - z\|^2 = 2$, so $k = e^{-1} \approx 0.368$.'
+  - q: 'Which of these is **not** a valid (positive semidefinite) kernel on $\mathbb{R}^d$?'
+    choices: ['$x^\top z$', '$(x^\top z + 1)^3$', '$\|x - z\|^2$', '$\exp(-\|x - z\|^2)$']
+    answer: 2
+    explain: 'For two distinct points the Gram matrix of $\|x - z\|^2$ is $\begin{bmatrix} 0 & a \\ a & 0 \end{bmatrix}$ with $a > 0$, whose eigenvalues are $\pm a$, so it is not PSD. The others are the linear, polynomial and RBF kernels.'
+  - q: 'The kernel $(x^\top z + 1)^2$ on $\mathbb{R}^3$ corresponds to a feature map into how many dimensions (counting all monomials of degree at most 2)?'
+    numeric: 10
+    explain: 'The monomials of degree $\le 2$ in 3 variables are $1$; $x_1, x_2, x_3$; $x_1^2, x_2^2, x_3^2$; $x_1x_2, x_1x_3, x_2x_3$: that is $\binom{5}{2} = 10$.'
+  - q: 'After training kernel ridge regression on $n$ points, the cost of one prediction grows with…'
+    choices: ['the dimension of the feature space', 'the number of training points $n$', 'nothing: it is constant', 'the regularization strength $\lambda$']
+    answer: 1
+    explain: '$f(x) = \sum_{i=1}^n \alpha_i k(x_i, x)$ needs $n$ kernel evaluations. Training costs about $O(n^3)$ for the linear solve. The feature-space dimension never enters, which is the point of the trick (it can even be infinite).'
+  - q: 'The representer theorem says the regularized minimizer lies in…'
+    choices: ['the span of $k(x_1, \cdot), \dots, k(x_n, \cdot)$', 'the span of the training labels', 'the null space of the Gram matrix', 'the set of linear functions of $x$']
+    answer: 0
+    explain: 'Any component of $f$ orthogonal to all $k(x_i, \cdot)$ does not change $f(x_i)$ but increases $\|f\|$, so the optimum drops it. This turns an infinite-dimensional search into finding $n$ coefficients.'
+  - q: 'Every Gram matrix produced by a valid kernel must be…'
+    choices: ['invertible', 'diagonal', 'orthogonal', 'symmetric positive semidefinite']
+    answer: 3
+    explain: '$c^\top Kc = \|\sum_i c_i\varphi(x_i)\|^2 \ge 0$. It need not be invertible: duplicate points give identical rows, which is one reason kernel ridge adds $\lambda I$.'
+exercises:
+  - id: rbf-gram
+    title: 'Vectorized RBF Gram matrix'
+    prompt: 'Implement `rbf_kernel(X, Z, gamma)` returning the $n \times m$ matrix with entries $\exp(-\gamma\|x_i - z_j\|^2)$, where `X` is $(n, d)$ and `Z` is $(m, d)$. No Python loops: use $\|x - z\|^2 = \|x\|^2 - 2x^\top z + \|z\|^2$ and clip tiny negative values to $0$.'
+    starter: |
+      import numpy as np
+
+      def rbf_kernel(X, Z, gamma):
+          X = np.asarray(X, dtype=float)
+          Z = np.asarray(Z, dtype=float)
+          # TODO: squared distances via norms and X @ Z.T, then exponentiate
+          pass
+    solution: |
+      import numpy as np
+
+      def rbf_kernel(X, Z, gamma):
+          X = np.asarray(X, dtype=float)
+          Z = np.asarray(Z, dtype=float)
+          sq = np.sum(X ** 2, axis=1)[:, None] - 2 * X @ Z.T + np.sum(Z ** 2, axis=1)[None, :]
+          return np.exp(-gamma * np.maximum(sq, 0.0))
+    test: |
+      import numpy as np
+      K = rbf_kernel([[0.0, 0.0]], [[1.0, 1.0]], 0.5)
+      assert K.shape == (1, 1) and abs(K[0, 0] - np.exp(-1)) < 1e-12, "k((0,0),(1,1)) with gamma=0.5 should be exp(-1)"
+      rng = np.random.default_rng(0)
+      X = rng.normal(size=(30, 3))
+      Z = rng.normal(size=(7, 3))
+      K = rbf_kernel(X, Z, 0.3)
+      ref = np.array([[np.exp(-0.3 * np.sum((x - z) ** 2)) for z in Z] for x in X])
+      assert K.shape == (30, 7), "shape should be (n, m)"
+      assert np.allclose(K, ref), "values disagree with the direct formula"
+      G = rbf_kernel(X, X, 0.3)
+      assert np.allclose(np.diag(G), 1.0), "k(x, x) must be 1"
+      assert np.allclose(G, G.T), "the Gram matrix must be symmetric"
+      assert np.linalg.eigvalsh(G).min() > -1e-10, "the Gram matrix must be positive semidefinite"
+  - id: kernel-ridge
+    title: 'Kernel ridge regression'
+    prompt: 'Implement `krr_fit_predict(K, y, K_test, lam)`. `K` is the $n \times n$ training Gram matrix, `K_test` is $m \times n$ with entries $k(x^{\text{test}}_i, x_j)$. Return `(alpha, preds)` with $\alpha = (K + \lambda I)^{-1}y$ (use `np.linalg.solve`) and predictions `K_test @ alpha`.'
+    starter: |
+      import numpy as np
+
+      def krr_fit_predict(K, y, K_test, lam):
+          # TODO: solve (K + lam I) alpha = y, then predict
+          pass
+    solution: |
+      import numpy as np
+
+      def krr_fit_predict(K, y, K_test, lam):
+          K = np.asarray(K, dtype=float)
+          alpha = np.linalg.solve(K + lam * np.eye(K.shape[0]), np.asarray(y, dtype=float))
+          return alpha, np.asarray(K_test, dtype=float) @ alpha
+    test: |
+      import numpy as np
+      x = np.array([0.0, 1.0])
+      kern = lambda a, b: 1.0 + np.outer(a, b)
+      alpha, preds = krr_fit_predict(kern(x, x), np.array([1.0, 3.0]), kern(np.array([0.0, 1.0, 2.0]), x), 1.0)
+      assert np.allclose(alpha, [0.0, 1.0]), f"alpha for the worked example should be (0, 1), got {alpha}"
+      assert np.allclose(preds, [1.0, 2.0, 3.0]), f"predictions should be (1, 2, 3), got {preds}"
+      rng = np.random.default_rng(0)
+      X = rng.normal(size=(40, 3))
+      y = rng.normal(size=40)
+      Xt = rng.normal(size=(5, 3))
+      lam = 0.7
+      _, p = krr_fit_predict(X @ X.T, y, Xt @ X.T, lam)
+      w = np.linalg.solve(X.T @ X + lam * np.eye(3), X.T @ y)
+      assert np.allclose(p, Xt @ w), "with the linear kernel, kernel ridge must match primal ridge regression"
+---
+
+## The big picture
+
+Many learning algorithms (linear regression, SVMs, PCA, nearest neighbours) touch the data only through **dot products** $x_i^\top x_j$. That is a loophole. If you first map each input through a feature map $\varphi$ into a richer space, the algorithm only ever needs $\varphi(x_i)^\top\varphi(x_j)$. If you can compute that number directly, cheaply, you get a nonlinear model without ever building the features. That number is a **kernel**, and swapping it in is the **kernel trick**.
+
+To use the trick safely you need to know which functions really are inner products in some space. That is where inner product spaces, Gram matrices and positive semidefiniteness come in. The payoff is a whole family of models (kernel ridge regression, SVMs, Gaussian processes) and a useful lens on modern ones: an attention layer is a learned kernel smoother.
+
+## Recap
+
+**Inner product spaces.** An inner product $\langle \cdot, \cdot \rangle$ on a vector space satisfies
+
+1. symmetry: $\langle x, y \rangle = \langle y, x \rangle$,
+2. linearity: $\langle a x + b y, z \rangle = a\langle x, z \rangle + b\langle y, z \rangle$,
+3. positive definiteness: $\langle x, x \rangle \ge 0$, with equality only for $x = 0$.
+
+It gives a norm $\|x\| = \sqrt{\langle x, x\rangle}$, angles, orthogonality and the Cauchy–Schwarz inequality $\lvert\langle x, y\rangle\rvert \le \|x\|\,\|y\|$. Examples beyond the dot product: $x^\top M y$ for a symmetric positive definite $M$; $\langle A, B \rangle = \operatorname{tr}(A^\top B)$ on matrices; $\langle f, g \rangle = \int_a^b f(t)g(t)\,dt$ on functions.
+
+<KeyIdea title="Kernels and the kernel trick">
+A **kernel** is a function $k(x, z) = \langle \varphi(x), \varphi(z) \rangle$ for some feature map $\varphi$ into an inner product space. Any algorithm written purely in terms of dot products can be **kernelized** by replacing $x_i^\top x_j$ with $k(x_i, x_j)$.
+
+For points $x_1, \dots, x_n$ the **Gram matrix** $K_{ij} = k(x_i, x_j)$ is always symmetric positive semidefinite. Conversely (the Mercer / Moore–Aronszajn direction), any symmetric function whose Gram matrices are **all** PSD is a valid kernel for some feature space.
+</KeyIdea>
+
+**Common kernels**
+
+| Kernel | Formula | Feature space |
+|---|---|---|
+| Linear | $x^\top z$ | the inputs themselves |
+| Polynomial | $(x^\top z + c)^p$, $c \ge 0$ | all monomials of degree $\le p$ (exactly $p$ if $c = 0$) |
+| RBF / Gaussian | $\exp(-\|x - z\|^2 / (2\ell^2))$ | infinite-dimensional |
+| Laplacian | $\exp(-\|x - z\| / \ell)$ | infinite-dimensional |
+
+**Building new kernels.** If $k_1, k_2$ are kernels then so are $k_1 + k_2$, $c\,k_1$ for $c \ge 0$, $k_1 k_2$, $f(x)k_1(x, z)f(z)$ for any function $f$, and $\exp(k_1)$. This is how practitioners compose kernels for Gaussian processes.
+
+**RKHS in one paragraph.** Each kernel defines a space of functions $\mathcal H$ (its **reproducing kernel Hilbert space**) built from combinations $f = \sum_i \alpha_i k(x_i, \cdot)$, with inner product $\langle k(x, \cdot), k(z, \cdot) \rangle = k(x, z)$. The key **reproducing property** is $f(x) = \langle f, k(x, \cdot) \rangle$: evaluating a function is an inner product. The norm $\|f\|_{\mathcal H}^2 = \alpha^\top K \alpha$ measures complexity, so penalizing it is a smoothness regularizer.
+
+<KeyIdea title="Kernel ridge regression and the representer theorem">
+Minimizing $\sum_i (y_i - f(x_i))^2 + \lambda\|f\|_{\mathcal H}^2$ over the RKHS has the solution
+
+$$
+f(x) = \sum_{i=1}^n \alpha_i\, k(x_i, x), \qquad \alpha = (K + \lambda I)^{-1} y .
+$$
+
+More generally, the **representer theorem** says: for any loss on the training values $f(x_1), \dots, f(x_n)$ plus a strictly increasing function of $\|f\|_{\mathcal H}$, a minimizer is a combination of the $n$ functions $k(x_i, \cdot)$.
+</KeyIdea>
+
+<Pitfall title="Not every similarity is a kernel, and kernels do not scale for free">
+A function that "looks like a similarity" may fail to be PSD. Squared distance, or a sigmoid kernel $\tanh(a\,x^\top z + b)$ for many settings, can produce Gram matrices with negative eigenvalues, and then SVM or kernel ridge solvers can misbehave. Also, kernel methods need the $n \times n$ Gram matrix: $O(n^2)$ memory and about $O(n^3)$ time to solve, which is why they struggle past tens of thousands of points without approximations (Nyström, random features).
+</Pitfall>
+
+## Worked examples
+
+<Example title="The polynomial kernel really is a dot product">
+In $\mathbb{R}^2$ take $k(x, z) = (x^\top z)^2$. Expanding,
+
+$$
+(x_1 z_1 + x_2 z_2)^2 = x_1^2 z_1^2 + 2x_1x_2z_1z_2 + x_2^2z_2^2 = \varphi(x)^\top\varphi(z), \qquad \varphi(x) = (x_1^2,\ \sqrt2\,x_1x_2,\ x_2^2).
+$$
+
+Check with $x = (1, 2)$ and $z = (3, 1)$: $x^\top z = 5$, so $k = 25$. Explicitly $\varphi(x) = (1, 2\sqrt2, 4)$ and $\varphi(z) = (9, 3\sqrt2, 1)$, with dot product $9 + 12 + 4 = 25$ ✓. The kernel cost one 2D dot product and a square; the explicit route built 3D features. For degree $p$ in $d$ dimensions there are $\binom{d+p-1}{p}$ monomials of degree exactly $p$, already over $170{,}000$ for $p = 3$, $d = 100$, while the kernel stays one dot product.
+</Example>
+
+<Example title="An RBF Gram matrix">
+Points $0, 1, 2$ on the line with $k(x, z) = \exp(-(x - z)^2/2)$:
+
+$$
+K = \begin{bmatrix} 1 & e^{-1/2} & e^{-2} \\ e^{-1/2} & 1 & e^{-1/2} \\ e^{-2} & e^{-1/2} & 1 \end{bmatrix} \approx \begin{bmatrix} 1 & 0.607 & 0.135 \\ 0.607 & 1 & 0.607 \\ 0.135 & 0.607 & 1 \end{bmatrix}.
+$$
+
+The diagonal is all ones (every $\varphi(x)$ has unit length), nearby points are similar and far points nearly orthogonal. The eigenvalues are about $1.928, 0.865, 0.207$: all positive, as the theory promises. Shrinking the length scale $\ell$ pushes $K$ toward $I$ (every point looks unrelated), and growing it pushes $K$ toward the all-ones matrix (everything looks the same).
+</Example>
+
+<Example title="Kernel ridge regression by hand">
+Two training points $x = (0, 1)$ with targets $y = (1, 3)$, kernel $k(x, z) = 1 + xz$ (linear with a bias feature), and $\lambda = 1$.
+
+$$
+K = \begin{bmatrix} 1 & 1 \\ 1 & 2 \end{bmatrix}, \quad K + I = \begin{bmatrix} 2 & 1 \\ 1 & 3 \end{bmatrix}, \quad (K + I)^{-1} = \frac15\begin{bmatrix} 3 & -1 \\ -1 & 2 \end{bmatrix}, \quad \alpha = \frac15 (3 - 3,\ -1 + 6) = (0, 1).
+$$
+
+So $f(x) = 0\cdot k(0, x) + 1\cdot k(1, x) = 1 + x$, giving $f(0) = 1$, $f(1) = 2$, $f(2) = 3$.
+
+Check against ordinary ridge with features $\varphi(x) = (1, x)$: $\Phi^\top\Phi + I = \begin{bmatrix} 3 & 1 \\ 1 & 2 \end{bmatrix}$, $\Phi^\top y = (4, 3)$, so $w = \tfrac15(8 - 3,\ -4 + 9) = (1, 1)$, the same line $1 + x$ ✓. The regularizer pulled the slope from the interpolating $2$ down to $1$.
+</Example>
+
+## Where it shows up in ML
+
+<MLConnection>
+- **Support vector machines**: the SVM dual objective depends on the data only through $x_i^\top x_j$, so swapping in $k$ gives nonlinear decision boundaries. The classifier is $f(x) = \sum_i \alpha_i y_i k(x_i, x) + b$, and only the **support vectors** (points with $\alpha_i > 0$) contribute.
+- **Gaussian processes**: a GP prior is specified by a mean and a covariance kernel, so the Gram matrix is literally a covariance matrix (which is why it must be PSD). The posterior mean at $x_\ast$ is $k_\ast^\top (K + \sigma^2 I)^{-1} y$, exactly kernel ridge regression with $\lambda = \sigma^2$, and the GP adds calibrated uncertainty $k(x_\ast, x_\ast) - k_\ast^\top(K + \sigma^2I)^{-1}k_\ast$.
+- **Kernel PCA, spectral clustering, kernel two-sample tests (MMD)**: all reuse the same Gram matrix machinery.
+- **Attention as a kernel smoother (teaser)**: an attention output is $\sum_j w_{ij} v_j$ with weights $w_{ij} \propto \exp(q_i^\top k_j/\sqrt{d})$ normalized to sum to $1$. That is a Nadaraya–Watson kernel smoother: a weighted average of values, weighted by an exponential similarity between a query and each key. "Linear attention" methods approximate this exponential kernel with explicit feature maps, $\exp(q^\top k) \approx \phi(q)^\top\phi(k)$, to cut the cost from quadratic to linear in sequence length.
+- **Neural tangent kernel**: in a certain infinite-width limit, training a network by gradient descent behaves like kernel regression with a specific kernel, which is one bridge between deep learning theory and kernels.
+</MLConnection>
+
+## Going deeper
+
+<DeepDive title="Why Gram matrices are PSD, and why the RBF kernel is infinite-dimensional">
+For any coefficients $c$,
+
+$$
+c^\top K c = \sum_{i,j} c_i c_j \langle\varphi(x_i), \varphi(x_j)\rangle = \Big\langle \sum_i c_i\varphi(x_i),\ \sum_j c_j\varphi(x_j) \Big\rangle = \Big\| \sum_i c_i\varphi(x_i) \Big\|^2 \ge 0 .
+$$
+
+For the 1D RBF kernel with $\gamma = 1/(2\ell^2)$, factor and Taylor-expand the cross term:
+
+$$
+e^{-\gamma(x - z)^2} = e^{-\gamma x^2} e^{-\gamma z^2} e^{2\gamma xz} = \sum_{m=0}^{\infty} \underbrace{\Big(e^{-\gamma x^2}\sqrt{\tfrac{(2\gamma)^m}{m!}}\,x^m\Big)}_{\varphi_m(x)} \underbrace{\Big(e^{-\gamma z^2}\sqrt{\tfrac{(2\gamma)^m}{m!}}\,z^m\Big)}_{\varphi_m(z)} .
+$$
+
+So $\varphi(x)$ has one coordinate for every power $x^m$: infinitely many features, all handled by one exponential. Because it contains polynomials of every degree, the RBF kernel can approximate very general smooth functions, and with distinct points its Gram matrix is strictly positive definite.
+
+**Mercer intuition.** On a compact domain, a continuous PSD kernel has an eigen-expansion $k(x, z) = \sum_m \lambda_m \psi_m(x)\psi_m(z)$ with $\lambda_m \ge 0$, the function-space analogue of $K = Q\Lambda Q^\top$. Then $\varphi(x) = (\sqrt{\lambda_m}\,\psi_m(x))_m$ is a feature map.
+</DeepDive>
+
+<DeepDive title="From primal ridge to kernel ridge (the push-through identity)">
+Ridge regression in feature space, with $\Phi$ the $n \times D$ matrix of features, has
+
+$$
+w = (\Phi^\top\Phi + \lambda I_D)^{-1}\Phi^\top y .
+$$
+
+The **push-through identity** $(\Phi^\top\Phi + \lambda I_D)^{-1}\Phi^\top = \Phi^\top(\Phi\Phi^\top + \lambda I_n)^{-1}$ follows from $\Phi^\top(\Phi\Phi^\top + \lambda I) = (\Phi^\top\Phi + \lambda I)\Phi^\top$ by multiplying on the left and right by the two inverses. Hence
+
+$$
+w = \Phi^\top\alpha, \quad \alpha = (K + \lambda I_n)^{-1}y, \qquad f(x) = \varphi(x)^\top w = \sum_i \alpha_i\, \varphi(x)^\top\varphi(x_i) = \sum_i \alpha_i\, k(x_i, x).
+$$
+
+The left form inverts a $D \times D$ matrix, the right form an $n \times n$ one. When $D$ is huge or infinite, the kernel form is the only option. When $n$ is huge and $D$ is small, the primal form wins. That trade-off is the whole story of when to use kernels.
+</DeepDive>
+
+## Practice problems
+
+<Problem level="warm-up">
+Which of these define an inner product on $\mathbb{R}^2$? (a) $\langle x, y\rangle = x_1y_1 + 4x_2y_2$. (b) $\langle x, y\rangle = x_1y_1 - x_2y_2$.
+
+<Hint>Write each as $x^\top M y$ and look at $M$.</Hint>
+<Solution>
+(a) Yes: $M = \operatorname{diag}(1, 4)$ is symmetric positive definite, so symmetry, linearity and $\langle x, x\rangle = x_1^2 + 4x_2^2 > 0$ for $x \ne 0$ all hold.
+
+(b) No: $x = (0, 1)$ gives $\langle x, x\rangle = -1 < 0$, violating positive definiteness.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Find an explicit feature map for the 1D kernel $k(x, z) = (xz + 1)^2$.
+
+<Solution>
+$(xz + 1)^2 = x^2z^2 + 2xz + 1 = \varphi(x)^\top\varphi(z)$ with $\varphi(x) = (1,\ \sqrt2\,x,\ x^2)$. A linear model on these features is a quadratic in $x$, so this kernel turns any linear method into a quadratic one.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Could $\begin{bmatrix} 1 & 2 \\ 2 & 1 \end{bmatrix}$ be the Gram matrix of a valid kernel on two points? Give two reasons.
+
+<Solution>
+No. (1) Its eigenvalues are $3$ and $-1$, and a Gram matrix must be PSD. (2) Cauchy–Schwarz in feature space requires $\lvert k(x, z)\rvert \le \sqrt{k(x, x)\,k(z, z)} = 1$, but the off-diagonal entry is $2$.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Run kernel ridge regression with the linear kernel $k(x, z) = xz$ (no bias) on $x = (1, 2)$, $y = (2, 3)$ and $\lambda = 1$. Predict at $x = 3$, and check against primal ridge $w = \sum x_i y_i / (\sum x_i^2 + \lambda)$.
+
+<Hint>$K = \begin{bmatrix} 1 & 2 \\ 2 & 4 \end{bmatrix}$. Note $K$ itself is singular, but $K + I$ is not.</Hint>
+<Solution>
+$K + I = \begin{bmatrix} 2 & 2 \\ 2 & 5 \end{bmatrix}$ with determinant $6$, so
+
+$$
+\alpha = \frac16\begin{bmatrix} 5 & -2 \\ -2 & 2 \end{bmatrix}\begin{bmatrix} 2 \\ 3 \end{bmatrix} = \Big(\tfrac23,\ \tfrac13\Big).
+$$
+
+$f(3) = \alpha_1 \cdot (1\cdot 3) + \alpha_2 \cdot (2 \cdot 3) = 2 + 2 = 4$.
+
+Primal: $w = (2 + 6)/(1 + 4 + 1) = 4/3$, and $f(3) = 4$ ✓.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+For the RBF kernel $k(x, z) = \exp(-\|x - z\|^2/2)$, compute the feature-space distance $\|\varphi(x) - \varphi(z)\|$ for $x = (0, 0)$ and $z = (1, 1)$. What is the largest possible feature-space distance between two points?
+
+<Hint>Expand $\|\varphi(x) - \varphi(z)\|^2$ into three inner products.</Hint>
+<Solution>
+$\|\varphi(x) - \varphi(z)\|^2 = k(x, x) - 2k(x, z) + k(z, z) = 2 - 2e^{-1} \approx 1.264$, so the distance is about $1.124$.
+
+Since $k(x, x) = 1$ and $k(x, z) \gt 0$, the squared distance is below $2$: every $\varphi(x)$ lies on the unit sphere, and the distance approaches $\sqrt2$ only as the inputs move infinitely far apart (their features become orthogonal).
+</Solution>
+</Problem>
+
+<Problem level="challenge">
+Prove the representer theorem for kernel ridge regression: if $f \in \mathcal H$ minimizes $\sum_i (y_i - f(x_i))^2 + \lambda\|f\|_{\mathcal H}^2$ with $\lambda > 0$, then $f = \sum_i \alpha_i k(x_i, \cdot)$, and $\alpha = (K + \lambda I)^{-1}y$ is a solution.
+
+<Hint>Split $f = f_\parallel + f_\perp$ with $f_\parallel$ in the span of the $k(x_i, \cdot)$ and $f_\perp$ orthogonal to all of them. Use the reproducing property for $f(x_i)$ and Pythagoras for $\|f\|^2$.</Hint>
+<Solution>
+**Step 1.** By the reproducing property, $f(x_i) = \langle f, k(x_i, \cdot)\rangle = \langle f_\parallel, k(x_i, \cdot)\rangle + 0 = f_\parallel(x_i)$. So the data term ignores $f_\perp$. But $\|f\|^2 = \|f_\parallel\|^2 + \|f_\perp\|^2$, so any nonzero $f_\perp$ strictly increases the objective. Hence a minimizer has $f_\perp = 0$ and $f = \sum_j \alpha_j k(x_j, \cdot)$.
+
+**Step 2.** With this form, $f(x_i) = (K\alpha)_i$ and $\|f\|^2 = \alpha^\top K\alpha$, so we minimize
+
+$$
+J(\alpha) = \|y - K\alpha\|^2 + \lambda\,\alpha^\top K\alpha .
+$$
+
+$\nabla J = -2K(y - K\alpha) + 2\lambda K\alpha = 2K\big((K + \lambda I)\alpha - y\big)$. Choosing $\alpha = (K + \lambda I)^{-1}y$ makes the bracket zero, so it is a stationary point, and $J$ is convex (its Hessian $2K^2 + 2\lambda K$ is PSD), so it is a minimizer. ($K + \lambda I$ is invertible because $K$ is PSD and $\lambda > 0$.)
+</Solution>
+</Problem>

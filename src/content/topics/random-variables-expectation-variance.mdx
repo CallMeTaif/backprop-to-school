@@ -1,0 +1,401 @@
+---
+title: 'Random Variables, Expectation & Variance'
+tier: core
+area: 'Probability'
+order: 22
+summary: 'Turning outcomes into numbers, averaging them correctly, and measuring spread: the language of expected loss, noisy SGD gradients, Monte Carlo and the law of large numbers.'
+minutes: 55
+prerequisites: [probability-and-bayes, integration]
+origins:
+  - term: 'Expected value $\mathbb{E}[X]$'
+    era: '1657'
+    name: 'The word comes from *expectatio*, chosen in Frans van Schooten''s Latin translation of Christiaan Huygens''s Dutch treatise; Huygens himself thought of it as the fair **value** of a gamble. French still calls it *espérance* ("hope").'
+    story: 'Pascal and Fermat already reasoned with fair shares of a stake in 1654. Huygens (1629–1695), who heard of their work on a visit to Paris, wrote it up in 1657 as *De ratiociniis in ludo aleae* ("On reasoning in games of chance"), built around the value of a game as the weighted average of its payoffs. It was the first printed book on probability and remained the standard introduction for about fifty years.'
+  - term: 'Variance and standard deviation'
+    era: '1894–1918'
+    name: '"Standard deviation" (and the symbol $\sigma$) was introduced by Karl Pearson (1857–1936) in lectures of 1893, printed in 1894. "Variance" was coined by Ronald A. Fisher (1890–1962) in 1918.'
+    story: 'Before Pearson, writers measured spread with the "probable error" or the "mean error", in a confusing variety of conventions. Fisher introduced "variance" in his 1918 paper on inheritance, where he showed that the squared spread of a trait could be split into additive pieces due to different genetic and environmental causes. That additivity, the same fact as $\operatorname{Var}(X + Y) = \operatorname{Var}(X) + \operatorname{Var}(Y)$ for independent parts, is why the squared measure won.'
+  - term: 'Correlation coefficient $\rho$'
+    era: '1888–1896'
+    name: 'Often called **Pearson''s** $r$ after Karl Pearson, who gave the standard formula in 1895–96. Francis Galton (1822–1911) named the idea "co-relation" in 1888, and the French physicist Auguste Bravais had written down essentially the same quantity in 1846.'
+    story: 'Galton was studying heredity and body measurements, such as how the height of parents relates to that of their children or how forearm length relates to height. He realized that after standardizing both variables, a single number could summarize how strongly they move together. Pearson, his younger colleague, turned this into the product-moment formula $\operatorname{Cov}(X, Y)/(\sigma_X \sigma_Y)$ used today.'
+  - term: 'Law of large numbers'
+    era: '1713'
+    name: 'Jacob Bernoulli (1655–1705), the Swiss mathematician who first proved it, called it his "golden theorem". The name "law of large numbers" (*loi des grands nombres*) was given by Siméon Denis Poisson in the 1830s.'
+    story: 'Bernoulli wanted to justify estimating unknown probabilities from observed frequencies, for example in mortality or weather, and said he worked on the proof for about twenty years. It appeared in his *Ars Conjectandi*, published in 1713, eight years after his death. The short proof in this lesson uses Chebyshev''s inequality, published by Pafnuty Chebyshev in 1867, though Irénée-Jules Bienaymé had stated it in 1853.'
+  - term: 'Central limit theorem'
+    era: '1733–1920'
+    name: 'Named by George Pólya in 1920 (*zentraler Grenzwertsatz*): "central" because of its central importance in probability, not because it is about the center of a distribution.'
+    story: 'Abraham de Moivre showed in 1733 that the number of heads in many fair coin flips follows a bell curve, a result Laplace extended around 1810 to sums of quite general errors. Rigorous proofs under broad conditions came later, notably from Aleksandr Lyapunov around 1901 and Jarl Lindeberg in 1922. The theorem explains why bell curves appear whenever many small independent effects add up.'
+  - term: 'Monte Carlo method'
+    era: '1946–1949'
+    name: 'Named after the Monte Carlo casino in Monaco. According to Nicholas Metropolis, who suggested the code name, Stanisław Ulam had an uncle who would borrow money from relatives because he "just had to go to Monte Carlo".'
+    story: 'Ulam has recounted that the idea came to him in 1946 while playing solitaire during an illness: it was easier to estimate the chance of winning by playing many games than by combinatorics. With John von Neumann he turned it into a way of simulating neutron transport for the Los Alamos weapons program on the first electronic computers. Metropolis and Ulam published the first paper on the method in 1949.'
+realLife:
+  - icon: '🛡️'
+    title: 'How insurance prices a policy'
+    text: 'A 1 in 200 chance of a $\$10{,}000$ claim has expected cost $\mathbb{E}[X] = 10{,}000/200 = \$50$ a year. One customer costs either $\$0$ or $\$10{,}000$, but by the law of large numbers the average over 100,000 customers sits very close to $\$50$, which is what makes the business predictable.'
+  - icon: '🎲'
+    title: 'Picking spots in Catan'
+    text: 'A sum of 6 or 8 on two dice has probability $5/36$, a 2 or 12 only $1/36$. By linearity of expectation over the indicator of each roll, a 60-roll game pays a 6 or 8 tile about $8.3$ times and a 2 or 12 tile about $1.7$ times.'
+  - icon: '⚙️'
+    title: 'Stacking part tolerances'
+    text: 'Three independently made parts, each with length standard deviation $0.1$ mm, are stacked. Variances add, so the stack''s standard deviation is $0.1\sqrt{3} \approx 0.17$ mm, not $0.3$ mm. Engineers call this root-sum-square tolerancing.'
+  - icon: '🌌'
+    title: 'Stacking night-sky photos'
+    text: 'Astrophotographers average many exposures of the same patch of sky. The stars stay put while random noise averages out with standard deviation $\sigma/\sqrt n$, so stacking 16 frames cuts the noise by a factor of 4.'
+flashcards:
+  - front: 'PMF, PDF and CDF'
+    back: 'PMF: $p(x) = P(X = x)$ (discrete). PDF: $f(x)$ with $P(a \le X \le b) = \int_a^b f(x)\,dx$ (continuous). CDF: $F(x) = P(X \le x)$, for both; $f = F''$ where it exists.'
+  - front: 'Linearity of expectation'
+    back: '$\mathbb{E}[aX + bY + c] = a\,\mathbb{E}[X] + b\,\mathbb{E}[Y] + c$, always, **even if $X$ and $Y$ are dependent**.'
+  - front: 'LOTUS (law of the unconscious statistician)'
+    back: '$\mathbb{E}[g(X)] = \sum_x g(x)\,p(x)$ or $\int g(x) f(x)\,dx$. No need to find the distribution of $g(X)$ first.'
+  - front: 'Variance shortcut formula'
+    back: '$\operatorname{Var}(X) = \mathbb{E}[X^2] - (\mathbb{E}[X])^2$.'
+  - front: '$\operatorname{Var}(aX + b)$'
+    back: '$a^2 \operatorname{Var}(X)$. Shifts do nothing; scaling enters squared.'
+  - front: '$\operatorname{Var}(X + Y)$'
+    back: '$\operatorname{Var}(X) + \operatorname{Var}(Y) + 2\operatorname{Cov}(X, Y)$. The covariance term vanishes when $X, Y$ are independent (or just uncorrelated).'
+  - front: 'Correlation coefficient'
+    back: '$\rho = \dfrac{\operatorname{Cov}(X,Y)}{\sigma_X \sigma_Y} \in [-1, 1]$. It measures **linear** association only.'
+  - front: 'Variance of the mean of $n$ i.i.d. samples'
+    back: '$\operatorname{Var}(\bar X_n) = \sigma^2 / n$, so the standard error is $\sigma/\sqrt n$.'
+  - front: 'Central limit theorem (informal)'
+    back: 'For i.i.d. $X_i$ with mean $\mu$ and finite variance $\sigma^2$, $\sqrt n\,(\bar X_n - \mu)/\sigma$ is approximately $\mathcal N(0, 1)$ for large $n$, whatever the shape of the original distribution.'
+quiz:
+  - q: 'What is the expected value of one roll of a fair six-sided die?'
+    numeric: 3.5
+    explain: '$\mathbb{E}[X] = \tfrac16(1 + 2 + \dots + 6) = 21/6 = 3.5$. An expected value need not be a possible outcome.'
+  - q: 'What is the variance of one roll of a fair six-sided die? (Round to 3 decimals.)'
+    numeric: 2.917
+    tol: 0.002
+    explain: '$\mathbb{E}[X^2] = 91/6$, so $\operatorname{Var}(X) = 91/6 - 3.5^2 = 35/12 \approx 2.917$.'
+  - q: '$X$ and $Y$ are independent with $\operatorname{Var}(X) = 1$ and $\operatorname{Var}(Y) = 2$. What is $\operatorname{Var}(2X - 3Y + 1)$?'
+    numeric: 22
+    explain: 'Constants drop out, coefficients get squared, and independence kills the covariance: $4 \cdot 1 + 9 \cdot 2 = 22$. The minus sign does not subtract variances.'
+  - q: '$\mathbb{E}[X] = 2$ and $\operatorname{Var}(X) = 5$. What is $\mathbb{E}[X^2]$?'
+    numeric: 9
+    explain: 'Rearrange the shortcut: $\mathbb{E}[X^2] = \operatorname{Var}(X) + (\mathbb{E}[X])^2 = 5 + 4 = 9$.'
+  - q: 'You learn that $\operatorname{Cov}(X, Y) = 0$. What can you conclude?'
+    choices: ['$X$ and $Y$ are independent', '$\mathbb{E}[XY] = 0$', '$X$ and $Y$ have no linear relationship, but may still be dependent', '$\operatorname{Var}(X + Y) = 0$']
+    answer: 2
+    explain: 'Zero covariance rules out linear association only. $Y = X^2$ with $X$ symmetric around $0$ has zero covariance but is completely determined by $X$. Also $\mathbb{E}[XY] = \mathbb{E}[X]\mathbb{E}[Y]$, which is $0$ only if a mean is $0$.'
+  - q: 'A Monte Carlo estimate uses $n$ samples. To make its standard error **10 times smaller**, how many samples do you need?'
+    choices: ['$10n$', '$n^2$', '$20n$', '$100n$']
+    answer: 3
+    explain: 'The standard error is $\sigma/\sqrt n$. Dividing it by 10 requires multiplying $n$ by $10^2 = 100$. This slow $1/\sqrt n$ rate is the price of Monte Carlo.'
+  - q: 'Which statement is the central limit theorem?'
+    choices: ['The sample mean converges to the true mean', 'The standardized sample mean is approximately normal for large $n$ (finite variance assumed)', 'Every sum of random variables is normal', 'Large samples are normally distributed']
+    answer: 1
+    explain: 'The first option is the law of large numbers (where the mean goes). The CLT describes the **shape** of the fluctuations around it. The data themselves do not become normal; only (suitably scaled) averages and sums do.'
+exercises:
+  - id: pmf-mean-var
+    title: 'Mean and variance from a PMF'
+    prompt: 'Implement `pmf_mean_var(values, probs)` that returns `(mean, var)` for a discrete random variable taking `values[i]` with probability `probs[i]`. Use $\mathbb{E}[X] = \sum_i x_i p_i$ and the shortcut $\operatorname{Var}(X) = \mathbb{E}[X^2] - (\mathbb{E}[X])^2$.'
+    starter: |
+      import numpy as np
+
+      def pmf_mean_var(values, probs):
+          x = np.asarray(values, dtype=float)
+          p = np.asarray(probs, dtype=float)
+          # TODO: return (E[X], E[X^2] - E[X]^2)
+          pass
+
+      print(pmf_mean_var([1, 2, 3, 4, 5, 6], np.ones(6) / 6))
+    solution: |
+      import numpy as np
+
+      def pmf_mean_var(values, probs):
+          x = np.asarray(values, dtype=float)
+          p = np.asarray(probs, dtype=float)
+          mean = np.sum(x * p)
+          var = np.sum(x**2 * p) - mean**2
+          return mean, var
+
+      print(pmf_mean_var([1, 2, 3, 4, 5, 6], np.ones(6) / 6))
+    test: |
+      import numpy as np
+      res = pmf_mean_var([1, 2, 3, 4, 5, 6], np.ones(6) / 6)
+      assert res is not None, "pmf_mean_var returned None"
+      m, v = res
+      assert abs(m - 3.5) < 1e-12, f"die mean should be 3.5, got {m}"
+      assert abs(v - 35 / 12) < 1e-12, f"die variance should be 35/12, got {v}"
+      m, v = pmf_mean_var([0, 1], [0.7, 0.3])
+      assert abs(m - 0.3) < 1e-12 and abs(v - 0.21) < 1e-12, "Bernoulli(0.3) should have mean 0.3 and variance 0.21"
+      m, v = pmf_mean_var([-1, 0, 1], [1/3, 1/3, 1/3])
+      assert abs(m) < 1e-12 and abs(v - 2/3) < 1e-12, "uniform on -1, 0, 1 should have mean 0 and variance 2/3"
+  - id: monte-carlo-mean
+    title: 'Monte Carlo with an error bar'
+    prompt: 'Implement `mc_estimate(g, n, rng)` that estimates $\mathbb{E}[g(U)]$ for $U \sim \text{Uniform}(0, 1)$ from `n` samples drawn with `rng.random(n)`. Return `(estimate, stderr)`, where `stderr` is the sample standard deviation of the $g(u_i)$ (use `ddof=1`) divided by $\sqrt n$.'
+    starter: |
+      import numpy as np
+
+      def mc_estimate(g, n, rng):
+          # TODO: sample u, evaluate g(u), return (mean, std / sqrt(n))
+          pass
+
+      rng = np.random.default_rng(0)
+      print(mc_estimate(np.exp, 10_000, rng), np.e - 1)
+    solution: |
+      import numpy as np
+
+      def mc_estimate(g, n, rng):
+          u = rng.random(n)
+          y = g(u)
+          return y.mean(), y.std(ddof=1) / np.sqrt(n)
+
+      rng = np.random.default_rng(0)
+      print(mc_estimate(np.exp, 10_000, rng), np.e - 1)
+    test: |
+      import numpy as np
+      rng = np.random.default_rng(0)
+      res = mc_estimate(np.exp, 100_000, rng)
+      assert res is not None, "mc_estimate returned None"
+      est, se = res
+      assert abs(est - (np.e - 1)) < 5 * se, f"estimate {est} is too far from e - 1 = {np.e - 1:.5f}"
+      true_se = np.sqrt((np.e**2 - 1) / 2 - (np.e - 1)**2) / np.sqrt(100_000)
+      assert abs(se - true_se) < 0.1 * true_se, f"stderr {se} should be close to {true_se}"
+      est2, se2 = mc_estimate(lambda u: u**2, 50_000, rng)
+      assert abs(est2 - 1/3) < 5 * se2, f"E[U^2] should be about 1/3, got {est2}"
+      _, se_small = mc_estimate(np.exp, 6_250, rng)
+      assert 3 < se_small / se < 5, "16x fewer samples should give roughly a 4x larger standard error"
+---
+
+## The big picture
+
+A **random variable** is a number whose value depends on chance: the loss on a random training example, the gradient from a random minibatch, the reward of an episode. Once outcomes are numbers you can average them, and two summaries do most of the work: the **expectation** (where the values sit on average) and the **variance** (how much they wobble).
+
+These two ideas are everywhere in ML. Training minimizes an **expected** loss you can only estimate. SGD works because a minibatch gradient is correct **on average**, and it is noisy because of its **variance**. The law of large numbers says averages settle down, and the central limit theorem says how fast and in what shape. Together they justify every Monte Carlo estimate you will ever compute.
+
+## Recap
+
+**Random variables.** Formally $X$ is a function from outcomes to numbers. A **discrete** $X$ has a probability mass function $p(x) = P(X = x)$ with $\sum_x p(x) = 1$. A **continuous** $X$ has a density $f(x) \ge 0$ with $\int f(x)\,dx = 1$ and
+
+$$
+P(a \le X \le b) = \int_a^b f(x)\,dx .
+$$
+
+Both have a **cumulative distribution function** $F(x) = P(X \le x)$, which rises from $0$ to $1$. For continuous variables $f(x) = F'(x)$, and any single point has probability zero.
+
+<KeyIdea title="Expectation is linear, always">
+$$
+\mathbb{E}[X] = \sum_x x\,p(x) \quad\text{or}\quad \int x\,f(x)\,dx, \qquad \mathbb{E}[aX + bY + c] = a\,\mathbb{E}[X] + b\,\mathbb{E}[Y] + c .
+$$
+
+Linearity needs **no independence**. It is the single most useful tool in probability: break a complicated quantity into a sum of simple pieces (often indicators) and add their expectations.
+</KeyIdea>
+
+**LOTUS.** To average a function of $X$, weight $g(x)$ by the distribution of $X$ directly:
+
+$$
+\mathbb{E}[g(X)] = \sum_x g(x)\,p(x) \quad\text{or}\quad \int g(x)\,f(x)\,dx .
+$$
+
+**Variance and standard deviation.** Variance is the expected squared distance from the mean, and the shortcut is usually easier to compute:
+
+$$
+\operatorname{Var}(X) = \mathbb{E}\big[(X - \mu)^2\big] = \mathbb{E}[X^2] - \mu^2, \qquad \sigma = \sqrt{\operatorname{Var}(X)} .
+$$
+
+**Covariance and correlation** measure how two variables move together:
+
+$$
+\operatorname{Cov}(X, Y) = \mathbb{E}\big[(X - \mu_X)(Y - \mu_Y)\big] = \mathbb{E}[XY] - \mu_X \mu_Y, \qquad \rho = \frac{\operatorname{Cov}(X, Y)}{\sigma_X \sigma_Y} \in [-1, 1].
+$$
+
+<KeyIdea title="Independence implies zero covariance, not conversely">
+If $X$ and $Y$ are independent then $\mathbb{E}[XY] = \mathbb{E}[X]\,\mathbb{E}[Y]$, so $\operatorname{Cov}(X, Y) = 0$ and
+
+$$
+\operatorname{Var}(X + Y) = \operatorname{Var}(X) + \operatorname{Var}(Y).
+$$
+
+The converse fails: zero covariance only rules out a *linear* relationship.
+</KeyIdea>
+
+**Facts worth memorizing**
+
+| Fact | Formula |
+|---|---|
+| Shift and scale | $\mathbb{E}[aX + b] = a\mu + b$, $\operatorname{Var}(aX + b) = a^2 \sigma^2$ |
+| Sum | $\operatorname{Var}(X + Y) = \operatorname{Var}X + \operatorname{Var}Y + 2\operatorname{Cov}(X,Y)$ |
+| Difference | $\operatorname{Var}(X - Y) = \operatorname{Var}X + \operatorname{Var}Y - 2\operatorname{Cov}(X,Y)$ |
+| Indicator | $\mathbb{E}[\mathbf 1_A] = P(A)$ |
+| Product (independent) | $\mathbb{E}[XY] = \mathbb{E}[X]\,\mathbb{E}[Y]$ |
+| Mean of $n$ i.i.d. | $\mathbb{E}[\bar X_n] = \mu$, $\operatorname{Var}(\bar X_n) = \sigma^2/n$ |
+
+**Law of large numbers (LLN).** For i.i.d. $X_1, X_2, \dots$ with mean $\mu$, the sample mean $\bar X_n = \frac1n \sum_{i=1}^n X_i$ converges to $\mu$ as $n \to \infty$. Averages stop being random.
+
+**Central limit theorem (CLT).** If additionally $\sigma^2$ is finite, then for large $n$
+
+$$
+\frac{\bar X_n - \mu}{\sigma / \sqrt n} \;\approx\; \mathcal N(0, 1),
+$$
+
+whatever the shape of the distribution of the $X_i$. The LLN says *where* the average goes; the CLT says the leftover error is bell-shaped with width $\sigma/\sqrt n$.
+
+**Monte Carlo.** To compute $\mathbb{E}[g(X)]$ when the sum or integral is hard, sample $x_1, \dots, x_n$ and average $g(x_i)$. The estimate is unbiased, its standard error is $\sigma_g / \sqrt n$, and by the CLT an approximate $95\%$ interval is the estimate $\pm 1.96$ standard errors.
+
+<Pitfall title="Expectation does not pass through nonlinear functions">
+$\mathbb{E}[g(X)] \ne g(\mathbb{E}[X])$ in general. For example $\mathbb{E}[X^2] \ge (\mathbb{E}[X])^2$, with the gap being exactly the variance. Likewise $\mathbb{E}[\log X] \le \log \mathbb{E}[X]$ (Jensen's inequality), which is the basis of the evidence lower bound in variational inference.
+</Pitfall>
+
+<Pitfall title="A density is not a probability">
+A PDF value can exceed 1: the uniform density on $[0, 0.1]$ equals $10$ everywhere on that interval. Only **areas** under $f$ are probabilities.
+</Pitfall>
+
+## Worked examples
+
+<Example title="A fair die">
+$X$ is uniform on $1, \dots, 6$.
+
+$$
+\mathbb{E}[X] = \frac{1 + 2 + \dots + 6}{6} = 3.5, \qquad \mathbb{E}[X^2] = \frac{1 + 4 + 9 + 16 + 25 + 36}{6} = \frac{91}{6}.
+$$
+
+So $\operatorname{Var}(X) = \tfrac{91}{6} - 3.5^2 = \tfrac{35}{12} \approx 2.917$ and $\sigma \approx 1.708$. For the **sum** of two independent dice, linearity gives mean $7$ and independence gives variance $2 \cdot \tfrac{35}{12} = \tfrac{35}{6}$. For the **average** of $100$ dice the variance is $\tfrac{35}{12} / 100 \approx 0.029$, a standard deviation of about $0.17$.
+</Example>
+
+<Example title="A continuous variable with density 2x">
+Let $f(x) = 2x$ on $[0, 1]$ (and $0$ elsewhere). It integrates to $1$ ✓. The CDF is $F(x) = x^2$ on $[0, 1]$, so $P(X > 0.5) = 1 - 0.25 = 0.75$.
+
+$$
+\mathbb{E}[X] = \int_0^1 x \cdot 2x\,dx = \frac{2}{3}, \qquad \mathbb{E}[X^2] = \int_0^1 x^2 \cdot 2x\,dx = \frac{1}{2} \quad \text{(LOTUS)}.
+$$
+
+Hence $\operatorname{Var}(X) = \tfrac12 - \tfrac49 = \tfrac{1}{18} \approx 0.0556$.
+</Example>
+
+<Example title="Uncorrelated but completely dependent">
+Let $X$ be uniform on $\lbrace -1, 0, 1 \rbrace$ and $Y = X^2$. Then $\mathbb{E}[X] = 0$ and $XY = X^3 = X$, so
+
+$$
+\operatorname{Cov}(X, Y) = \mathbb{E}[XY] - \mathbb{E}[X]\,\mathbb{E}[Y] = \mathbb{E}[X] - 0 = 0 .
+$$
+
+Yet $Y$ is a function of $X$: $P(Y = 0 \mid X = 0) = 1$ while $P(Y = 0) = \tfrac13$. Covariance is blind to the symmetric, nonlinear relationship. Mutual information (later in the course) is not.
+</Example>
+
+## Where it shows up in ML
+
+<MLConnection>
+- **Expected risk vs empirical risk.** What you want to minimize is the **risk** $R(\theta) = \mathbb{E}_{(x, y) \sim \mathcal D}[\ell(f_\theta(x), y)]$. You only have samples, so you minimize the training average, which is a Monte Carlo estimate of $R$. The LLN is why this works for a fixed $\theta$; generalization theory is about why it still works when $\theta$ is chosen using the same data.
+- **SGD gradient noise.** A minibatch gradient $\hat g = \frac1B \sum_{i \in \text{batch}} \nabla \ell_i$ with uniformly sampled examples is an **unbiased** estimate of the full gradient. With sampling with replacement its covariance is the per-example gradient covariance divided by $B$, so the noise standard deviation shrinks like $1/\sqrt B$. That is why doubling the batch does not halve the noise, and why a common heuristic scales the learning rate up with the batch size.
+- **Batch normalization** normalizes each feature with the minibatch mean and variance, $\hat x = (x - \hat\mu_B)/\sqrt{\hat\sigma_B^2 + \epsilon}$. These are noisy estimates of the true statistics, which is why batch norm degrades with very small batches, and why it keeps running averages of $\mu$ and $\sigma^2$ for use at inference time.
+- **Inverted dropout** keeps each activation with probability $1 - p$ and scales it by $1/(1 - p)$, so by linearity the expected activation is unchanged: $\mathbb{E}[m\,x/(1-p)] = x$ when $m \sim \text{Bernoulli}(1-p)$.
+- **Weight initialization.** Xavier and He initialization choose the weight variance so that $\operatorname{Var}$ of each layer's pre-activations stays roughly constant through depth, using $\operatorname{Var}(\sum_j w_j x_j) = \sum_j \operatorname{Var}(w_j x_j)$ for independent zero-mean terms.
+- **Monte Carlo everywhere**: policy-gradient RL, the reparameterized ELBO in VAEs, MC dropout for uncertainty, and evaluation metrics on a test set are all sample averages with $1/\sqrt n$ error bars.
+</MLConnection>
+
+## Going deeper
+
+<DeepDive title="Deriving the variance rules">
+**Shortcut.** Expand and use linearity, with $\mu$ a constant:
+
+$$
+\mathbb{E}[(X - \mu)^2] = \mathbb{E}[X^2] - 2\mu\,\mathbb{E}[X] + \mu^2 = \mathbb{E}[X^2] - \mu^2 .
+$$
+
+**Sum.** With centered variables $\tilde X = X - \mu_X$ and $\tilde Y = Y - \mu_Y$,
+
+$$
+\operatorname{Var}(X + Y) = \mathbb{E}[(\tilde X + \tilde Y)^2] = \mathbb{E}[\tilde X^2] + \mathbb{E}[\tilde Y^2] + 2\,\mathbb{E}[\tilde X \tilde Y].
+$$
+
+**Independence implies zero covariance** (discrete case): if $p(x, y) = p(x)p(y)$ then $\mathbb{E}[XY] = \sum_{x,y} xy\,p(x)p(y) = \big(\sum_x x\,p(x)\big)\big(\sum_y y\,p(y)\big)$.
+
+**Mean of i.i.d. samples.** All cross-covariances vanish, so $\operatorname{Var}\big(\sum_i X_i\big) = n\sigma^2$ and $\operatorname{Var}(\bar X_n) = n\sigma^2 / n^2 = \sigma^2/n$.
+
+**Correlation is bounded.** By Cauchy–Schwarz, $\lvert \mathbb{E}[\tilde X \tilde Y] \rvert \le \sqrt{\mathbb{E}[\tilde X^2]\,\mathbb{E}[\tilde Y^2]}$, so $\lvert \rho \rvert \le 1$, with equality exactly when $Y$ is an affine function of $X$.
+</DeepDive>
+
+<DeepDive title="Why the law of large numbers holds (Chebyshev)">
+Chebyshev's inequality says that for any variable with finite variance, $P(\lvert Z - \mathbb{E}Z \rvert \ge \varepsilon) \le \operatorname{Var}(Z)/\varepsilon^2$. (It follows from $\mathbb{E}[(Z - \mathbb{E}Z)^2] \ge \varepsilon^2 \, P(\lvert Z - \mathbb{E}Z \rvert \ge \varepsilon)$.) Apply it to $\bar X_n$:
+
+$$
+P\big(\lvert \bar X_n - \mu \rvert \ge \varepsilon\big) \le \frac{\sigma^2}{n\,\varepsilon^2} \xrightarrow[n \to \infty]{} 0 .
+$$
+
+That is the (weak) law of large numbers. The CLT sharpens this: the deviations are not just small, they are approximately $\mathcal N(0, \sigma^2/n)$. Intuitively, a sum of many small independent nudges forgets the details of each nudge; only the mean and variance survive, and among distributions with finite variance the normal is the only shape that is stable under adding independent copies and rescaling. (Heavy-tailed laws such as the Cauchy are also stable under this operation, but they have infinite variance, which is exactly why the CLT needs $\sigma^2 < \infty$.)
+</DeepDive>
+
+<DeepDive title="Expectation via indicators">
+Many expectations that look hard become trivial with $X = \sum_i \mathbf 1_{A_i}$ and $\mathbb{E}[\mathbf 1_{A}] = P(A)$. Example: hash $n$ keys uniformly into $m$ buckets. The expected number of empty buckets is
+
+$$
+\sum_{j=1}^m P(\text{bucket } j \text{ empty}) = m\left(1 - \tfrac1m\right)^n,
+$$
+
+even though the emptiness events are dependent. Linearity does not care. Variances are harder: you then need the pairwise covariances of the indicators, as in the challenge problem below.
+</DeepDive>
+
+## Practice problems
+
+<Problem level="warm-up">
+$\mathbb{E}[X] = 1$ and $\operatorname{Var}(X) = 4$. Find $\mathbb{E}[3X + 2]$ and $\operatorname{Var}(3X + 2)$.
+
+<Solution>
+$\mathbb{E}[3X + 2] = 3 \cdot 1 + 2 = 5$ and $\operatorname{Var}(3X + 2) = 9 \cdot 4 = 36$ (the shift adds nothing to the spread).
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Let $X \sim \text{Bernoulli}(p)$, i.e. $P(X = 1) = p$ and $P(X = 0) = 1 - p$. Find $\mathbb{E}[X]$ and $\operatorname{Var}(X)$. For which $p$ is the variance largest?
+
+<Hint>$X^2 = X$ when $X$ only takes the values 0 and 1.</Hint>
+<Solution>
+$\mathbb{E}[X] = p$ and $\mathbb{E}[X^2] = \mathbb{E}[X] = p$, so $\operatorname{Var}(X) = p - p^2 = p(1-p)$. This parabola peaks at $p = \tfrac12$ with value $\tfrac14$: a coin is most unpredictable when it is fair.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+$X$ and $Y$ are independent with $\operatorname{Var}(X) = 2$ and $\operatorname{Var}(Y) = 3$. What is $\operatorname{Var}(X - Y)$? What would it be if instead $\operatorname{Cov}(X, Y) = 1$?
+
+<Solution>
+Independent: $\operatorname{Var}(X - Y) = \operatorname{Var}(X) + (-1)^2 \operatorname{Var}(Y) = 5$, not $-1$. With covariance $1$: $2 + 3 - 2 \cdot 1 = 3$. Positive correlation makes the difference less variable, which is the idea behind control variates and paired experiments.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+$X$ has density $f(x) = 3x^2$ on $[0, 1]$. Find its CDF, its median, $\mathbb{E}[X]$ and $\operatorname{Var}(X)$.
+
+<Hint>Integrate $f$ from $0$ to $x$ for the CDF; the median solves $F(m) = \tfrac12$.</Hint>
+<Solution>
+$F(x) = x^3$ on $[0, 1]$, so the median is $m = (1/2)^{1/3} \approx 0.794$.
+
+$\mathbb{E}[X] = \int_0^1 3x^3\,dx = \tfrac34$ and $\mathbb{E}[X^2] = \int_0^1 3x^4\,dx = \tfrac35$, so $\operatorname{Var}(X) = \tfrac35 - \tfrac{9}{16} = \tfrac{3}{80} = 0.0375$.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Per-example gradients (for one coordinate) have variance $\sigma^2 = 4$. What is the standard deviation of a minibatch-average gradient with $B = 64$ independently sampled examples? What batch size halves it?
+
+<Hint>$\operatorname{Var}(\bar X_B) = \sigma^2/B$.</Hint>
+<Solution>
+$\operatorname{Var} = 4/64 = 1/16$, so the standard deviation is $1/4 = 0.25$. Halving the standard deviation means quartering the variance, i.e. $B = 4 \cdot 64 = 256$.
+</Solution>
+</Problem>
+
+<Problem level="challenge">
+Shuffle $n \ge 2$ cards uniformly at random. Let $X$ be the number of cards that end up in their original position. Show that $\mathbb{E}[X] = 1$ and $\operatorname{Var}(X) = 1$, for every $n$.
+
+<Hint>Write $X = \sum_{i=1}^n I_i$ with $I_i = 1$ if card $i$ stays put. Find $P(I_i = 1)$ and $P(I_i = 1, I_j = 1)$ for $i \ne j$.</Hint>
+<Solution>
+$P(I_i = 1) = \tfrac1n$, so $\mathbb{E}[X] = n \cdot \tfrac1n = 1$ by linearity, despite the $I_i$ being dependent.
+
+For the variance: $\operatorname{Var}(I_i) = \tfrac1n(1 - \tfrac1n)$. For $i \ne j$, $P(I_i = I_j = 1) = \tfrac{1}{n(n-1)}$, so
+
+$$
+\operatorname{Cov}(I_i, I_j) = \frac{1}{n(n-1)} - \frac{1}{n^2} = \frac{1}{n^2(n-1)} .
+$$
+
+There are $n(n-1)$ ordered pairs, so
+
+$$
+\operatorname{Var}(X) = n \cdot \frac1n\Big(1 - \frac1n\Big) + n(n-1) \cdot \frac{1}{n^2(n-1)} = 1 - \frac1n + \frac1n = 1 .
+$$
+
+(As $n$ grows, $X$ approaches a Poisson distribution with mean 1, whose variance is also 1.)
+</Solution>
+</Problem>

@@ -1,0 +1,433 @@
+---
+title: 'Linear Systems, Rank & Inverses'
+tier: core
+area: 'Linear Algebra'
+order: 13
+summary: 'When does $Ax = b$ have a solution, how many, and how do you find it? Elimination, rank, null spaces and inverses, and how they explain least squares, LoRA and why nobody calls inv() in production code.'
+minutes: 55
+prerequisites: [matrices-and-transformations]
+origins:
+  - term: 'Gaussian elimination'
+    era: 'c. 200 BCE–100 CE; 1810'
+    name: 'Named after Carl Friedrich Gauss (1777–1855), who himself called it *eliminatio vulgaris*, "ordinary elimination". The name is a misnomer: the method appears in the Chinese *Nine Chapters on the Mathematical Art*, compiled roughly two thousand years ago.'
+    story: 'Chapter 8 of the *Nine Chapters*, *Fangcheng* ("rectangular arrays"), solves systems of several unknowns by laying out the coefficients with counting rods and subtracting multiples of one column from another, and it states rules for negative numbers along the way. In Europe, Isaac Newton''s algebra lectures, published in 1707 as *Arithmetica Universalis*, taught elimination to generations of students. Gauss used a systematic version around 1810 to solve the least-squares equations for the orbit of the asteroid Pallas, and his name became attached to the method later.'
+  - term: 'Gauss–Jordan elimination'
+    era: '1888'
+    name: 'Named after Gauss and the German geodesist Wilhelm Jordan (1842–1899), not the more famous French mathematician Camille Jordan of the Jordan normal form.'
+    story: 'Jordan presented the variant that also clears the entries above each pivot, until the coefficient block becomes the identity, in his surveying handbook *Handbuch der Vermessungskunde*; it appears clearly in the 1888 edition. The same year B.-I. Clasen published the method independently. Surveyors cared because adjusting a network of measurements by least squares meant solving many linear equations by hand.'
+  - term: 'Rank and rank–nullity $\operatorname{rank}(A) + \dim N(A) = n$'
+    era: '1879–1884'
+    name: '*Rank* translates the German *Rang*, the term used by Ferdinand Georg Frobenius (1849–1917) in 1879. *Nullity*, from the Latin *nullus*, "none", was introduced by James Joseph Sylvester (1814–1897) in 1884.'
+    story: 'Frobenius defined the rank as the size of the largest nonzero minor, and it gives a clean test for solvability: $Ax = b$ has a solution exactly when $A$ and $[A \mid b]$ have the same rank, a criterion credited variously to Rouché, Capelli, Kronecker and Frobenius. Sylvester''s "law of nullity" (1884) described how the nullity of a product of matrices is bounded by the nullities of its factors.'
+  - term: 'Inverse matrix $A^{-1}$'
+    era: '1853–1858'
+    name: 'From the Latin *inversus*, "turned around": $A^{-1}$ undoes $A$, just as $1/a$ undoes multiplication by $a$.'
+    story: 'Arthur Cayley (1821–1895) gave the inverse of a matrix in an 1853 note and, in his 1858 memoir, an explicit formula: the matrix of cofactors divided by the determinant. That formula, whose smallest case is the $2 \times 2$ shortcut, shows at once why a matrix with zero determinant has no inverse. With the first electronic computers, John von Neumann and Herman Goldstine (1947) and Alan Turing (1948) analysed how rounding errors grow during inversion and elimination, founding the numerical analysis behind today''s solvers.'
+  - term: 'Moore–Penrose pseudo-inverse $A^+$'
+    era: '1920; 1955'
+    name: 'Named after the American mathematician Eliakim Hastings Moore (1862–1932) and the English mathematical physicist Roger Penrose (born 1931). *Pseudo* is from the Greek for "false": it acts like an inverse without being one.'
+    story: 'Moore described a "general reciprocal" that exists for every rectangular matrix in 1920, but his notation was idiosyncratic and the idea attracted little attention. The Swedish geodesist Arne Bjerhammar (1951) and Penrose (1955) rediscovered it independently; Penrose characterized it by four simple equations that single out exactly one matrix. It gives the minimum-norm least-squares solution of any linear system.'
+realLife:
+  - icon: '🛰️'
+    title: 'Why GPS needs four satellites'
+    text: 'Your phone has four unknowns: three position coordinates plus its own clock error, which matters because a clock off by one microsecond misplaces you by about 300 m. Each satellite gives one equation, so at least four are needed; with eight or more in view the system is over-determined and the receiver takes a least-squares fit, re-linearizing a few times since the equations are not exactly linear.'
+  - icon: '⚗️'
+    title: 'Balancing chemical equations'
+    text: 'For $a\,\mathrm{CH_4} + b\,\mathrm{O_2} \to c\,\mathrm{CO_2} + d\,\mathrm{H_2O}$, conserving carbon, hydrogen and oxygen gives 3 homogeneous equations in 4 unknowns. The matrix has rank 3, so its null space is a single line spanned by $(1, 2, 1, 2)$: every balanced version is a multiple of $\mathrm{CH_4} + 2\,\mathrm{O_2} \to \mathrm{CO_2} + 2\,\mathrm{H_2O}$.'
+  - icon: '🏈'
+    title: 'Rating sports teams'
+    text: 'A classic rating system writes every game as an equation $r_i - r_j = \text{winning margin}$ and solves the over-determined system by least squares. Adding the same constant to every rating changes nothing, so $(1, 1, \dots, 1)$ is in the null space and the matrix is rank-deficient; requiring the ratings to sum to zero picks one answer.'
+  - icon: '🩻'
+    title: 'Reconstructing a CT scan'
+    text: 'After taking a logarithm, each X-ray beam''s reading is a weighted sum of the unknown absorption values of the pixels it crosses: one linear equation per beam. A 512 × 512 slice has $262{,}144$ unknowns, and the scanner typically records more beam readings than that, so reconstruction is a huge, noisy over-determined system solved with fast specialized methods.'
+flashcards:
+  - front: 'Column picture of $Ax = b$'
+    back: '$Ax = b$ is solvable exactly when $b$ is a linear combination of the columns of $A$, i.e. $b$ lies in the **column space** $C(A)$.'
+  - front: 'Rank of a matrix'
+    back: 'The number of pivots after elimination = the dimension of the column space = the dimension of the row space = the maximum number of independent columns.'
+  - front: 'Null space $N(A)$'
+    back: 'All $x$ with $Ax = 0$. If $x_p$ solves $Ax = b$, then every solution is $x_p + n$ with $n \in N(A)$.'
+  - front: 'Rank–nullity theorem for an $m \times n$ matrix'
+    back: '$\operatorname{rank}(A) + \dim N(A) = n$ (the number of **columns**): pivot variables plus free variables.'
+  - front: 'Five equivalent ways to say a square $A$ is invertible'
+    back: 'Rank $n$; independent columns; $N(A) = \lbrace 0 \rbrace$; $Ax = b$ has a unique solution for every $b$; $\det A \ne 0$.'
+  - front: 'Inverse of a $2 \times 2$ matrix'
+    back: '$\begin{bmatrix} a & b \\ c & d \end{bmatrix}^{-1} = \dfrac{1}{ad - bc}\begin{bmatrix} d & -b \\ -c & a \end{bmatrix}$, if $ad - bc \ne 0$.'
+  - front: 'Normal equations for least squares'
+    back: '$\min_\beta \|X\beta - y\|^2$ is solved by $X^\top X \beta = X^\top y$. The residual $y - X\beta$ is orthogonal to every column of $X$.'
+  - front: 'Inverse of a product'
+    back: '$(AB)^{-1} = B^{-1} A^{-1}$ (the order reverses, like the transpose).'
+  - front: 'Why `solve(A, b)` instead of `inv(A) @ b`?'
+    back: 'Solving with a factorization is about $3\times$ cheaper and more accurate. You almost never need the inverse itself, only its action on a vector.'
+quiz:
+  - q: 'What is the rank of $\begin{bmatrix} 1 & 2 & 3 \\ 4 & 5 & 6 \\ 7 & 8 & 9 \end{bmatrix}$?'
+    numeric: 2
+    explain: 'Row 3 minus row 2 equals row 2 minus row 1, so the rows are dependent: $r_3 = 2r_2 - r_1$. The first two rows are not parallel, so the rank is exactly $2$.'
+  - q: 'A $4 \times 7$ matrix has rank $3$. What is the dimension of its null space?'
+    numeric: 4
+    explain: 'Rank–nullity counts **columns**: $7 - 3 = 4$.'
+  - q: 'For a square matrix $A$, which statement is **not** equivalent to "$A$ is invertible"?'
+    choices: ['Its columns are linearly independent', '$Ax = 0$ has only the solution $x = 0$', '$A$ is symmetric', 'Its rank equals its size $n$']
+    answer: 2
+    explain: 'Symmetry has nothing to do with invertibility: $\begin{bmatrix} 1 & 1 \\ 1 & 1 \end{bmatrix}$ is symmetric and singular, and a rotation is invertible but not symmetric.'
+  - q: 'In NumPy, what is the preferred way to compute $x = A^{-1} b$ for a square, well-conditioned $A$?'
+    choices: ['`np.linalg.inv(A) @ b`', '`np.linalg.solve(A, b)`', '`b / A`', '`A.T @ b`']
+    answer: 1
+    explain: '`solve` factors $A$ once and back-substitutes, which is cheaper and more accurate than forming the inverse. `b / A` is elementwise division, and $A^\top b$ is only the solution when $A$ is orthogonal.'
+  - q: 'A tall system $Ax = b$ (many more equations than unknowns) built from noisy measurements usually…'
+    choices: ['has no exact solution, so we minimize $\|Ax - b\|_2$ instead', 'has exactly one solution', 'has infinitely many solutions', 'can be solved as $A^{-1} b$']
+    answer: 0
+    explain: 'The column space is a thin subspace of $\mathbb{R}^m$ and noise pushes $b$ off it. Least squares finds the closest point in the column space. A non-square $A$ has no inverse at all.'
+  - q: 'A LoRA adapter replaces the update of a $1024 \times 1024$ weight matrix by $BA$ with $B$ of shape $1024 \times 4$ and $A$ of shape $4 \times 1024$. How many trainable parameters does the adapter have?'
+    numeric: 8192
+    explain: '$1024 \cdot 4 + 4 \cdot 1024 = 8192$, compared with $1024^2 = 1048576$ for the full matrix (under $1\%$).'
+  - q: 'What is the inverse of $\begin{bmatrix} 4 & 7 \\ 2 & 6 \end{bmatrix}$?'
+    choices: ['$\frac{1}{10}\begin{bmatrix} 4 & -7 \\ -2 & 6 \end{bmatrix}$', '$\frac{1}{10}\begin{bmatrix} 6 & 7 \\ 2 & 4 \end{bmatrix}$', '$\frac{1}{10}\begin{bmatrix} 6 & -2 \\ -7 & 4 \end{bmatrix}$', '$\frac{1}{10}\begin{bmatrix} 6 & -7 \\ -2 & 4 \end{bmatrix}$']
+    answer: 3
+    explain: '$ad - bc = 24 - 14 = 10$. Swap the diagonal entries and negate the off-diagonal ones: $\frac{1}{10}\begin{bmatrix} 6 & -7 \\ -2 & 4 \end{bmatrix}$. Multiplying back gives $I$.'
+exercises:
+  - id: gaussian-elimination
+    title: 'Gaussian elimination with partial pivoting'
+    prompt: 'Implement `gaussian_solve(A, b)` for a square invertible `A`. Work on float copies. For each column $k$: swap in the row (at or below $k$) with the largest $\lvert a_{ik} \rvert$, then eliminate the entries below the pivot. Finish with back substitution. Do not call `np.linalg.solve` or `np.linalg.inv`.'
+    starter: |
+      import numpy as np
+
+      def gaussian_solve(A, b):
+          A = np.array(A, dtype=float)
+          b = np.array(b, dtype=float)
+          n = len(b)
+          # TODO: forward elimination with partial pivoting
+          # TODO: back substitution
+          pass
+
+      print(gaussian_solve([[1, 1, 1], [2, 1, -1], [1, -1, 2]], [6, 1, 5]))
+    solution: |
+      import numpy as np
+
+      def gaussian_solve(A, b):
+          A = np.array(A, dtype=float)
+          b = np.array(b, dtype=float)
+          n = len(b)
+          for k in range(n):
+              p = k + np.argmax(np.abs(A[k:, k]))
+              if p != k:
+                  A[[k, p]] = A[[p, k]]
+                  b[[k, p]] = b[[p, k]]
+              for i in range(k + 1, n):
+                  m = A[i, k] / A[k, k]
+                  A[i, k:] -= m * A[k, k:]
+                  b[i] -= m * b[k]
+          x = np.zeros(n)
+          for i in range(n - 1, -1, -1):
+              x[i] = (b[i] - A[i, i + 1:] @ x[i + 1:]) / A[i, i]
+          return x
+
+      print(gaussian_solve([[1, 1, 1], [2, 1, -1], [1, -1, 2]], [6, 1, 5]))
+    test: |
+      import numpy as np
+      x = gaussian_solve([[1, 1, 1], [2, 1, -1], [1, -1, 2]], [6, 1, 5])
+      assert np.allclose(x, [1, 2, 3]), f"expected (1, 2, 3), got {x}"
+      x = gaussian_solve([[0, 1], [1, 1]], [1, 2])
+      assert np.allclose(x, [1, 1]), "a zero in the top-left corner needs a row swap (pivoting)"
+      rng = np.random.default_rng(0)
+      A = rng.normal(size=(6, 6))
+      b = rng.normal(size=6)
+      assert np.allclose(gaussian_solve(A, b), np.linalg.solve(A, b)), "disagrees with np.linalg.solve on a random 6x6 system"
+      A0 = A.copy()
+      gaussian_solve(A, b)
+      assert np.array_equal(A, A0), "do not modify the caller's matrix (work on a copy)"
+  - id: least-squares-ridge
+    title: 'Least squares and ridge via the normal equations'
+    prompt: 'Implement `fit_linear(X, y, lam=0.0)` that returns the weights $w$ solving $(X^\top X + \lambda I)\,w = X^\top y$. Use `np.linalg.solve`, not an explicit inverse. With `lam=0` this is ordinary least squares; with `lam > 0` it is ridge regression.'
+    starter: |
+      import numpy as np
+
+      def fit_linear(X, y, lam=0.0):
+          # TODO: build the normal equations and solve them
+          pass
+    solution: |
+      import numpy as np
+
+      def fit_linear(X, y, lam=0.0):
+          X = np.asarray(X, dtype=float)
+          y = np.asarray(y, dtype=float)
+          G = X.T @ X + lam * np.eye(X.shape[1])
+          return np.linalg.solve(G, X.T @ y)
+    test: |
+      import numpy as np
+      X = np.array([[1.0, 0.0], [1.0, 1.0], [1.0, 2.0]])
+      y = np.array([1.0, 2.0, 2.0])
+      w = fit_linear(X, y)
+      assert np.allclose(w, [7 / 6, 1 / 2]), f"best line through (0,1),(1,2),(2,2) is 7/6 + x/2, got {w}"
+      assert np.allclose(X.T @ (y - X @ w), 0), "the residual must be orthogonal to the columns of X"
+      rng = np.random.default_rng(0)
+      X = rng.normal(size=(40, 5))
+      y = X @ np.array([1.0, -2.0, 0.5, 0.0, 3.0]) + 0.1 * rng.normal(size=40)
+      assert np.allclose(fit_linear(X, y), np.linalg.lstsq(X, y, rcond=None)[0]), "OLS disagrees with np.linalg.lstsq"
+      Xd = np.hstack([X, X[:, :1]])  # duplicated column: X^T X is singular
+      wr = fit_linear(Xd, y, lam=0.5)
+      assert np.all(np.isfinite(wr)), "ridge with lam > 0 should handle a rank-deficient X"
+      assert np.allclose((Xd.T @ Xd + 0.5 * np.eye(6)) @ wr, Xd.T @ y), "ridge weights do not satisfy the regularized normal equations"
+---
+
+## The big picture
+
+"Solve $Ax = b$" is the workhorse computation of applied math. Fitting a linear regression, taking a Newton step, computing a Gaussian process posterior, and every implicit step in a simulation all reduce to it. Three questions come up every time: does a solution exist, is it unique, and how do you compute it reliably?
+
+**Rank** answers the first two. It counts how many genuinely independent directions a matrix has, i.e. how much information survives the map. If the rank is full, everything is clean: one solution, and the matrix is invertible. If not, some inputs get crushed to zero (the **null space**), some outputs can never be reached, and you either have infinitely many solutions or none. That second case is the everyday one in ML, which is why least squares exists.
+
+## Recap
+
+### Two pictures of a system
+
+$$
+\begin{aligned} x + y + z &= 6 \\ 2x + y - z &= 1 \\ x - y + 2z &= 5 \end{aligned}
+\qquad \Longleftrightarrow \qquad
+\begin{bmatrix} 1 & 1 & 1 \\ 2 & 1 & -1 \\ 1 & -1 & 2 \end{bmatrix} \begin{bmatrix} x \\ y \\ z \end{bmatrix} = \begin{bmatrix} 6 \\ 1 \\ 5 \end{bmatrix}
+$$
+
+- **Row picture**: each equation is a plane (a hyperplane in higher dimension), and a solution is a point on all of them.
+- **Column picture**: find weights $x, y, z$ so that the combination of the columns equals $b$. A solution exists exactly when $b$ is in the **column space** $C(A)$.
+
+### Gaussian elimination
+
+Use three **row operations**, none of which change the solution set: swap two rows, scale a row by a nonzero number, add a multiple of one row to another. Apply them to the augmented matrix $[A \mid b]$ to reach **row echelon form** (REF): a staircase where each row's first nonzero entry (its **pivot**) sits to the right of the pivot above, with zeros below every pivot. Then back-substitute from the bottom. Continuing until every pivot is $1$ with zeros above and below gives the **reduced** row echelon form (RREF).
+
+Columns with pivots correspond to **pivot variables**; the rest are **free variables** that you can set to anything.
+
+### Rank, column space and null space
+
+<KeyIdea title="Rank and rank–nullity">
+The **rank** of $A$ is the number of pivots. It equals the dimension of the column space and of the row space. For an $m \times n$ matrix,
+
+$$
+\operatorname{rank}(A) + \dim N(A) = n ,
+$$
+
+where $N(A) = \lbrace x : Ax = 0 \rbrace$ is the null space. Each free variable contributes one direction to the null space.
+</KeyIdea>
+
+If $x_p$ is any particular solution of $Ax = b$, the complete solution set is $x_p + N(A)$: adding a null-space vector changes $x$ without changing $Ax$. So there is **no** solution if $b \notin C(A)$, **exactly one** if additionally $N(A) = \lbrace 0 \rbrace$, and **infinitely many** otherwise.
+
+**Facts worth memorizing** (for an $m \times n$ matrix of rank $r$)
+
+| Case | Shape | Solutions of $Ax = b$ |
+|---|---|---|
+| $r = m = n$ | square, full rank | exactly one, for every $b$ |
+| $r = n$, $n$ less than $m$ | tall, independent columns | $0$ or $1$ (least squares if $0$) |
+| $r = m$, $m$ less than $n$ | wide, independent rows | infinitely many, for every $b$ |
+| $r$ less than both | rank-deficient | $0$ or infinitely many |
+
+### Invertibility
+
+A square matrix $A$ is **invertible** if some $A^{-1}$ satisfies $A^{-1} A = A A^{-1} = I$. For an $n \times n$ matrix, all of these are equivalent:
+
+- $A$ is invertible;
+- $\operatorname{rank}(A) = n$, i.e. elimination finds $n$ pivots (the RREF is $I$);
+- the columns are linearly independent, and they span $\mathbb{R}^n$;
+- $N(A) = \lbrace 0 \rbrace$;
+- $Ax = b$ has exactly one solution for every $b$;
+- $\det A \ne 0$, and $0$ is not an eigenvalue.
+
+**Computing an inverse (Gauss–Jordan)**: row-reduce $[A \mid I]$. If the left block becomes $I$, the right block is $A^{-1}$; if a zero row appears on the left, $A$ is singular. For $2 \times 2$ matrices there is a shortcut:
+
+$$
+\begin{bmatrix} a & b \\ c & d \end{bmatrix}^{-1} = \frac{1}{ad - bc} \begin{bmatrix} d & -b \\ -c & a \end{bmatrix}.
+$$
+
+The quantity $ad - bc$ is the determinant (the next topic). Other rules: $(AB)^{-1} = B^{-1} A^{-1}$ and $(A^\top)^{-1} = (A^{-1})^\top$.
+
+### Over- and under-determined systems
+
+- **Over-determined** (tall, more equations than unknowns): usually no exact solution. Least squares picks the $x$ minimizing $\|Ax - b\|_2$; it satisfies the **normal equations** $A^\top A x = A^\top b$.
+- **Under-determined** (wide, fewer equations than unknowns): usually infinitely many solutions. A common choice is the one with the smallest norm.
+
+The **pseudo-inverse** $A^+$ handles both cases at once (see the deep dive): $x = A^+ b$ is the least-squares solution of smallest norm.
+
+<Pitfall title="Never form the inverse to solve a system">
+`np.linalg.inv(A) @ b` works on paper but is slower and less accurate than `np.linalg.solve(A, b)`. The same applies to least squares: forming `X.T @ X` at all squares the condition number and can lose half your significant digits (whether you then invert or `solve`; it's fine for small, well-conditioned problems like the exercise below). Use `np.linalg.solve` for square systems and `np.linalg.lstsq` (QR- or SVD-based) for least squares. If you need to solve with the same matrix many times, factor it once (LU or Cholesky) and reuse the factorization.
+</Pitfall>
+
+## Worked examples
+
+<Example title="Elimination on a 3×3 system">
+Solve the system above. Start with the augmented matrix and eliminate below the first pivot ($R_2 \leftarrow R_2 - 2R_1$, $R_3 \leftarrow R_3 - R_1$), then below the second ($R_3 \leftarrow R_3 - 2R_2$):
+
+$$
+\left[\begin{array}{ccc|c} 1 & 1 & 1 & 6 \\ 2 & 1 & -1 & 1 \\ 1 & -1 & 2 & 5 \end{array}\right]
+\to
+\left[\begin{array}{ccc|c} 1 & 1 & 1 & 6 \\ 0 & -1 & -3 & -11 \\ 0 & -2 & 1 & -1 \end{array}\right]
+\to
+\left[\begin{array}{ccc|c} 1 & 1 & 1 & 6 \\ 0 & -1 & -3 & -11 \\ 0 & 0 & 7 & 21 \end{array}\right].
+$$
+
+Three pivots, so the rank is $3$ and the solution is unique. Back-substitute: $7z = 21 \Rightarrow z = 3$; $-y - 9 = -11 \Rightarrow y = 2$; $x + 2 + 3 = 6 \Rightarrow x = 1$.
+
+Check in the original equations: $1 + 2 + 3 = 6$, $2 + 2 - 3 = 1$, $1 - 2 + 6 = 5$ ✓.
+</Example>
+
+<Example title="A rank-deficient system: null space and complete solution">
+Let $A = \begin{bmatrix} 1 & 2 & 3 \\ 2 & 4 & 6 \\ 1 & 1 & 1 \end{bmatrix}$ and $b = (6, 12, 3)$.
+
+Eliminate: $R_2 \leftarrow R_2 - 2R_1$ gives an all-zero row (including the right-hand side, $12 - 12 = 0$), and $R_3 \leftarrow R_3 - R_1$ gives $(0, -1, -2 \mid -3)$. After swapping those two rows the echelon form is
+
+$$
+\left[\begin{array}{ccc|c} 1 & 2 & 3 & 6 \\ 0 & -1 & -2 & -3 \\ 0 & 0 & 0 & 0 \end{array}\right].
+$$
+
+Two pivots, so $\operatorname{rank}(A) = 2$, and $z$ is free. Rank–nullity predicts a null space of dimension $3 - 2 = 1$.
+
+- **Particular solution** (set $z = 0$): $-y = -3 \Rightarrow y = 3$, then $x = 6 - 6 = 0$. So $x_p = (0, 3, 0)$.
+- **Null space** (right side $0$, $z = 1$): $-y - 2 = 0 \Rightarrow y = -2$, then $x = -2y - 3z = 1$. So $N(A)$ is spanned by $(1, -2, 1)$.
+
+Complete solution: $x = (0, 3, 0) + t\,(1, -2, 1)$ for any $t$. (With $t = 1$ you get $(1, 1, 1)$, and indeed the rows of $A$ sum to $6, 12, 3$.) Had the second entry of $b$ been $13$ instead, the zero row would read $0 = 1$, and there would be **no** solution: $b$ would be outside the column space.
+</Example>
+
+<Example title="Least squares: fitting a line through three points">
+Fit $y \approx \beta_0 + \beta_1 x$ to the points $(0, 1)$, $(1, 2)$, $(2, 2)$. Three equations, two unknowns, no exact solution:
+
+$$
+X = \begin{bmatrix} 1 & 0 \\ 1 & 1 \\ 1 & 2 \end{bmatrix}, \quad y = \begin{bmatrix} 1 \\ 2 \\ 2 \end{bmatrix}, \quad
+X^\top X = \begin{bmatrix} 3 & 3 \\ 3 & 5 \end{bmatrix}, \quad X^\top y = \begin{bmatrix} 5 \\ 6 \end{bmatrix}.
+$$
+
+Solve the normal equations $X^\top X \beta = X^\top y$. The $2 \times 2$ inverse formula with $ad - bc = 15 - 9 = 6$ gives
+
+$$
+\beta = \frac16 \begin{bmatrix} 5 & -3 \\ -3 & 3 \end{bmatrix} \begin{bmatrix} 5 \\ 6 \end{bmatrix} = \frac16 \begin{bmatrix} 7 \\ 3 \end{bmatrix} = \begin{bmatrix} 7/6 \\ 1/2 \end{bmatrix}.
+$$
+
+The fitted line is $y = \tfrac76 + \tfrac12 x$. The residuals are $y - X\beta = (-\tfrac16, \tfrac13, -\tfrac16)$. They sum to $0$ and $0 \cdot (-\tfrac16) + 1 \cdot \tfrac13 + 2 \cdot (-\tfrac16) = 0$, so the residual is orthogonal to both columns of $X$, exactly as the normal equations demand.
+</Example>
+
+## Where it shows up in ML
+
+<MLConnection>
+- **Linear regression** is the least-squares problem $\min_\beta \|X\beta - y\|^2$, solved by the normal equations $X^\top X \beta = X^\top y$. If features are collinear (a duplicated column, or one-hot columns plus an intercept), $X$ loses rank, $X^\top X$ is singular, and the coefficients are not unique. **Ridge regression** solves $(X^\top X + \lambda I)\beta = X^\top y$ instead; for $\lambda > 0$ that matrix is always invertible.
+- **LoRA (low-rank adaptation)** fine-tunes a frozen weight $W_0 \in \mathbb{R}^{d \times k}$ by learning $W_0 + BA$ with $B \in \mathbb{R}^{d \times r}$ and $A \in \mathbb{R}^{r \times k}$ for a small rank $r$. The update has rank at most $r$, and costs $r(d + k)$ parameters instead of $dk$. For $d = k = 4096$ and $r = 8$, that is $65{,}536$ instead of $16{,}777{,}216$: about $0.39\%$. The bet is that the change needed for a new task lives in a low-dimensional subspace. $B$ starts at zero so the adapted model starts identical to the original.
+- **Solve, don't invert**: Gaussian processes, Newton and natural-gradient steps, and Kalman filters all contain expressions like $K^{-1} y$. Libraries compute them with a Cholesky or LU factorization and triangular solves, never by forming $K^{-1}$.
+- **Rank as capacity**: an attention score matrix $QK^\top$ with head dimension $d_h$ has rank at most $d_h$, however long the sequence. A linear bottleneck layer of width $r$ forces everything after it to factor through an $r$-dimensional space.
+</MLConnection>
+
+## Going deeper
+
+<DeepDive title="Why rank–nullity holds (and why row rank equals column rank)">
+Row operations are invertible, so they never change the null space, and they never change which **columns** are independent of each other (a dependency $\sum_j c_j a_j = 0$ among columns is the statement $Ac = 0$, which row operations preserve). So it suffices to look at the echelon form $U$.
+
+In $U$, the pivot columns are clearly independent (each has a nonzero entry where the earlier ones have zeros) and every non-pivot column is a combination of the pivot columns to its left. So the number of independent columns of $A$, its column rank, equals the number of pivots $r$.
+
+For the null space, each of the $n - r$ free variables can be set freely, and back substitution then determines the pivot variables uniquely. Setting one free variable to $1$ and the others to $0$ gives $n - r$ independent null-space vectors that span $N(A)$. Hence $\dim N(A) = n - r$.
+
+Finally, the $r$ nonzero rows of $U$ are independent and span the row space (row operations only recombine rows), so the row rank is also $r$.
+</DeepDive>
+
+<DeepDive title="What solve() does, and what inverting would cost">
+`np.linalg.solve` computes an **LU factorization with partial pivoting**, $PA = LU$, with $L$ lower triangular and $U$ upper triangular. This is exactly Gaussian elimination with the multipliers saved in $L$. It costs about $\tfrac23 n^3$ floating-point operations. Then $Ax = b$ becomes two triangular solves, $Ly = Pb$ and $Ux = y$, at about $n^2$ operations each.
+
+Forming $A^{-1}$ costs about $2n^3$ operations (three times more), and the result $A^{-1} b$ is generally less accurate, because the inverse is itself computed with rounding error and then multiplied. With many right-hand sides you still factor once and reuse $L$ and $U$. For symmetric positive definite matrices (covariances, kernel matrices, $X^\top X + \lambda I$) the **Cholesky** factorization $A = LL^\top$ halves the cost again.
+
+Partial pivoting (always swapping the largest available entry into the pivot position) keeps the multipliers at most $1$ in absolute value, which stops rounding errors from being amplified. Without it, even $\begin{bmatrix} 10^{-20} & 1 \\ 1 & 1 \end{bmatrix}$ is solved badly in floating point.
+</DeepDive>
+
+<DeepDive title="A first look at the pseudo-inverse">
+For a tall $A$ with independent columns, $A^\top A$ is invertible and the least-squares solution is
+
+$$
+x = (A^\top A)^{-1} A^\top b, \qquad A^+ = (A^\top A)^{-1} A^\top .
+$$
+
+Note that $A^+ A = I$ (a left inverse), but $A A^+ \ne I$: instead, $A A^+$ is the projection onto the column space.
+
+For a wide $A$ with independent rows, there are infinitely many solutions, and the one with the smallest norm is $x = A^\top (A A^\top)^{-1} b$, so $A^+ = A^\top (A A^\top)^{-1}$, a right inverse.
+
+The general **Moore–Penrose pseudo-inverse** covers every case, including rank-deficient matrices, and is computed from the SVD: invert the nonzero singular values and leave the zero ones at zero. That is what `np.linalg.pinv` and `np.linalg.lstsq` do internally; see the SVD topic. A neat fact for ML: gradient descent started from $0$ on an under-determined least-squares problem converges to exactly this minimum-norm solution, a simple example of implicit regularization.
+</DeepDive>
+
+## Practice problems
+
+<Problem level="warm-up">
+Find the rank of $A = \begin{bmatrix} 1 & 2 \\ 2 & 4 \end{bmatrix}$ and a vector spanning its null space. Is $A$ invertible?
+
+<Solution>
+Row 2 is twice row 1, so elimination leaves one pivot: rank $1$. The null space has dimension $2 - 1 = 1$: solve $x + 2y = 0$ to get $(2, -1)$ (or any multiple). Since the rank is less than $2$, $A$ is not invertible; also $ad - bc = 4 - 4 = 0$.
+</Solution>
+</Problem>
+
+<Problem level="warm-up">
+Use Gauss–Jordan elimination on $[A \mid I]$ to find the inverse of $A = \begin{bmatrix} 2 & 1 \\ 5 & 3 \end{bmatrix}$, then check it with the $2 \times 2$ formula.
+
+<Hint>First make the entry below the top-left pivot zero, then clear the entry above the second pivot.</Hint>
+<Solution>
+$$
+\left[\begin{array}{cc|cc} 2 & 1 & 1 & 0 \\ 5 & 3 & 0 & 1 \end{array}\right]
+\xrightarrow{R_2 - \frac52 R_1}
+\left[\begin{array}{cc|cc} 2 & 1 & 1 & 0 \\ 0 & \frac12 & -\frac52 & 1 \end{array}\right]
+\xrightarrow{2R_2}
+\left[\begin{array}{cc|cc} 2 & 1 & 1 & 0 \\ 0 & 1 & -5 & 2 \end{array}\right]
+\xrightarrow{R_1 - R_2,\ \frac12 R_1}
+\left[\begin{array}{cc|cc} 1 & 0 & 3 & -1 \\ 0 & 1 & -5 & 2 \end{array}\right].
+$$
+
+So $A^{-1} = \begin{bmatrix} 3 & -1 \\ -5 & 2 \end{bmatrix}$. The formula agrees: $ad - bc = 6 - 5 = 1$, and swapping/negating gives the same matrix.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+For which values of $c$ does the system $x + 2y = 3$, $2x + 4y = c$ have a solution? For those values, describe all solutions.
+
+<Hint>Eliminate $x$ from the second equation and look at what is left.</Hint>
+<Solution>
+$R_2 - 2R_1$ gives $0 = c - 6$. If $c \ne 6$ there is no solution (two parallel lines). If $c = 6$ the second equation is redundant, $y$ is free, and the solutions are $x = 3 - 2y$, i.e. $(x, y) = (3, 0) + t(-2, 1)$. The direction $(-2, 1)$ spans the null space of $\begin{bmatrix} 1 & 2 \\ 2 & 4 \end{bmatrix}$.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+(a) $A$ is $5 \times 8$ with rank $5$. What is $\dim N(A)$? Does $Ax = b$ have a solution for every $b$? Is it unique?
+
+(b) Same questions for an $8 \times 5$ matrix of rank $5$.
+
+<Solution>
+(a) $\dim N(A) = 8 - 5 = 3$. The column space has dimension $5$ inside $\mathbb{R}^5$, so it is all of $\mathbb{R}^5$: a solution exists for every $b$. It is never unique: you can add any of the $3$-dimensional null space.
+
+(b) $\dim N(A) = 5 - 5 = 0$, so any solution is unique. But the column space is only a $5$-dimensional subspace of $\mathbb{R}^8$, so for most $b$ there is no solution at all, and you fall back on least squares.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Fit the model $y \approx w x$ (a line through the origin) to the points $(1, 2)$, $(2, 3)$, $(3, 5)$ by least squares.
+
+<Hint>Here $X$ is a single column, so the normal equations become one scalar equation: $(x^\top x)\, w = x^\top y$.</Hint>
+<Solution>
+$x^\top x = 1 + 4 + 9 = 14$ and $x^\top y = 2 + 6 + 15 = 23$, so $w = 23/14 \approx 1.643$. The general formula $w = \sum_i x_i y_i / \sum_i x_i^2$ is just the normal equations with one feature.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+A LoRA adapter on a $d \times k$ weight uses $\Delta W = BA$ with $B \in \mathbb{R}^{d \times r}$ and $A \in \mathbb{R}^{r \times k}$. Show that $\operatorname{rank}(\Delta W) \le r$. For $d = k = 4096$ and $r = 8$, how many parameters does the adapter train, as a fraction of the full matrix?
+
+<Hint>Every column of $BA$ is $B$ times a column of $A$. Where do all such vectors live?</Hint>
+<Solution>
+Column $j$ of $BA$ is $B a_j$, a combination of the $r$ columns of $B$. So the column space of $BA$ sits inside the column space of $B$, which has dimension at most $r$. Hence $\operatorname{rank}(BA) \le r$. (More generally, $\operatorname{rank}(BA) \le \min(\operatorname{rank} B, \operatorname{rank} A)$.)
+
+Parameters: $dr + rk = 8 \cdot 4096 + 8 \cdot 4096 = 65{,}536$, versus $4096^2 = 16{,}777{,}216$. The fraction is $65536 / 16777216 = 1/256 \approx 0.39\%$.
+</Solution>
+</Problem>
+
+<Problem level="challenge">
+Let $X$ be $m \times n$. Prove that $X^\top X$ is invertible if and only if the columns of $X$ are linearly independent. Explain what this means for linear regression with a duplicated feature.
+
+<Hint>Show that $N(X^\top X) = N(X)$. For the harder inclusion, multiply $X^\top X v = 0$ on the left by $v^\top$.</Hint>
+<Solution>
+If $Xv = 0$ then clearly $X^\top X v = 0$. Conversely, if $X^\top X v = 0$, then
+
+$$
+0 = v^\top X^\top X v = (Xv)^\top (Xv) = \|Xv\|^2 ,
+$$
+
+so $Xv = 0$. Hence $N(X^\top X) = N(X)$.
+
+$X^\top X$ is square ($n \times n$), so it is invertible iff its null space is $\lbrace 0 \rbrace$, iff $N(X) = \lbrace 0 \rbrace$, iff the columns of $X$ are independent.
+
+With a duplicated feature, column $j$ equals column $k$, so $v = e_j - e_k$ lies in $N(X)$, and $X^\top X$ is singular. The least-squares fit still exists, but the coefficients are not unique: you can shift weight between the two copies freely. Adding $\lambda I$ (ridge) or using the pseudo-inverse picks one answer.
+</Solution>
+</Problem>

@@ -1,0 +1,392 @@
+---
+title: 'Jacobians, Hessians & Taylor Expansion'
+tier: core
+area: 'Multivariable Calculus'
+order: 20
+summary: 'First and second derivatives of multivariable maps, the quadratic model they build, and how curvature explains saddles, conditioning, Newton''s method and normalizing flows.'
+minutes: 55
+prerequisites: [partial-derivatives-and-gradients, chain-rule-and-backprop, eigenvalues-and-eigenvectors]
+origins:
+  - term: 'Jacobian $J_f$'
+    era: '1841'
+    name: 'Named after the German mathematician Carl Gustav Jacob Jacobi (1804–1851). James Joseph Sylvester coined the name *Jacobian* in 1852; Jacobi himself spoke of a *functional determinant*, and "the Jacobian" originally meant the determinant rather than the matrix.'
+    story: 'In his 1841 memoir *De determinantibus functionalibus*, Jacobi developed the determinant of the matrix of partial derivatives as the nonlinear counterpart of the ordinary determinant. Among other results, he showed that it vanishes identically exactly when the functions are dependent, that is, when one of them can be expressed through the others, just as a zero determinant signals dependent rows.'
+  - term: 'Hessian $H_{ij} = \partial^2 f / \partial x_i \partial x_j$'
+    era: '1840s'
+    name: 'Named by James Joseph Sylvester after the German mathematician Ludwig Otto Hesse (1811–1874). As with the Jacobian, "the Hessian" first meant the determinant of this matrix.'
+    story: 'Hesse introduced the determinant of second partial derivatives in the 1840s in his study of algebraic curves; for example, the inflection points of a plane cubic curve are exactly where it meets the curve defined by its Hessian. Its role in optimization, telling minima from maxima and saddles, builds on second-derivative tests for functions of several variables that go back to the 18th century.'
+  - term: 'Taylor series'
+    era: '1715'
+    name: 'Named after the English mathematician Brook Taylor (1685–1731), who published the general series in 1715. The special case at zero is called the Maclaurin series after the Scottish mathematician Colin Maclaurin (1698–1746), who used it heavily and acknowledged Taylor.'
+    story: 'Taylor was not the first: James Gregory knew such expansions in 1671, Newton used particular power series, and in the 14th–15th centuries Madhava of Sangamagrama and the Kerala school in India found series for sine, cosine and arctangent. Taylor''s *Methodus incrementorum directa et inversa* (1715) gave the general formula, derived from finite differences, with no estimate of the error. Joseph-Louis Lagrange gave a form of the remainder term in 1797.'
+  - term: 'Newton''s method $x_{k+1} = x_k - H(x_k)^{-1} \nabla f(x_k)$'
+    era: '1669–1740'
+    name: 'Named after Isaac Newton (1643–1727). It is also called the Newton–Raphson method after Joseph Raphson (c. 1648–c. 1715), who published a simpler formulation in 1690.'
+    story: 'Newton described the method around 1669 (published 1711) for polynomial equations such as $y^3 - 2y - 5 = 0$, as a sequence of polynomial substitutions rather than with derivatives. Raphson''s version updated the approximation directly, and Thomas Simpson in 1740 gave the general calculus form, extended it to systems of two equations, and noted that it can find optima by setting the derivative to zero. The special case of square roots, $x \leftarrow (x + a/x)/2$, was already described by Heron of Alexandria in the first century CE.'
+  - term: 'Gauss–Newton and Levenberg–Marquardt'
+    era: '19th century; 1944–1963'
+    name: '*Gauss–Newton* joins Carl Friedrich Gauss''s least squares with Newton''s iteration. *Levenberg–Marquardt* is named after Kenneth Levenberg (1944) and Donald Marquardt (1963), who added the damping term $\lambda I$.'
+    story: 'Fitting a nonlinear model by least squares, as Gauss did for planetary orbits, leads to repeatedly linearizing the residuals and solving a linear least-squares problem, which is the Gauss–Newton step. Levenberg, at the US Army''s Frankford Arsenal, proposed damping the step in 1944 so that it stays reliable far from the solution, and Marquardt, a statistician at DuPont, rediscovered and refined the idea in 1963. The result became the workhorse of nonlinear curve fitting in science and engineering.'
+realLife:
+  - icon: '⛰️'
+    title: 'Mountain passes are saddles'
+    text: 'A pass is the lowest point along the ridge but the highest point on the road that crosses it. The gradient of the height is zero there, and the Hessian has a positive eigenvalue along the ridge and a negative one along the road: exactly the saddle of the second-order test, with $\det H < 0$.'
+  - icon: '💰'
+    title: 'Bond prices and convexity'
+    text: 'Bond investors use a second-order Taylor model in the interest rate $y$: the relative price change is about $-D\,\Delta y + \tfrac12 C\,(\Delta y)^2$, with duration $D$ and convexity $C$. For a 10-year zero-coupon bond at 4%, $D \approx 9.6$ and $C \approx 102$; a one-point rate rise gives -9.6% from the linear term alone and -9.1% with the curvature term, matching the exact -9.1%.'
+  - icon: '📏'
+    title: 'Error bars on measurements'
+    text: 'To first order, measurement errors pass through a formula via its Jacobian: the output covariance is $J \Sigma J^\top$. A rectangle measured as 2.00 m by 3.00 m, each side to ±1 cm independently, has area 6 m² and gradient $(3, 2)$, so its uncertainty is about $\sqrt{3^2 + 2^2} \times 0.01 \approx 0.036$ m².'
+  - icon: '🦾'
+    title: 'Robot arm singularities'
+    text: 'A robot''s Jacobian maps joint speeds to hand velocity. For a two-link arm with lengths $\ell_1, \ell_2$ and elbow angle $\theta_2$, $\det J = \ell_1 \ell_2 \sin\theta_2$, which is zero when the arm is fully stretched or folded back: there the hand cannot move in some direction, and near those poses the joints would have to spin very fast, so controllers steer around them.'
+flashcards:
+  - front: 'Jacobian of $f: \mathbb{R}^n \to \mathbb{R}^m$'
+    back: 'The $m \times n$ matrix $J_{ij} = \partial f_i / \partial x_j$. Row $i$ is the gradient of output $i$ (transposed).'
+  - front: 'Hessian of $f: \mathbb{R}^n \to \mathbb{R}$'
+    back: 'The $n \times n$ matrix $H_{ij} = \partial^2 f / \partial x_i \partial x_j$. Symmetric when the second partials are continuous.'
+  - front: 'Second-order Taylor expansion of $f$ around $x$'
+    back: '$f(x + \delta) \approx f(x) + \nabla f(x)^\top \delta + \tfrac12 \delta^\top H(x)\, \delta$.'
+  - front: 'Second-order test at a critical point ($\nabla f = 0$)'
+    back: 'All Hessian eigenvalues $> 0$: local min. All $< 0$: local max. Mixed signs: saddle. Some $= 0$ and none of the opposite sign: inconclusive.'
+  - front: 'Newton''s method for minimization'
+    back: '$x_{k+1} = x_k - H(x_k)^{-1} \nabla f(x_k)$: jump to the minimizer of the local quadratic model. Exact in one step on a quadratic with positive definite $H$.'
+  - front: 'Gauss–Newton approximation for $L = \tfrac12 \Vert r(\theta) \Vert^2$'
+    back: '$\nabla L = J_r^\top r$ and $H \approx J_r^\top J_r$ (drop the term with second derivatives of $r$). Always positive semidefinite.'
+  - front: 'Chain rule in Jacobian form'
+    back: '$J_{f \circ g}(x) = J_f(g(x))\, J_g(x)$: Jacobians multiply.'
+  - front: 'Change of variables used by normalizing flows'
+    back: 'If $z = f(x)$ is invertible, $\log p_X(x) = \log p_Z(f(x)) + \log \lvert \det J_f(x) \rvert$.'
+quiz:
+  - q: 'What is the shape of the Jacobian of $f: \mathbb{R}^3 \to \mathbb{R}^2$?'
+    choices: ['$3 \times 2$', '$3 \times 3$', '$2 \times 3$', '$2 \times 2$']
+    answer: 2
+    explain: 'One row per output, one column per input: $2 \times 3$. A common slip is to transpose it.'
+  - q: 'For the polar map $(r, \theta) \mapsto (r\cos\theta,\ r\sin\theta)$, what is $\det J$ at $r = 2$, $\theta = \pi/3$?'
+    numeric: 2
+    explain: '$J = \begin{bmatrix} \cos\theta & -r\sin\theta \\ \sin\theta & r\cos\theta \end{bmatrix}$, so $\det J = r\cos^2\theta + r\sin^2\theta = r = 2$, independent of $\theta$. This is the $r$ in $dx\,dy = r\,dr\,d\theta$.'
+  - q: 'At a critical point the Hessian has eigenvalues $4$ and $-1$. The point is…'
+    choices: ['a local minimum', 'a local maximum', 'impossible to classify', 'a saddle point']
+    answer: 3
+    explain: 'Curving up along one eigenvector and down along the other is the definition of a saddle. A zero eigenvalue would make the test inconclusive, but $-1 \neq 0$.'
+  - q: 'Evaluate the second-order Taylor polynomial of $e^x$ around $0$ at $x = 0.2$.'
+    numeric: 1.22
+    explain: '$1 + x + x^2/2 = 1 + 0.2 + 0.02 = 1.22$. The true value $e^{0.2} \approx 1.2214$, so the error is about $0.0014$, close to the next Taylor term $x^3/6 \approx 0.0013$.'
+  - q: 'For $f(x, y) = x^2 y$, what is $\dfrac{\partial^2 f}{\partial x\, \partial y}$ at $(3, 1)$?'
+    numeric: 6
+    explain: '$\partial f / \partial x = 2xy$, then $\partial / \partial y$ gives $2x = 6$. Differentiating in the other order, $x^2 \to 2x$, gives the same: mixed partials agree.'
+  - q: 'Newton''s method is applied to $f(x) = \tfrac12 x^\top A x - b^\top x$ with $A$ symmetric positive definite. From any starting point it…'
+    choices: ['lands exactly on the minimizer in one step', 'converges linearly at rate set by the condition number', 'needs a learning rate below $2/\lambda_{\max}$', 'may diverge']
+    answer: 0
+    explain: 'The quadratic model is the function itself, so one step gives $x_1 = x_0 - A^{-1}(Ax_0 - b) = A^{-1}b$. Learning-rate limits and condition-number rates describe gradient descent, not Newton.'
+  - q: 'For least squares $L(\theta) = \tfrac12 \Vert r(\theta) \Vert^2$, the Gauss–Newton method approximates the Hessian by…'
+    choices: ['$J_r J_r^\top$', '$J_r^\top J_r$', '$I$', '$\operatorname{diag}(r)$']
+    answer: 1
+    explain: 'The exact Hessian is $J_r^\top J_r + \sum_i r_i \nabla^2 r_i$; Gauss–Newton drops the second term, which is small when residuals are small. $J_r J_r^\top$ has the wrong shape (outputs by outputs).'
+exercises:
+  - id: numerical-hessian
+    title: 'Numerical Hessian'
+    prompt: 'Implement `numerical_hessian(f, x, h=1e-4)` returning the $n \times n$ matrix with entries $H_{ij} \approx \frac{f(x + he_i + he_j) - f(x + he_i - he_j) - f(x - he_i + he_j) + f(x - he_i - he_j)}{4h^2}$. `f` maps a 1-D array to a float.'
+    starter: |
+      import numpy as np
+
+      def numerical_hessian(f, x, h=1e-4):
+          x = np.asarray(x, dtype=float)
+          n = x.size
+          H = np.zeros((n, n))
+          # TODO: fill H[i, j] with the four-point formula
+          pass
+    solution: |
+      import numpy as np
+
+      def numerical_hessian(f, x, h=1e-4):
+          x = np.asarray(x, dtype=float)
+          n = x.size
+          H = np.zeros((n, n))
+          E = np.eye(n) * h
+          for i in range(n):
+              for j in range(n):
+                  H[i, j] = (f(x + E[i] + E[j]) - f(x + E[i] - E[j])
+                             - f(x - E[i] + E[j]) + f(x - E[i] - E[j])) / (4 * h * h)
+          return H
+    test: |
+      import numpy as np
+      f = lambda v: v[0] ** 3 - 3 * v[0] * v[1] + v[1] ** 3
+      H = numerical_hessian(f, np.array([1.0, 1.0]))
+      assert H is not None and np.shape(H) == (2, 2), "return a 2x2 array"
+      assert np.allclose(H, [[6, -3], [-3, 6]], atol=1e-5), f"Hessian of x^3 - 3xy + y^3 at (1,1) should be [[6,-3],[-3,6]], got {H}"
+      H0 = numerical_hessian(f, np.array([0.0, 0.0]))
+      assert np.allclose(H0, [[0, -3], [-3, 0]], atol=1e-5), "wrong Hessian at the origin"
+      ev = np.linalg.eigvalsh(H0)
+      assert ev.min() < 0 < ev.max(), "the origin should be a saddle (eigenvalues of both signs)"
+      rng = np.random.default_rng(0)
+      A = rng.normal(size=(3, 3)); A = A + A.T
+      q = lambda v: 0.5 * v @ A @ v
+      assert np.allclose(numerical_hessian(q, rng.normal(size=3)), A, atol=1e-5), "the Hessian of 0.5 x^T A x should be A"
+  - id: newton-method
+    title: 'Newton''s method'
+    prompt: 'Implement `newton_minimize(grad, hess, x0, n_iter=20)` that runs $n$ Newton steps $x \leftarrow x - H(x)^{-1} \nabla f(x)$ from `x0` and returns the final `x`. `grad(x)` returns a vector, `hess(x)` a matrix. Use `np.linalg.solve` rather than forming the inverse.'
+    starter: |
+      import numpy as np
+
+      def newton_minimize(grad, hess, x0, n_iter=20):
+          x = np.asarray(x0, dtype=float).copy()
+          # TODO: repeat x <- x - solve(hess(x), grad(x))
+          pass
+    solution: |
+      import numpy as np
+
+      def newton_minimize(grad, hess, x0, n_iter=20):
+          x = np.asarray(x0, dtype=float).copy()
+          for _ in range(n_iter):
+              x = x - np.linalg.solve(hess(x), grad(x))
+          return x
+    test: |
+      import numpy as np
+      A = np.array([[3.0, 1.0], [1.0, 2.0]]); b = np.array([1.0, -1.0])
+      x1 = newton_minimize(lambda x: A @ x - b, lambda x: A, np.array([5.0, 7.0]), n_iter=1)
+      assert x1 is not None, "return the final x"
+      assert np.allclose(x1, np.linalg.solve(A, b)), f"on a quadratic one Newton step should land on A^-1 b = [0.6, -0.8], got {x1}"
+      rng = np.random.default_rng(0)
+      M = rng.normal(size=(6, 3))
+      s = lambda z: 1 / (1 + np.exp(-z))
+      grad = lambda w: M.T @ s(M @ w) + w
+      hess = lambda w: M.T @ np.diag(s(M @ w) * (1 - s(M @ w))) @ M + np.eye(3)
+      w = newton_minimize(grad, hess, np.zeros(3), n_iter=6)
+      assert np.linalg.norm(grad(w)) < 1e-10, f"after 6 Newton steps the gradient norm should be tiny, got {np.linalg.norm(grad(w))}"
+---
+
+## The big picture
+
+The gradient tells you which way is downhill, but not how the ground **bends**. Is the valley narrow or wide? Does it curve up in every direction (a minimum) or up in some and down in others (a saddle)? That information lives in second derivatives, collected in the **Hessian**. Its first-derivative sibling for vector-valued functions, the **Jacobian**, is what the chain rule actually multiplies when it passes through a layer.
+
+Put the two together and you get the multivariable **Taylor expansion**: near any point, a smooth function looks like a constant plus a linear term plus a quadratic bowl. That quadratic model is the lens through which almost all optimization theory is done: step sizes, condition numbers, Newton's method and the geometry of saddle points.
+
+<Demo name="taylor" />
+
+The demo is one-dimensional, but the lesson carries over directly: low-order Taylor models are excellent near the expansion point and can be badly wrong far away. Optimizers that trust a quadratic model must keep their steps short enough for the model to stay honest.
+
+## Recap
+
+**Jacobian.** For $f: \mathbb{R}^n \to \mathbb{R}^m$,
+
+$$
+J_f(x) = \begin{bmatrix} \partial f_1 / \partial x_1 & \cdots & \partial f_1 / \partial x_n \\ \vdots & \ddots & \vdots \\ \partial f_m / \partial x_1 & \cdots & \partial f_m / \partial x_n \end{bmatrix} \in \mathbb{R}^{m \times n},
+$$
+
+and $f(x + \delta) \approx f(x) + J_f(x)\,\delta$: the Jacobian is the best linear approximation of $f$ near $x$. When $m = n$, $\lvert \det J_f \rvert$ is the local factor by which $f$ scales volume.
+
+**Hessian.** For scalar $f: \mathbb{R}^n \to \mathbb{R}$, $H_{ij} = \partial^2 f / \partial x_i \partial x_j$. It is the Jacobian of the gradient, and it is symmetric whenever the second partials are continuous (mixed partials can be taken in either order).
+
+<KeyIdea title="The second-order Taylor model">
+Near a point $x$, a twice-differentiable $f$ satisfies
+
+$$
+f(x + \delta) = f(x) + \nabla f(x)^\top \delta + \tfrac12\, \delta^\top H(x)\, \delta + o(\Vert \delta \Vert^2).
+$$
+
+The gradient term is the tilt, and the Hessian term is the bend. Along a unit direction $u$, the curvature is $u^\top H u$; along an eigenvector of $H$ it is exactly the corresponding eigenvalue.
+</KeyIdea>
+
+**Second-order test.** At a critical point the linear term vanishes, so the Hessian decides the local shape:
+
+| Hessian eigenvalues at a critical point | Shape |
+|---|---|
+| all $> 0$ (positive definite) | strict local minimum |
+| all $< 0$ (negative definite) | strict local maximum |
+| some $> 0$ and some $< 0$ (indefinite) | saddle point |
+| some $= 0$, the rest one sign | inconclusive: higher-order terms decide |
+
+For a $2 \times 2$ Hessian, $\det H < 0$ already means opposite signs, i.e. a saddle.
+
+<KeyIdea title="Newton's method">
+Minimize the quadratic model instead of the function: setting the gradient of $\nabla f^\top \delta + \tfrac12 \delta^\top H \delta$ to zero gives $H \delta = -\nabla f$, so
+
+$$
+x_{k+1} = x_k - H(x_k)^{-1} \nabla f(x_k).
+$$
+
+Near a minimum with positive definite Hessian it converges **quadratically** (the number of correct digits roughly doubles each step), and it is unaffected by how stretched the valley is.
+</KeyIdea>
+
+**Gauss–Newton.** For least-squares losses $L(\theta) = \tfrac12 \Vert r(\theta) \Vert^2$ with residual Jacobian $J_r$,
+
+$$
+\nabla L = J_r^\top r, \qquad \nabla^2 L = J_r^\top J_r + \sum_i r_i\, \nabla^2 r_i \approx J_r^\top J_r .
+$$
+
+The approximation needs only first derivatives and is always positive semidefinite; adding $\lambda I$ before solving gives the damped variant used in curve fitting.
+
+**Facts worth memorizing**
+
+| Function | Jacobian / gradient | Hessian |
+|---|---|---|
+| $Ax + b$ | $A$ | (vector-valued) |
+| $\tfrac12 x^\top A x$, $A$ symmetric | $Ax$ | $A$ |
+| $\Vert Ax - b \Vert^2$ | $2A^\top(Ax - b)$ | $2A^\top A$ |
+| $\log \sum_i e^{z_i}$ | $p = \operatorname{softmax}(z)$ | $\operatorname{diag}(p) - p p^\top$ |
+| elementwise $\phi(x)$ | $\operatorname{diag}(\phi^\prime(x))$ | (vector-valued) |
+
+<Pitfall title="Newton's method looks for any critical point, not just minima">
+Newton solves $\nabla f = 0$. Near a saddle or a maximum the Hessian is not positive definite, and the Newton step happily jumps *toward* it. Practical second-order methods therefore modify the Hessian (add $\lambda I$, use Gauss–Newton or the Fisher matrix, which are positive semidefinite) or limit the step to a trust region. Also remember the cost: storing $H$ takes $n^2$ numbers and solving with it about $n^3$ operations, which is impossible for $n = 10^8$ parameters.
+</Pitfall>
+
+## Worked examples
+
+<Example title="Jacobian of the polar-coordinate map">
+Let $f(r, \theta) = (r\cos\theta,\ r\sin\theta)$. Then
+
+$$
+J_f = \begin{bmatrix} \cos\theta & -r\sin\theta \\ \sin\theta & r\cos\theta \end{bmatrix}, \qquad \det J_f = r\cos^2\theta + r\sin^2\theta = r .
+$$
+
+A tiny rectangle $dr \times d\theta$ maps to a patch of area $r\, dr\, d\theta$, which is exactly the factor in polar integrals. Volume-change factors like this are what normalizing flows keep track of.
+</Example>
+
+<Example title="Finding and classifying critical points">
+Let $f(x, y) = x^3 - 3xy + y^3$. The gradient is $(3x^2 - 3y,\ 3y^2 - 3x)$. Setting it to zero gives $y = x^2$ and $x = y^2$, so $x = x^4$, i.e. $x = 0$ or $x = 1$. The critical points are $(0, 0)$ and $(1, 1)$.
+
+The Hessian is $H = \begin{bmatrix} 6x & -3 \\ -3 & 6y \end{bmatrix}$.
+
+- At $(0, 0)$: $H = \begin{bmatrix} 0 & -3 \\ -3 & 0 \end{bmatrix}$ with eigenvalues $\pm 3$. Mixed signs: a **saddle**.
+- At $(1, 1)$: $H = \begin{bmatrix} 6 & -3 \\ -3 & 6 \end{bmatrix}$ with eigenvalues $3$ and $9$. Both positive: a **local minimum**, with $f(1, 1) = -1$.
+
+It is only a *local* minimum: $f(x, 0) = x^3 \to -\infty$ as $x \to -\infty$.
+</Example>
+
+<Example title="How good is the quadratic model?">
+Approximate $f(x, y) = e^x \cos y$ near $(0, 0)$. There $f = 1$, $\nabla f = (e^x\cos y,\ -e^x \sin y) = (1, 0)$ and
+
+$$
+H = \begin{bmatrix} e^x\cos y & -e^x\sin y \\ -e^x \sin y & -e^x\cos y \end{bmatrix} = \begin{bmatrix} 1 & 0 \\ 0 & -1 \end{bmatrix},
+$$
+
+so $f(x, y) \approx 1 + x + \tfrac12(x^2 - y^2)$. At $(0.1, 0.2)$:
+
+- first order: $1.1$, error about $0.017$;
+- second order: $1 + 0.1 + \tfrac12(0.01 - 0.04) = 1.085$, error about $0.0019$;
+- exact: $e^{0.1}\cos 0.2 \approx 1.08314$.
+
+Adding the curvature term cut the error by roughly a factor of $9$. (Note the Hessian here is indefinite, so the origin would be a saddle if it were a critical point; it is not, since $\nabla f \neq 0$.)
+</Example>
+
+## Where it shows up in ML
+
+<MLConnection>
+- **Curvature and conditioning.** Near a minimum the loss is roughly $\tfrac12 \delta^\top H \delta$. Gradient descent is stable only for learning rates $\eta < 2/\lambda_{\max}(H)$, and its progress along the flattest direction is governed by $\lambda_{\min}$, so the condition number $\lambda_{\max}/\lambda_{\min}$ decides how slow training is. Adaptive optimizers and preconditioners are cheap attempts to undo this stretching.
+- **Newton and Gauss–Newton.** Logistic regression is classically fit by Newton's method (iteratively reweighted least squares). For networks, the full Hessian is out of reach, so methods use structured approximations of the Gauss–Newton or Fisher matrix (for example Kronecker-factored blocks per layer) or only Hessian-vector products, which autodiff computes at the cost of a couple of gradient evaluations without ever forming $H$.
+- **Saddles in deep nets.** In high dimensions a critical point is a minimum only if *every* one of millions of curvature directions bends upward, so high-loss critical points are overwhelmingly saddles. Empirically, Hessians of trained networks show a large bulk of near-zero eigenvalues plus a few large outliers: the landscape is very flat in most directions.
+- **Normalizing flows.** A flow maps data $x$ to a simple latent $z = f(x)$ and trains on $\log p_X(x) = \log p_Z(f(x)) + \log \lvert \det J_f(x) \rvert$. Layers such as coupling layers are designed so that $J_f$ is triangular, making the determinant a cheap product of diagonal entries.
+- **Sharpness and generalization.** The largest Hessian eigenvalue is used as a measure of "sharpness" of a minimum, and optimizers that penalize it are an active area of research.
+</MLConnection>
+
+## Going deeper
+
+<DeepDive title="Deriving the multivariate Taylor expansion from the 1D one">
+Fix a point $x$ and a direction $\delta$, and define the single-variable function $g(t) = f(x + t\delta)$. Its 1D Taylor expansion at $t = 0$ is $g(1) \approx g(0) + g^\prime(0) + \tfrac12 g^{\prime\prime}(0)$. By the chain rule,
+
+$$
+g^\prime(t) = \sum_i \frac{\partial f}{\partial x_i}(x + t\delta)\, \delta_i = \nabla f(x + t\delta)^\top \delta,
+$$
+
+and differentiating once more,
+
+$$
+g^{\prime\prime}(t) = \sum_{i,j} \frac{\partial^2 f}{\partial x_j \partial x_i}(x + t\delta)\, \delta_i \delta_j = \delta^\top H(x + t\delta)\, \delta .
+$$
+
+Setting $t = 0$ and substituting gives $f(x + \delta) \approx f(x) + \nabla f(x)^\top \delta + \tfrac12 \delta^\top H(x)\delta$. The same trick explains the second-order test: at a critical point, $g^{\prime\prime}(0) = \delta^\top H \delta$ is the curvature along $\delta$, so if it is positive for **every** direction, $x$ is a minimum along every line through it.
+</DeepDive>
+
+<DeepDive title="Why gradient descent is slow where Newton is not">
+Take $f(x) = \tfrac12 x^\top H x$ with $H = Q \Lambda Q^\top$. In eigen-coordinates $y = Q^\top x$ the problem decouples into $\tfrac12 \sum_i \lambda_i y_i^2$. Gradient descent updates each coordinate by $y_i \leftarrow (1 - \eta \lambda_i)\, y_i$. Stability needs $\lvert 1 - \eta\lambda_i \rvert < 1$ for all $i$, i.e. $\eta < 2/\lambda_{\max}$, and then the flattest direction shrinks only by $1 - \eta\lambda_{\min}$, which is close to $1$ when $\lambda_{\min} \ll \lambda_{\max}$.
+
+Newton multiplies the gradient by $H^{-1}$, which in eigen-coordinates divides coordinate $i$ by $\lambda_i$: every direction gets its own perfect step size, and $y_i \leftarrow y_i - \lambda_i y_i / \lambda_i = 0$. That is why Newton is *affine invariant* (rescaling or rotating the parameters does not change its iterates) while gradient descent is not.
+</DeepDive>
+
+<DeepDive title="Gauss–Newton from the chain rule">
+With residuals $r(\theta) \in \mathbb{R}^m$ and $L = \tfrac12 \sum_i r_i^2$, differentiate once: $\partial L / \partial \theta_a = \sum_i r_i\, \partial r_i / \partial \theta_a$, i.e. $\nabla L = J_r^\top r$. Differentiate again with the product rule:
+
+$$
+\frac{\partial^2 L}{\partial \theta_a \partial \theta_b} = \sum_i \frac{\partial r_i}{\partial \theta_a}\frac{\partial r_i}{\partial \theta_b} + \sum_i r_i \frac{\partial^2 r_i}{\partial \theta_a \partial \theta_b}.
+$$
+
+The first sum is $(J_r^\top J_r)_{ab}$. The second is weighted by the residuals, so it is small near a good fit and vanishes entirely when $r$ is linear in $\theta$. Dropping it gives Gauss–Newton. Since $v^\top J_r^\top J_r v = \Vert J_r v \Vert^2 \ge 0$, the Gauss–Newton step $-(J_r^\top J_r)^{-1} \nabla L$ is always a descent direction whenever $J_r^\top J_r$ is invertible, unlike a raw Newton step near a saddle.
+</DeepDive>
+
+## Practice problems
+
+<Problem level="warm-up">
+Compute the Jacobian of $f(x, y) = (xy,\ x + y^2)$ at $(1, 2)$.
+
+<Solution>
+$J = \begin{bmatrix} y & x \\ 1 & 2y \end{bmatrix}$, so at $(1, 2)$: $J = \begin{bmatrix} 2 & 1 \\ 1 & 4 \end{bmatrix}$.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Show that the origin is a critical point of $f(x, y) = x^2 + 4xy + y^2$ and classify it.
+
+<Hint>The Hessian is constant. Find its eigenvalues, or just its determinant.</Hint>
+<Solution>
+$\nabla f = (2x + 4y,\ 4x + 2y)$ vanishes at the origin. $H = \begin{bmatrix} 2 & 4 \\ 4 & 2 \end{bmatrix}$ has eigenvalues $6$ (along $(1,1)$) and $-2$ (along $(1,-1)$), and $\det H = -12 < 0$. It is a **saddle**: $f(t, t) = 6t^2$ goes up while $f(t, -t) = -2t^2$ goes down.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Write the second-order Taylor approximation of $f(x, y) = \ln(1 + x + 2y)$ around $(0, 0)$ and evaluate it at $(0.1, 0.05)$.
+
+<Hint>Let $u = x + 2y$. Then $f = \ln(1 + u) \approx u - u^2/2$.</Hint>
+<Solution>
+$\nabla f(0) = (1, 2)$ and $H(0) = -\begin{bmatrix} 1 & 2 \\ 2 & 4 \end{bmatrix}$, so
+
+$$
+f(x, y) \approx x + 2y - \tfrac12 (x + 2y)^2 .
+$$
+
+At $(0.1, 0.05)$, $u = 0.2$, the model gives $0.2 - 0.02 = 0.18$ versus the exact $\ln 1.2 \approx 0.1823$. Note $H$ is rank one: the function only changes along the direction $(1, 2)$.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Run Newton's method on $f(x) = e^x - 2x$ starting at $x_0 = 0$. Compute four iterates and compare with the true minimizer.
+
+<Hint>$f^\prime(x) = e^x - 2$ and $f^{\prime\prime}(x) = e^x$, so $x_{k+1} = x_k - (e^{x_k} - 2)/e^{x_k} = x_k - 1 + 2e^{-x_k}$.</Hint>
+<Solution>
+The minimizer solves $e^x = 2$, i.e. $x^\star = \ln 2 \approx 0.693147$.
+
+| $k$ | $x_k$ | error $\lvert x_k - \ln 2 \rvert$ |
+|---|---|---|
+| 1 | $1$ | $0.307$ |
+| 2 | $2/e \approx 0.735759$ | $0.0426$ |
+| 3 | $0.694042$ | $0.000895$ |
+| 4 | $0.6931476$ | $4.0 \times 10^{-7}$ |
+
+Each error is roughly a constant times the square of the previous one: that is quadratic convergence.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+For $L(\theta) = \tfrac12 \Vert X\theta - y \Vert^2$ (linear least squares), what does Gauss–Newton reduce to, and how many steps does it need?
+
+<Solution>
+The residual $r = X\theta - y$ is linear, so $J_r = X$ and $\nabla^2 r_i = 0$. The Gauss–Newton matrix $X^\top X$ is therefore the **exact** Hessian, and the step $\theta - (X^\top X)^{-1} X^\top (X\theta - y) = (X^\top X)^{-1} X^\top y$ lands on the least-squares solution (the normal equations) in **one** step, assuming $X^\top X$ is invertible.
+</Solution>
+</Problem>
+
+<Problem level="challenge">
+Show that the Hessian of $\operatorname{lse}(z) = \log \sum_i e^{z_i}$ is $H = \operatorname{diag}(p) - pp^\top$ with $p = \operatorname{softmax}(z)$, that it is positive semidefinite, and that it always has a zero eigenvalue. What does that zero eigenvalue mean?
+
+<Hint>The gradient is $p$, so $H$ is the Jacobian of softmax. For the PSD part, read $v^\top H v$ as a variance.</Hint>
+<Solution>
+The gradient is $\partial\, \operatorname{lse} / \partial z_i = p_i$. Differentiating $p_i = e^{z_i}/\sum_k e^{z_k}$ gives $\partial p_i / \partial z_j = p_i \delta_{ij} - p_i p_j$, i.e. $H = \operatorname{diag}(p) - pp^\top$.
+
+For any $v$,
+
+$$
+v^\top H v = \sum_i p_i v_i^2 - \Big( \sum_i p_i v_i \Big)^2 = \operatorname{Var}_{i \sim p}(v_i) \ge 0,
+$$
+
+so $H$ is positive semidefinite (and log-sum-exp is convex). With $v = \mathbf{1}$ every $v_i$ equals $1$, the variance is $0$, and indeed $H\mathbf 1 = p - p(\mathbf 1^\top p) = 0$. The zero eigenvalue reflects that adding a constant to all logits shifts lse by exactly that constant (a purely linear change) and leaves the softmax unchanged. This is why cross-entropy is convex in the logits but never *strictly* convex.
+</Solution>
+</Problem>

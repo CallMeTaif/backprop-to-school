@@ -1,0 +1,12 @@
+---
+const { level = 'standard', title } = Astro.props;
+---
+<div class="problem" data-problem>
+  <div class="problem-head">
+    <span class="num" data-num>Problem</span>
+    <span class={`lvl ${level}`}>{level}</span>
+    {title && <span class="muted">{title}</span>}
+    <label class="solved-toggle"><input type="checkbox" data-solved /> I solved it</label>
+  </div>
+  <slot />
+</div>

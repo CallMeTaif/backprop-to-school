@@ -1,0 +1,15 @@
+---
+import type { Topic } from '../lib/topics';
+import { countProblems } from '../lib/topics';
+import { url } from '../lib/url';
+interface Props { topic: Topic; n?: number }
+const { topic, n } = Astro.props;
+const d = topic.data;
+---
+<a class="card topic-card" href={url(`/topics/${topic.id}`)} data-filter-item data-slug={topic.id} data-search={`${d.title} ${d.area} ${d.summary}`.toLowerCase()}>
+  <div class="t-meta"><span>{n !== undefined ? `#${n}` : d.area}</span><span class="spacer"></span><span class="status" data-topic-status={topic.id}></span></div>
+  <div class="t-title">{d.title}</div>
+  <div class="t-sum">{d.summary}</div>
+  <div class="t-meta"><span>⏱ {d.minutes} min</span><span>· {countProblems(topic)} problems</span><span>· {d.exercises.length} code</span></div>
+  <div class="bar" title="Mastery"><span data-mastery={topic.id} data-q={d.quiz.length} data-p={countProblems(topic)} data-e={d.exercises.length}></span></div>
+</a>

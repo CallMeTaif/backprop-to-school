@@ -1,0 +1,375 @@
+---
+title: 'Orthogonality & Projections'
+tier: core
+area: 'Linear Algebra'
+order: 15
+summary: 'Right angles, closest points and the geometry of least squares: why every linear regression is secretly a projection.'
+minutes: 50
+prerequisites: [vectors-and-norms, matrices-and-transformations, linear-systems-rank-inverse]
+origins:
+  - term: 'Orthogonality and the Pythagorean theorem $\|a + b\|^2 = \|a\|^2 + \|b\|^2$'
+    era: 'c. 1800 BCE–300 BCE'
+    name: '*Orthogonal* is from the Greek *orthos*, "straight" or "right", and *gonia*, "angle". The theorem is named after Pythagoras of Samos (c. 570–c. 495 BCE), but none of his writings survive and the relationship was known more than a thousand years before him.'
+    story: 'Babylonian clay tablets from around 1800 BCE, most famously Plimpton 322, show that the relation between the sides of a right triangle was known and used, and it also appears in ancient Indian and Chinese texts. The oldest surviving proof in the Greek tradition is in Euclid''s *Elements* (c. 300 BCE, Book I, Proposition 47). In linear algebra the same identity, applied to orthogonal vectors, is what makes the perpendicular foot the closest point.'
+  - term: 'Least squares and the normal equations $A^\top A \hat x = A^\top b$'
+    era: '1805–1809'
+    name: 'Adrien-Marie Legendre (1752–1833) named it *méthode des moindres carrés*, the "method of least squares", because it picks the fit whose squared errors have the smallest sum.'
+    story: 'Astronomers and surveyors had more observations than unknowns and needed a principled compromise between inconsistent equations. Legendre published the method in 1805, in an appendix to a work on comet orbits, and wrote down the resulting equations. Carl Friedrich Gauss, famous since 1801 for computing the orbit of the newly found Ceres, presented it in 1809 with a probabilistic justification and claimed to have used it since 1795, which started a bitter priority dispute. Today Legendre is credited with first publication and Gauss with much of the theory.'
+  - term: 'Gram–Schmidt orthogonalization'
+    era: '1883–1907'
+    name: 'Named after the Danish actuary and mathematician Jørgen Pedersen Gram (1850–1916) and the German mathematician Erhard Schmidt (1876–1959). Pierre-Simon Laplace had already used an equivalent procedure in the 1810s, so the name does not record who was first.'
+    story: 'Gram used the procedure in 1883 while studying least-squares fitting of functions by series, and Schmidt used it in 1907 in his work on integral equations, noting that his formulas were essentially Gram''s. The two wrote the computation in different orders, and historians point out that Gram''s ordering is close to what is now called modified Gram–Schmidt, the numerically more stable variant.'
+  - term: 'QR factorization and Householder reflections'
+    era: '1950s'
+    name: 'The *R* is usually read as "right" triangular, an older word for upper triangular, echoing Heinz Rutishauser''s earlier LR algorithm with its left and right triangular factors. Householder reflections are named after the American numerical analyst Alston Householder (1904–1993).'
+    story: 'Wallace Givens (1954) used plane rotations, and Householder (1958) used reflections, to reduce matrices to triangular form in a numerically stable way, which is how $A = QR$ is computed in practice. Around 1959–1961 John Francis in England and Vera Kublanovskaya in the Soviet Union independently built the QR algorithm on this factorization, and it became the standard method for computing all the eigenvalues of a matrix.'
+  - term: 'Hat matrix $H = X(X^\top X)^{-1}X^\top$'
+    era: '1970s'
+    name: 'Because it "puts the hat on" $y$: $\hat y = Hy$. The name is credited to the American statistician John Tukey (1915–2000).'
+    story: 'David Hoaglin and Roy Welsch''s 1978 paper "The Hat Matrix in Regression and ANOVA" popularized the name and credited it to Tukey. They showed how its diagonal entries, the leverages, flag observations that pull the fitted regression toward themselves, which made this projection matrix a standard regression diagnostic.'
+realLife:
+  - icon: '☀️'
+    title: 'Angling solar panels'
+    text: 'The direct sunlight a panel catches is the projection of the sun''s direction onto the panel''s normal, so power scales with $\cos\theta = u^\top n$ for unit vectors $u$ and $n$. Sunlight arriving $60^\circ$ off the normal delivers only half the power of light hitting it straight on, which is why panels are tilted toward the sun and trackers turn to follow it.'
+  - icon: '🚴'
+    title: 'Riding up a hill'
+    text: 'Only the component of gravity along the road slows you down: project the weight vector onto the road direction to get $mg\sin\theta$. On an 8% grade ($\theta \approx 4.6^\circ$), a rider and bike of 75 kg push against about 59 N before any drag or rolling resistance, while the perpendicular component just presses the tyres into the road.'
+  - icon: '🖼️'
+    title: 'Inside every JPEG'
+    text: 'JPEG cuts a photo into 8 × 8 blocks and writes each block in an orthonormal basis of 64 cosine patterns (the DCT). Because the basis is orthonormal, each coefficient is just a dot product with one pattern, with no system to solve; the fine-detail coefficients are then stored coarsely or dropped, which is where most of the compression comes from.'
+  - icon: '📶'
+    title: 'How Wi-Fi shares a channel'
+    text: 'Classic Wi-Fi (OFDM) splits a 20 MHz channel into 64 subcarrier slots spaced 312.5 kHz apart, chosen to be exactly orthogonal over one symbol. The receiver reads each subcarrier''s data with a dot product against that wave (all at once, via an FFT), and every other subcarrier contributes zero even though their frequencies overlap.'
+flashcards:
+  - front: 'When are $u$ and $v$ orthogonal? Orthonormal?'
+    back: 'Orthogonal: $u^\top v = 0$. Orthonormal: orthogonal **and** each has unit length, $\|u\| = \|v\| = 1$.'
+  - front: 'Projection of $b$ onto the line through $a$'
+    back: '$\operatorname{proj}_a b = \dfrac{a^\top b}{a^\top a}\, a$, with projection matrix $P = \dfrac{a a^\top}{a^\top a}$.'
+  - front: 'Projection matrix onto the column space of $A$ (independent columns)'
+    back: '$P = A (A^\top A)^{-1} A^\top$. If the columns are orthonormal ($A = Q$) it simplifies to $P = QQ^\top$.'
+  - front: 'Two defining properties of an orthogonal projection matrix'
+    back: 'Idempotent, $P^2 = P$, and symmetric, $P^\top = P$. Its eigenvalues are only $0$ and $1$.'
+  - front: 'Normal equations for least squares $\min_x \|Ax - b\|^2$'
+    back: '$A^\top A \hat x = A^\top b$. They say the residual $b - A\hat x$ is orthogonal to every column of $A$.'
+  - front: 'Orthogonal matrix $Q$ (square, orthonormal columns)'
+    back: '$Q^\top Q = QQ^\top = I$, so $Q^{-1} = Q^\top$. It preserves lengths and angles: $\|Qx\| = \|x\|$.'
+  - front: 'What does Gram–Schmidt produce, and what factorization records it?'
+    back: 'An orthonormal basis $q_1, \dots, q_n$ for the span of the input vectors, in order. Recording the coefficients gives $A = QR$ with $R$ upper triangular.'
+  - front: 'Trace of a projection matrix onto a $k$-dimensional subspace'
+    back: '$\operatorname{tr}(P) = k$, the rank, because its eigenvalues are $k$ ones and the rest zeros.'
+quiz:
+  - q: 'Which matrix is a valid orthogonal projection matrix?'
+    choices: ['$\begin{bmatrix} 1 & 1 \\ 0 & 0 \end{bmatrix}$', '$\begin{bmatrix} 2 & 0 \\ 0 & 0 \end{bmatrix}$', '$\tfrac12 \begin{bmatrix} 1 & 1 \\ 1 & 1 \end{bmatrix}$', '$\begin{bmatrix} 0 & 1 \\ 1 & 0 \end{bmatrix}$']
+    answer: 2
+    explain: '$\tfrac12 \begin{bmatrix} 1 & 1 \\ 1 & 1 \end{bmatrix}$ is $aa^\top/(a^\top a)$ for $a = (1,1)$: symmetric and $P^2 = P$. The first is idempotent but not symmetric (an oblique projection), the second has $P^2 \ne P$, and the last is a reflection with $P^2 = I$.'
+  - q: 'Let $a = (2, 1, 2)$ and $b = (4, 2, 1)$. What is the length of the projection of $b$ onto the line through $a$?'
+    numeric: 4
+    explain: 'The length is $\lvert a^\top b\rvert / \|a\| = (8 + 2 + 2)/3 = 4$.'
+  - q: 'Fit $y \approx w x$ (a line through the origin) to $x = (1, 2, 3)$, $y = (2, 3, 7)$ by least squares. What is $w$? (Round to 3 decimals.)'
+    numeric: 2.071
+    tol: 0.001
+    explain: 'With one column the normal equation is $w = x^\top y / x^\top x = (2 + 6 + 21)/14 = 29/14 \approx 2.071$.'
+  - q: 'In least squares, the residual $e = b - A\hat x$ is orthogonal to…'
+    choices: ['the vector $b$', 'every column of $A$', 'the solution $\hat x$', 'every row of $A$']
+    answer: 1
+    explain: 'The normal equations $A^\top(b - A\hat x) = 0$ say exactly that $e$ is orthogonal to each column of $A$, i.e. to the whole column space. It is generally **not** orthogonal to $b$.'
+  - q: 'A projection matrix $P$ projects $\mathbb{R}^{5}$ onto a 3-dimensional subspace. What is $\operatorname{tr}(P)$?'
+    numeric: 3
+    explain: 'Its eigenvalues are three $1$s (directions inside the subspace) and two $0$s (directions orthogonal to it), so the trace is $3$.'
+  - q: 'If $Q$ is a square matrix with orthonormal columns, then $Q^{-1}$ equals…'
+    choices: ['$Q^\top$', '$Q$', '$-Q$', '$Q^2$']
+    answer: 0
+    explain: '$Q^\top Q = I$ is exactly the statement that the columns are orthonormal, so $Q^\top$ is the inverse. That is why orthogonal matrices are cheap and stable to invert.'
+exercises:
+  - id: gram-schmidt-qr
+    title: 'Gram–Schmidt QR'
+    prompt: 'Implement `gram_schmidt(A)` for an $m \times n$ matrix with linearly independent columns. Return `(Q, R)` where `Q` is $m \times n$ with orthonormal columns, `R` is $n \times n$ upper triangular with **positive** diagonal, and `Q @ R` equals `A`. Use the modified version: subtract each projection from the running vector.'
+    starter: |
+      import numpy as np
+
+      def gram_schmidt(A):
+          A = np.asarray(A, dtype=float)
+          m, n = A.shape
+          Q = np.zeros((m, n))
+          R = np.zeros((n, n))
+          # TODO: for each column j, remove its components along q_0..q_{j-1},
+          # record them in R, then normalize.
+          pass
+
+      print(gram_schmidt([[1, 1], [1, 0], [0, 1]]))
+    solution: |
+      import numpy as np
+
+      def gram_schmidt(A):
+          A = np.asarray(A, dtype=float)
+          m, n = A.shape
+          Q = np.zeros((m, n))
+          R = np.zeros((n, n))
+          for j in range(n):
+              v = A[:, j].copy()
+              for i in range(j):
+                  R[i, j] = Q[:, i] @ v
+                  v = v - R[i, j] * Q[:, i]
+              R[j, j] = np.linalg.norm(v)
+              Q[:, j] = v / R[j, j]
+          return Q, R
+
+      print(gram_schmidt([[1, 1], [1, 0], [0, 1]]))
+    test: |
+      import numpy as np
+      A = np.array([[1.0, 1.0], [1.0, 0.0], [0.0, 1.0]])
+      Q, R = gram_schmidt(A)
+      assert np.allclose(Q.T @ Q, np.eye(2)), "columns of Q must be orthonormal"
+      assert np.allclose(Q @ R, A), "Q @ R must reproduce A"
+      assert np.allclose(np.tril(R, -1), 0), "R must be upper triangular"
+      assert np.allclose(Q[:, 1], np.array([1, -1, 2]) / np.sqrt(6)), "second column should be (1,-1,2)/sqrt(6)"
+      rng = np.random.default_rng(0)
+      B = rng.normal(size=(6, 4))
+      Q2, R2 = gram_schmidt(B)
+      Qn, Rn = np.linalg.qr(B)
+      s = np.sign(np.diag(Rn))
+      assert np.all(np.diag(R2) > 0), "diagonal of R should be positive"
+      assert np.allclose(Q2, Qn * s), "Q does not match numpy's QR (after fixing signs)"
+      assert np.allclose(R2, s[:, None] * Rn), "R does not match numpy's QR (after fixing signs)"
+  - id: least-squares-projection
+    title: 'Least squares as a projection'
+    prompt: 'Write `project(A, b)` returning `(x_hat, p, e)`: the least-squares coefficients from the normal equations $A^\top A \hat x = A^\top b$ (use `np.linalg.solve`), the projection $p = A\hat x$, and the residual $e = b - p$.'
+    starter: |
+      import numpy as np
+
+      def project(A, b):
+          # TODO: solve the normal equations, then build p and e
+          pass
+    solution: |
+      import numpy as np
+
+      def project(A, b):
+          A = np.asarray(A, dtype=float)
+          b = np.asarray(b, dtype=float)
+          x_hat = np.linalg.solve(A.T @ A, A.T @ b)
+          p = A @ x_hat
+          return x_hat, p, b - p
+    test: |
+      import numpy as np
+      A = np.array([[1.0, 0.0], [1.0, 1.0], [1.0, 2.0], [1.0, 3.0]])
+      b = np.array([1.0, 3.0, 4.0, 4.0])
+      x_hat, p, e = project(A, b)
+      assert np.allclose(x_hat, [1.5, 1.0]), f"expected intercept 1.5 and slope 1, got {x_hat}"
+      assert np.allclose(e, [-0.5, 0.5, 0.5, -0.5]), "wrong residual"
+      assert np.allclose(A.T @ e, 0), "residual must be orthogonal to the columns of A"
+      rng = np.random.default_rng(0)
+      A2 = rng.normal(size=(20, 3))
+      b2 = rng.normal(size=20)
+      x2, p2, e2 = project(A2, b2)
+      assert np.allclose(x2, np.linalg.lstsq(A2, b2, rcond=None)[0]), "does not match np.linalg.lstsq"
+      assert np.allclose(p2 + e2, b2), "p + e should equal b"
+      assert abs(p2 @ e2) < 1e-9, "p and e should be orthogonal"
+---
+
+## The big picture
+
+Orthogonality is the cleanest relationship two vectors can have: they share **no** information, so you can work along one without disturbing the other. That makes orthogonal directions the ideal coordinate axes. Coordinates become simple dot products, lengths obey Pythagoras, and inverting an orthogonal matrix is just a transpose.
+
+Projection answers the most common question in applied math: *what is the closest point to $b$ that I can reach using only these directions?* The answer is found by dropping a perpendicular. Least-squares regression is this exact picture: the predictions $\hat y$ are the projection of the targets $y$ onto the space spanned by the feature columns, and the residual is the perpendicular leftover.
+
+## Recap
+
+Two vectors are **orthogonal** if $u^\top v = 0$. A set of vectors is **orthonormal** if they are pairwise orthogonal and each has length $1$. Stacking orthonormal vectors as columns gives a matrix $Q$ with
+
+$$
+Q^\top Q = I .
+$$
+
+If $Q$ is square it is an **orthogonal matrix**: $Q^{-1} = Q^\top$, and it preserves lengths and angles, $\|Qx\| = \|x\|$ and $(Qx)^\top(Qy) = x^\top y$. Rotations and reflections are the examples to keep in mind.
+
+**Coordinates in an orthonormal basis are dot products.** If $q_1, \dots, q_n$ is an orthonormal basis then $x = \sum_i (q_i^\top x)\, q_i$. No linear system to solve.
+
+**Projection onto a line.** The closest point to $b$ on the line through $a$ is
+
+$$
+p = \frac{a^\top b}{a^\top a}\, a, \qquad P = \frac{a a^\top}{a^\top a}.
+$$
+
+<KeyIdea title="Projection onto a subspace">
+Let $A$ have linearly independent columns. The closest point to $b$ in the column space of $A$ is $p = A\hat x$, where $\hat x$ solves the **normal equations**
+
+$$
+A^\top A\, \hat x = A^\top b, \qquad P = A (A^\top A)^{-1} A^\top .
+$$
+
+The residual $e = b - p$ is orthogonal to every column of $A$. That single fact, $A^\top e = 0$, is the normal equations.
+</KeyIdea>
+
+**Properties of an orthogonal projection matrix $P$:**
+
+| Property | Meaning |
+|---|---|
+| $P^2 = P$ (idempotent) | projecting twice changes nothing |
+| $P^\top = P$ (symmetric) | the leftover is perpendicular, not slanted |
+| eigenvalues $\in \lbrace 0, 1 \rbrace$ | $1$ inside the subspace, $0$ orthogonal to it |
+| $\operatorname{tr}(P) = \operatorname{rank}(P)$ | the trace counts dimensions |
+| $I - P$ | projects onto the orthogonal complement |
+| $P = QQ^\top$ | when the basis $Q$ is orthonormal |
+
+**Gram–Schmidt** turns independent vectors $a_1, \dots, a_n$ into orthonormal $q_1, \dots, q_n$ with the same span, one at a time: subtract from $a_j$ its components along the $q_i$ already built, then normalize.
+
+$$
+v_j = a_j - \sum_{i < j} (q_i^\top a_j)\, q_i, \qquad q_j = \frac{v_j}{\|v_j\|}.
+$$
+
+The coefficients $r_{ij} = q_i^\top a_j$ and $r_{jj} = \|v_j\|$ form an upper-triangular $R$, giving the **QR factorization** $A = QR$.
+
+<KeyIdea title="Least squares is a projection">
+Minimizing $\|Ax - b\|^2$ means finding the point $A\hat x$ of the column space closest to $b$. With $A = QR$ the solution is $\hat x = R^{-1} Q^\top b$, and the fitted values are $p = QQ^\top b$.
+</KeyIdea>
+
+<Pitfall title="Orthonormal columns do not make a tall matrix invertible">
+A tall matrix $Q$ ($m \times n$ with $m > n$) with orthonormal columns satisfies $Q^\top Q = I_n$, but $QQ^\top$ is **not** the identity: it is the projection onto the column space, an $m \times m$ matrix of rank $n$. Only square orthogonal matrices have both products equal to $I$.
+</Pitfall>
+
+## Worked examples
+
+<Example title="Projecting onto a line">
+Project $b = (3, 0, 3)$ onto the line through $a = (1, 2, 2)$.
+
+$$
+a^\top b = 3 + 0 + 6 = 9, \qquad a^\top a = 1 + 4 + 4 = 9, \qquad p = \tfrac{9}{9} a = (1, 2, 2).
+$$
+
+The residual is $e = b - p = (2, -2, 1)$. Check: $a^\top e = 2 - 4 + 2 = 0$ ✓. Pythagoras also holds: $\|b\|^2 = 18 = \|p\|^2 + \|e\|^2 = 9 + 9$.
+</Example>
+
+<Example title="Gram–Schmidt and QR by hand">
+Orthonormalize $a_1 = (1, 1, 0)$ and $a_2 = (1, 0, 1)$.
+
+- $q_1 = a_1 / \|a_1\| = \tfrac{1}{\sqrt2}(1, 1, 0)$, so $r_{11} = \sqrt2$.
+- $r_{12} = q_1^\top a_2 = \tfrac{1}{\sqrt2}$. Subtract: $v_2 = a_2 - r_{12} q_1 = (1, 0, 1) - (\tfrac12, \tfrac12, 0) = (\tfrac12, -\tfrac12, 1)$.
+- $r_{22} = \|v_2\| = \sqrt{\tfrac14 + \tfrac14 + 1} = \sqrt{3/2}$, so $q_2 = \tfrac{1}{\sqrt6}(1, -1, 2)$.
+
+Check $q_1^\top q_2 = \tfrac{1}{\sqrt{12}}(1 - 1 + 0) = 0$ ✓. The factorization is
+
+$$
+\begin{bmatrix} 1 & 1 \\ 1 & 0 \\ 0 & 1 \end{bmatrix} = \begin{bmatrix} 1/\sqrt2 & 1/\sqrt6 \\ 1/\sqrt2 & -1/\sqrt6 \\ 0 & 2/\sqrt6 \end{bmatrix} \begin{bmatrix} \sqrt2 & 1/\sqrt2 \\ 0 & \sqrt{3/2} \end{bmatrix}.
+$$
+</Example>
+
+<Example title="Fitting a line is projecting onto two columns">
+Fit $y = c + m x$ to the points $(0, 1), (1, 3), (2, 4), (3, 4)$. The design matrix has a column of ones (intercept) and a column of $x$ values:
+
+$$
+A = \begin{bmatrix} 1 & 0 \\ 1 & 1 \\ 1 & 2 \\ 1 & 3 \end{bmatrix}, \quad b = \begin{bmatrix} 1 \\ 3 \\ 4 \\ 4 \end{bmatrix}, \quad A^\top A = \begin{bmatrix} 4 & 6 \\ 6 & 14 \end{bmatrix}, \quad A^\top b = \begin{bmatrix} 12 \\ 23 \end{bmatrix}.
+$$
+
+Solving $4c + 6m = 12$ and $6c + 14m = 23$ gives $c = 1.5$, $m = 1$. Fitted values $p = (1.5, 2.5, 3.5, 4.5)$, residual $e = (-0.5, 0.5, 0.5, -0.5)$.
+
+Check the geometry: $e$ sums to $0$ (orthogonal to the ones column) and $0 \cdot (-0.5) + 1 \cdot 0.5 + 2 \cdot 0.5 + 3 \cdot (-0.5) = 0$ (orthogonal to the $x$ column) ✓. "Residuals sum to zero when you fit an intercept" is just orthogonality to the ones column.
+</Example>
+
+## Where it shows up in ML
+
+<MLConnection>
+- **Linear regression geometry**: ordinary least squares projects the target vector $y \in \mathbb{R}^n$ onto the column space of the design matrix $X$. The **hat matrix** $H = X(X^\top X)^{-1}X^\top$ is that projection ("it puts the hat on $y$": $\hat y = Hy$), and its trace equals the number of parameters, which is why it counts degrees of freedom.
+- **Residual diagnostics**: OLS residuals are orthogonal to every feature column. With an intercept they also sum to zero, which makes them exactly uncorrelated with each feature in the sample. Any remaining pattern in the residuals must come from something the features cannot express linearly.
+- **Numerically stable solvers**: libraries solve least squares with QR or the SVD, not by forming $X^\top X$, because forming $X^\top X$ squares the condition number.
+- **Orthogonal weight initialization**: initializing a layer with an orthogonal matrix preserves the norm of activations and gradients through a linear map, since all its singular values are $1$. This helps deep and recurrent networks avoid exploding or vanishing signals at the start of training.
+- **Embeddings and attention**: a dot product of a vector with a unit vector is a coordinate along that direction. Removing a learned "bias direction" from word embeddings is literally applying $I - qq^\top$.
+- **Orthogonality constraints**: orthogonal or near-orthogonal weights also appear in normalizing flows (cheap inverses and determinants) and in regularizers that push filters apart.
+</MLConnection>
+
+## Going deeper
+
+<DeepDive title="Why the projection is the closest point (and where the normal equations come from)">
+Let $p = A\hat x$ with $A^\top(b - p) = 0$, and let $y = Ax$ be **any** other point of the column space. Then $p - y = A(\hat x - x)$ lies in the column space, so it is orthogonal to $e = b - p$. By Pythagoras
+
+$$
+\|b - y\|^2 = \|(b - p) + (p - y)\|^2 = \|b - p\|^2 + \|p - y\|^2 \ge \|b - p\|^2 ,
+$$
+
+with equality only when $y = p$. So the perpendicular foot is the unique closest point.
+
+The calculus route gives the same answer: $f(x) = \|Ax - b\|^2$ has gradient $2A^\top(Ax - b)$, and setting it to zero gives $A^\top A x = A^\top b$. If the columns of $A$ are independent, $A^\top A$ is invertible (since $A^\top A x = 0$ implies $\|Ax\|^2 = 0$, so $x = 0$), and we get $P = A(A^\top A)^{-1}A^\top$.
+
+Finally, $P^2 = A(A^\top A)^{-1}(A^\top A)(A^\top A)^{-1}A^\top = P$ and $P^\top = P$ by inspection.
+</DeepDive>
+
+<DeepDive title="Why QR beats the normal equations numerically">
+The condition number measures how much a linear solve amplifies rounding error. For a tall $A$ with condition number $\kappa(A) = \sigma_{\max}/\sigma_{\min}$,
+
+$$
+\kappa(A^\top A) = \kappa(A)^2 .
+$$
+
+If $\kappa(A) = 10^6$, forming $A^\top A$ gives $10^{12}$, and in double precision (about 16 digits) you are left with roughly 4 trustworthy digits. With $A = QR$, the normal equations become $R^\top Q^\top Q R \hat x = R^\top Q^\top b$, i.e. $R \hat x = Q^\top b$, a triangular solve involving only $\kappa(R) = \kappa(A)$. No squaring.
+
+A related subtlety: the "classical" Gram–Schmidt formula (computing all $q_i^\top a_j$ from the original $a_j$) loses orthogonality in floating point when the columns are nearly dependent. The **modified** version subtracts each projection from the running vector $v$ instead, which is mathematically identical but much more stable. Production code uses Householder reflections, which are more stable still.
+</DeepDive>
+
+## Practice problems
+
+<Problem level="warm-up">
+Find $c$ so that $(1, c, 2)$ is orthogonal to $(3, 1, -1)$.
+
+<Solution>Set the dot product to zero: $3 + c - 2 = 0$, so $c = -1$.</Solution>
+</Problem>
+
+<Problem level="standard">
+Write the projection matrix $P$ onto the line through $a = (1, 2)$. Verify $P^2 = P$, and project $b = (5, 0)$.
+
+<Hint>$P = aa^\top / (a^\top a)$ and $a^\top a = 5$.</Hint>
+<Solution>
+$P = \tfrac15 \begin{bmatrix} 1 & 2 \\ 2 & 4 \end{bmatrix}$. Then $P^2 = \tfrac{1}{25}\begin{bmatrix} 5 & 10 \\ 10 & 20 \end{bmatrix} = P$ ✓.
+
+$Pb = \tfrac15 (5, 10) = (1, 2)$. The residual $(4, -2)$ is orthogonal to $a$: $4 - 4 = 0$ ✓.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Apply Gram–Schmidt to $a_1 = (1, 1, 1)$ and $a_2 = (0, 1, 2)$.
+
+<Hint>Compute $q_1$ first, then subtract $(q_1^\top a_2)\,q_1$ from $a_2$.</Hint>
+<Solution>
+$q_1 = \tfrac{1}{\sqrt3}(1, 1, 1)$. Then $q_1^\top a_2 = 3/\sqrt3 = \sqrt3$, so
+
+$$
+v_2 = a_2 - \sqrt3\, q_1 = (0, 1, 2) - (1, 1, 1) = (-1, 0, 1), \qquad q_2 = \tfrac{1}{\sqrt2}(-1, 0, 1).
+$$
+
+Check: $q_1^\top q_2 = 0$ ✓.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Fit $y = c + m x$ by least squares to $(-1, 0), (0, 1), (1, 3)$. Verify that the residual is orthogonal to both columns of the design matrix.
+
+<Hint>Because the $x$ values are symmetric around $0$, $A^\top A$ is diagonal.</Hint>
+<Solution>
+$A^\top A = \begin{bmatrix} 3 & 0 \\ 0 & 2 \end{bmatrix}$ and $A^\top b = (4, 3)$, so $c = 4/3$ and $m = 3/2$.
+
+Fitted values: $(-\tfrac16, \tfrac43, \tfrac{17}{6})$. Residual: $e = (\tfrac16, -\tfrac13, \tfrac16)$. It sums to $0$ ✓ and $-\tfrac16 + 0 + \tfrac16 = 0$ against the $x$ column ✓.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Show that if $P$ is an orthogonal projection matrix, then $I - P$ is also one, and that $P(I - P) = 0$. What does $I - P$ project onto?
+
+<Solution>
+$(I - P)^\top = I - P^\top = I - P$, and $(I - P)^2 = I - 2P + P^2 = I - P$. So it is symmetric and idempotent. Also $P(I - P) = P - P^2 = 0$.
+
+For any $b$, $(I - P)b = b - Pb$ is the residual, which is orthogonal to the subspace. So $I - P$ projects onto the **orthogonal complement**. Every vector splits as $b = Pb + (I - P)b$ into two perpendicular pieces.
+</Solution>
+</Problem>
+
+<Problem level="challenge">
+Let $A$ ($m \times n$, independent columns) have the reduced QR factorization $A = QR$ with $Q^\top Q = I_n$ and $R$ invertible upper triangular. Show that $A(A^\top A)^{-1}A^\top = QQ^\top$ and that the least-squares solution is $\hat x = R^{-1}Q^\top b$.
+
+<Hint>Substitute $A = QR$ and use $Q^\top Q = I$. Remember $(R^\top R)^{-1} = R^{-1}R^{-\top}$.</Hint>
+<Solution>
+$A^\top A = R^\top Q^\top Q R = R^\top R$. Then
+
+$$
+A(A^\top A)^{-1}A^\top = QR\,R^{-1}R^{-\top}\,R^\top Q^\top = QQ^\top .
+$$
+
+For the solution, the normal equations become $R^\top R \hat x = R^\top Q^\top b$. Since $R^\top$ is invertible, cancel it: $R\hat x = Q^\top b$, so $\hat x = R^{-1}Q^\top b$. In practice you solve the triangular system by back substitution rather than inverting $R$.
+</Solution>
+</Problem>

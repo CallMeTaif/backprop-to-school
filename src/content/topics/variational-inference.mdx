@@ -1,0 +1,470 @@
+---
+title: 'Variational Inference'
+tier: next
+area: 'Machine Learning Theory'
+order: 41
+summary: 'Turn an intractable posterior into an optimization problem: the ELBO from two directions, mean-field, the reparameterization trick, closed-form Gaussian KL, and how it all becomes the VAE loss.'
+minutes: 65
+prerequisites: [probability-and-bayes, mle-and-map, multivariate-gaussian, entropy-cross-entropy-kl, markov-chains-and-sampling]
+origins:
+  - term: 'Variational methods'
+    era: '1755–1766'
+    name: '*Variational* comes from the calculus of variations, the name Leonhard Euler (1707–1783) gave the subject after adopting the young Joseph-Louis Lagrange''s method of varying a whole function by a small amount $\delta f$. VI is variational because it optimizes over a whole distribution $q$ rather than a single number.'
+    story: 'In 1755 the 19-year-old Lagrange wrote to Euler describing his analytic $\delta$-method for optimizing over curves. Euler embraced it and renamed the subject the calculus of variations (in print by 1766). Two centuries later, the variational approximations physicists used for quantum and statistical systems inspired the variational methods of machine learning.'
+  - term: 'Mean-field approximation $q(z) = \prod_j q_j(z_j)$'
+    era: '1907; 1990s'
+    name: 'From physics: each particle is treated as feeling only the average (*mean*) *field* produced by all the others, instead of their fluctuating individual pulls.'
+    story: 'Pierre Weiss explained ferromagnetism in 1907 with a molecular field of this kind, and Douglas Hartree and Vladimir Fock built the self-consistent-field method of quantum chemistry on the same idea around 1930. Carsten Peterson and James Anderson brought mean-field theory to neural network learning in 1987, and in the 1990s Michael Jordan, Zoubin Ghahramani, Tommi Jaakkola, Lawrence Saul and others developed it into general variational inference for graphical models.'
+  - term: 'ELBO and Jensen''s inequality'
+    era: '1906; 1990s'
+    name: '*ELBO* stands for *evidence lower bound*, where *evidence* is Bayesian vocabulary for the marginal likelihood $p(x)$. The bound comes from Jensen''s inequality, named after the Danish mathematician Johan Jensen (1859–1925).'
+    story: 'Jensen, who worked as an engineer for the Copenhagen telephone company and did mathematics on the side, published his inequality for convex functions in 1906. The negative ELBO is the *variational free energy* of statistical physics. Radford Neal and Geoffrey Hinton showed in 1998 that EM alternately maximizes this single objective, which tied EM and variational methods together.'
+  - term: 'EM algorithm'
+    era: '1977'
+    name: 'Named for its two alternating steps: the *E-step* computes an expectation over the latent variables, and the *M-step* maximizes over the parameters.'
+    story: 'Arthur Dempster, Nan Laird and Donald Rubin named and unified the method in 1977, proving that no iteration decreases the likelihood. Special cases had been used for decades, including the Baum–Welch algorithm for hidden Markov models around 1970. In VI terms, EM is coordinate ascent on the ELBO with the exact posterior in the E-step.'
+  - term: 'Variational autoencoder and the reparameterization trick $z = \mu + \sigma \odot \varepsilon$'
+    era: '2013–2014'
+    name: 'An *autoencoder* is a network trained to reconstruct its input, and this one is *variational* because its encoder outputs a variational distribution $q_\phi(z \mid x)$. *Reparameterization* rewrites a random variable as a deterministic function of its parameters and fixed noise.'
+    story: 'Diederik Kingma and Max Welling posted "Auto-Encoding Variational Bayes" in December 2013, and Danilo Rezende, Shakir Mohamed and Daan Wierstra independently published the same core idea in 2014. Both combined amortized inference with low-variance pathwise gradients, so a deep latent-variable model could be trained with ordinary backprop. Pathwise gradient estimators had been studied earlier in simulation and operations research.'
+  - term: 'Score-function estimator (REINFORCE)'
+    era: '1990–1992'
+    name: '*Score function* is statistics vocabulary for the gradient of a log-likelihood, here $\nabla_\phi \log q_\phi(z)$. *REINFORCE* is an acronym coined by Ronald Williams: REward Increment = Nonnegative Factor times Offset Reinforcement times Characteristic Eligibility.'
+    story: 'Williams introduced the REINFORCE family in 1992 for training stochastic neural networks from rewards, and Peter Glynn and others had developed the same likelihood-ratio gradient for simulation around 1990. It became the basis of policy-gradient reinforcement learning and of black-box variational inference, where its high variance is tamed with baselines.'
+realLife:
+  - icon: '🧲'
+    title: 'Mean-field theory of magnets'
+    text: 'Physicists approximate a magnet by treating each spin as independent, feeling only the average pull of its neighbours: a fully factorized $q$ chosen to minimize a variational free energy, the physics twin of maximizing the ELBO. Ignoring correlations has a cost: for the 2D square-lattice Ising model it predicts magnetism below $kT = 4J$, while the exact answer is about $2.27J$.'
+  - icon: '⚛️'
+    title: 'Approximating molecules in chemistry'
+    text: 'In quantum chemistry, the energy of any trial wavefunction is an upper bound on the true ground-state energy, just as the ELBO is a lower bound on $\log p(x)$, so you optimize the trial to tighten the bound. The best single-Gaussian guess for a hydrogen atom gives $-4/(3\pi) \approx -0.424$ hartree against the exact $-0.5$; Hartree–Fock is the mean-field version of this idea for many electrons.'
+  - icon: '🩻'
+    title: 'Reconstructing PET scan images'
+    text: 'PET scanners detect photon pairs but not which tiny volume of tissue emitted each one. Treating that origin as a latent variable gives the EM reconstruction algorithm (MLEM), coordinate ascent on the ELBO with an exact E-step, and its faster ordered-subsets variant (OSEM) is a standard reconstruction method in clinical scanners.'
+flashcards:
+  - front: 'Latent-variable model, evidence and posterior'
+    back: 'Joint $p_\theta(x, z) = p_\theta(x \mid z)\,p(z)$. Evidence $p_\theta(x) = \int p_\theta(x \mid z)p(z)\,dz$ (usually intractable). Posterior $p_\theta(z \mid x) = p_\theta(x, z)/p_\theta(x)$.'
+  - front: 'The ELBO'
+    back: '$\mathcal L(q) = \mathbb{E}_{q(z)}[\log p(x, z) - \log q(z)] = \mathbb{E}_{q}[\log p(x \mid z)] - \operatorname{KL}(q(z) \,\Vert\, p(z))$.'
+  - front: 'The key identity of variational inference'
+    back: '$\log p(x) = \mathcal L(q) + \operatorname{KL}\big(q(z) \,\Vert\, p(z \mid x)\big)$. Since the KL is nonnegative, the ELBO is a lower bound, tight exactly when $q$ equals the posterior.'
+  - front: 'ELBO via Jensen in one line'
+    back: '$\log p(x) = \log \mathbb{E}_q\!\left[\frac{p(x,z)}{q(z)}\right] \ge \mathbb{E}_q\!\left[\log \frac{p(x,z)}{q(z)}\right]$ because $\log$ is concave.'
+  - front: 'Mean-field approximation'
+    back: '$q(z) = \prod_j q_j(z_j)$. The optimal factor satisfies $\log q_j^*(z_j) = \mathbb{E}_{q_{-j}}[\log p(x, z)] + \text{const}$. It ignores posterior correlations and tends to underestimate variances.'
+  - front: 'Reparameterization trick'
+    back: 'Write $z = \mu_\phi + \sigma_\phi \odot \varepsilon$ with $\varepsilon \sim \mathcal N(0, I)$. Then $\nabla_\phi \mathbb{E}_{q_\phi}[f(z)] = \mathbb{E}_{\varepsilon}[\nabla_\phi f(\mu_\phi + \sigma_\phi \odot \varepsilon)]$, a low-variance gradient you can backpropagate through.'
+  - front: '$\operatorname{KL}\big(\mathcal N(\mu_1, \sigma_1^2) \,\Vert\, \mathcal N(\mu_2, \sigma_2^2)\big)$'
+    back: '$\log\dfrac{\sigma_2}{\sigma_1} + \dfrac{\sigma_1^2 + (\mu_1 - \mu_2)^2}{2\sigma_2^2} - \dfrac12$.'
+  - front: 'VAE KL term for $q = \mathcal N(\mu, \operatorname{diag}\sigma^2)$ against $p = \mathcal N(0, I)$'
+    back: '$-\tfrac12 \sum_j \big(1 + \log\sigma_j^2 - \mu_j^2 - \sigma_j^2\big)$.'
+  - front: 'Amortized inference'
+    back: 'Instead of optimizing separate variational parameters per data point, train one encoder network $q_\phi(z \mid x)$ that outputs them for any $x$. Fast at test time; the cost is an *amortization gap*.'
+quiz:
+  - q: 'For any distribution $q(z)$, $\log p(x)$ equals the ELBO plus…'
+    choices: ['$\operatorname{KL}\big(p(z \mid x) \,\Vert\, q(z)\big)$', '$\operatorname{KL}\big(q(z) \,\Vert\, p(z \mid x)\big)$', '$\operatorname{KL}\big(q(z) \,\Vert\, p(z)\big)$', 'the entropy of $q$']
+    answer: 1
+    explain: 'The gap is the reverse KL from $q$ to the true posterior. $\operatorname{KL}(q \Vert p(z))$ against the *prior* is a term inside the ELBO, not the gap.'
+  - q: 'What is $\operatorname{KL}\big(\mathcal N(1, 1) \,\Vert\, \mathcal N(0, 1)\big)$?'
+    numeric: 0.5
+    explain: 'With equal variances the formula reduces to $(\mu_1 - \mu_2)^2/(2\sigma^2) = 1/2$.'
+  - q: 'For one data point, $\log p(x) = -2.0$ and your current ELBO is $-2.3$. What is $\operatorname{KL}\big(q(z) \,\Vert\, p(z \mid x)\big)$?'
+    numeric: 0.3
+    explain: 'The gap between the evidence and the ELBO is exactly the KL to the posterior: $-2.0 - (-2.3) = 0.3$.'
+  - q: 'Which expression is the reparameterization of $z \sim \mathcal N(\mu, \sigma^2)$ used in VAEs?'
+    choices: ['$z = \mu \varepsilon + \sigma$ with $\varepsilon \sim \mathcal N(0,1)$', '$z = \mu + \sigma^2 \varepsilon$ with $\varepsilon \sim U(0, 1)$', '$z = \varepsilon$ with $\varepsilon \sim \mathcal N(\mu, \sigma^2)$', '$z = \mu + \sigma\varepsilon$ with $\varepsilon \sim \mathcal N(0, 1)$']
+    answer: 3
+    explain: 'Shifting and scaling a standard normal gives $\mathcal N(\mu, \sigma^2)$, and now $z$ is a differentiable function of $(\mu, \sigma)$. Sampling $\varepsilon \sim \mathcal N(\mu, \sigma^2)$ directly hides the parameters inside the sampler, which is what the trick avoids.'
+  - q: 'A 1-D VAE encoder outputs $\mu = 0$ and $\log\sigma^2 = 1$. What is the KL term to the standard normal prior? (3 decimals)'
+    numeric: 0.359
+    tol: 0.001
+    explain: '$-\tfrac12(1 + \log\sigma^2 - \mu^2 - \sigma^2) = -\tfrac12(1 + 1 - 0 - e) = \tfrac12(e - 2) \approx 0.359$.'
+  - q: 'You fit a single Gaussian $q$ to a well-separated bimodal posterior by minimizing $\operatorname{KL}(q \,\Vert\, p)$. What typically happens?'
+    choices: ['$q$ locks onto one mode and ignores the other', '$q$ spreads out to cover both modes', '$q$ becomes the prior', 'The KL is infinite for every Gaussian $q$']
+    answer: 0
+    explain: 'Reverse KL weights the log-ratio by $q$, so $q$ pays a huge price for putting mass where $p$ is tiny (between the modes) and no price for missing a mode. It is mode-seeking. Forward KL $\operatorname{KL}(p \Vert q)$ is the mass-covering one.'
+  - q: 'The mean-field assumption says that…'
+    choices: ['the posterior equals the prior', 'the variational distribution is Gaussian', 'the variational distribution factorizes over (groups of) latent variables', 'the decoder is linear']
+    answer: 2
+    explain: 'Mean-field means $q(z) = \prod_j q_j(z_j)$. The factors need not be Gaussian; their form follows from the model. Gaussianity is a separate choice.'
+exercises:
+  - id: gaussian-kl
+    title: 'Closed-form Gaussian KL versus Monte Carlo'
+    prompt: 'Implement `gaussian_kl(mu_q, logvar_q, mu_p, logvar_p)` returning $\operatorname{KL}(q \Vert p)$ for diagonal Gaussians, summed over dimensions. Inputs are 1-D arrays of means and log-variances. Per dimension the KL is $\tfrac12\big(\log\sigma_p^2 - \log\sigma_q^2 + (\sigma_q^2 + (\mu_q - \mu_p)^2)/\sigma_p^2 - 1\big)$. The tests compare your answer with a Monte Carlo estimate.'
+    starter: |
+      import numpy as np
+
+      def gaussian_kl(mu_q, logvar_q, mu_p, logvar_p):
+          # TODO: closed-form KL(q || p) for diagonal Gaussians, summed over dimensions
+          pass
+
+      print(gaussian_kl(np.array([1.0]), np.log(np.array([0.25])), np.array([0.0]), np.array([0.0])))
+    solution: |
+      import numpy as np
+
+      def gaussian_kl(mu_q, logvar_q, mu_p, logvar_p):
+          var_q, var_p = np.exp(logvar_q), np.exp(logvar_p)
+          return 0.5 * np.sum(logvar_p - logvar_q + (var_q + (mu_q - mu_p) ** 2) / var_p - 1.0)
+
+      print(gaussian_kl(np.array([1.0]), np.log(np.array([0.25])), np.array([0.0]), np.array([0.0])))
+    test: |
+      import numpy as np
+      kl1 = gaussian_kl(np.array([1.0]), np.log(np.array([0.25])), np.array([0.0]), np.array([0.0]))
+      assert kl1 is not None, "return a number"
+      assert abs(kl1 - 0.8181471805599453) < 1e-9, f"KL(N(1, 0.5^2) || N(0,1)) should be 0.8181, got {kl1}"
+      mu = np.array([0.3, -1.2, 2.0]); lv = np.array([0.1, -0.5, 0.7])
+      assert abs(gaussian_kl(mu, lv, mu, lv)) < 1e-12, "KL of a distribution with itself must be 0"
+      vae = -0.5 * np.sum(1 + lv - mu**2 - np.exp(lv))
+      assert np.isclose(gaussian_kl(mu, lv, np.zeros(3), np.zeros(3)), vae), "should match the VAE formula against N(0, I)"
+      mu_p = np.array([0.5, 0.0, 1.0]); lv_p = np.array([0.0, 0.4, -0.3])
+      rng = np.random.default_rng(0)
+      z = mu + np.exp(0.5 * lv) * rng.normal(size=(200000, 3))
+      def log_normal(z, m, lv):
+          return np.sum(-0.5 * (np.log(2 * np.pi) + lv + (z - m) ** 2 / np.exp(lv)), axis=1)
+      mc = np.mean(log_normal(z, mu, lv) - log_normal(z, mu_p, lv_p))
+      exact = gaussian_kl(mu, lv, mu_p, lv_p)
+      assert abs(exact - mc) < 0.03, f"closed form {exact:.4f} disagrees with Monte Carlo {mc:.4f}"
+      assert exact > 0, "KL between different distributions must be positive"
+  - id: elbo-reparam
+    title: 'A reparameterized ELBO estimate'
+    prompt: 'Model: $z \sim \mathcal N(0, 1)$, $x \mid z \sim \mathcal N(z, 1)$. Variational family $q(z) = \mathcal N(m, s^2)$. Implement `elbo(m, s, x, n_samples, rng)` that draws `eps = rng.normal(size=n_samples)`, sets `z = m + s * eps`, and returns the average of $\log p(x \mid z) + \log p(z) - \log q(z)$. Write out the Gaussian log densities yourself with NumPy.'
+    starter: |
+      import numpy as np
+
+      def elbo(m, s, x, n_samples, rng):
+          eps = rng.normal(size=n_samples)
+          # TODO: z = m + s * eps; average log p(x|z) + log p(z) - log q(z)
+          pass
+    solution: |
+      import numpy as np
+
+      def log_normal(v, mean, var):
+          return -0.5 * (np.log(2 * np.pi * var) + (v - mean) ** 2 / var)
+
+      def elbo(m, s, x, n_samples, rng):
+          eps = rng.normal(size=n_samples)
+          z = m + s * eps
+          vals = log_normal(x, z, 1.0) + log_normal(z, 0.0, 1.0) - log_normal(z, m, s ** 2)
+          return np.mean(vals)
+    test: |
+      import numpy as np
+      x = 2.0
+      log_px = -0.5 * np.log(2 * np.pi * 2.0) - x**2 / 4      # p(x) = N(x; 0, 2)
+      e = elbo(1.0, np.sqrt(0.5), x, 1000, np.random.default_rng(0))
+      assert e is not None, "return the ELBO estimate"
+      assert abs(e - log_px) < 1e-9, f"with q = posterior N(x/2, 1/2) the ELBO equals log p(x) = {log_px:.4f} exactly, got {e}"
+      e0 = elbo(0.0, 1.0, x, 100000, np.random.default_rng(0))
+      assert abs(e0 - (-3.4189)) < 0.03, f"ELBO(m=0, s=1) should be about -3.419, got {e0:.4f}"
+      e1 = elbo(1.5, 0.3, x, 100000, np.random.default_rng(1))
+      assert abs(e1 - (-2.9629)) < 0.03, f"ELBO(m=1.5, s=0.3) should be about -2.963, got {e1:.4f}"
+      assert e0 < log_px and e1 < log_px, "the ELBO must lie below log p(x)"
+---
+
+## The big picture
+
+Bayesian reasoning with latent variables always ends at the same wall. The posterior
+
+$$
+p(z \mid x) = \frac{p(x \mid z)\,p(z)}{p(x)}, \qquad p(x) = \int p(x \mid z)\,p(z)\,dz,
+$$
+
+needs the **evidence** $p(x)$, an integral over every possible latent configuration. With a neural-network likelihood, or thousands of latent variables, that integral has no closed form and is hopeless to grid.
+
+MCMC answers this by *sampling* the posterior. **Variational inference (VI)** answers it by *optimizing*: choose a tractable family of distributions $q_\phi(z)$ (say, diagonal Gaussians), and find the member closest to the true posterior. Closeness is measured by $\operatorname{KL}(q \Vert p(z \mid x))$, which seems to need the posterior again, but a small identity makes the problem computable. The result is the **ELBO**, the objective behind VAEs, Bayesian neural networks, topic models and diffusion models. VI trades MCMC's asymptotic exactness for speed and for compatibility with SGD and GPUs.
+
+## Recap
+
+### The ELBO and the key identity
+
+For any distribution $q(z)$ define the **evidence lower bound**
+
+$$
+\mathcal L(q) = \mathbb{E}_{q(z)}\big[\log p(x, z) - \log q(z)\big].
+$$
+
+<KeyIdea title="Evidence = ELBO + gap">
+For every $q$,
+
+$$
+\log p(x) = \mathcal L(q) + \operatorname{KL}\big(q(z) \,\Vert\, p(z \mid x)\big).
+$$
+
+Because $\operatorname{KL} \ge 0$, the ELBO is a **lower bound** on the log evidence, with equality exactly when $q(z) = p(z \mid x)$. The left side does not depend on $q$, so **maximizing the ELBO over $q$ is the same as minimizing the KL to the posterior**, and you never need $p(x)$ to do it.
+</KeyIdea>
+
+The ELBO can be rearranged in two useful ways:
+
+$$
+\mathcal L(q) = \underbrace{\mathbb{E}_q[\log p(x, z)]}_{\text{expected log joint}} + \underbrace{H(q)}_{\text{entropy}} = \underbrace{\mathbb{E}_q[\log p(x \mid z)]}_{\text{reconstruction}} - \underbrace{\operatorname{KL}\big(q(z) \,\Vert\, p(z)\big)}_{\text{stay near the prior}} .
+$$
+
+The first form says: put mass where the joint is high, but stay spread out. The second is the form a VAE optimizes.
+
+If the model has parameters $\theta$, maximizing $\mathcal L(q, \theta)$ over $\theta$ as well pushes up a lower bound on the log-likelihood $\log p_\theta(x)$. That is approximate maximum likelihood, and when the posterior is computable exactly it is the **EM algorithm**: the E-step sets $q = p_\theta(z \mid x)$ (closing the gap), and the M-step maximizes over $\theta$.
+
+### Choosing the family
+
+**Mean-field** assumes $q(z) = \prod_j q_j(z_j)$. Holding all other factors fixed, the optimal factor is
+
+$$
+\log q_j^*(z_j) = \mathbb{E}_{q_{-j}}\big[\log p(x, z)\big] + \text{const},
+$$
+
+and cycling through these updates (coordinate ascent VI, CAVI) increases the ELBO monotonically. Mean-field is fast but blind to correlations between latents, and it typically **underestimates posterior variances**.
+
+**Reverse KL is mode-seeking.** $\operatorname{KL}(q \Vert p) = \mathbb{E}_q[\log q - \log p]$ is an expectation under $q$: putting mass where $p$ is near zero is heavily penalized, while ignoring a region where $p$ has mass costs little. So VI approximations tend to be too narrow and may pick a single mode.
+
+### Optimizing with gradients: the reparameterization trick
+
+With a flexible family $q_\phi$ we do stochastic gradient ascent on $\mathcal L(\phi)$. The difficulty is that $\phi$ appears in the *distribution* we take the expectation over. For a Gaussian, move the randomness into a fixed noise variable:
+
+$$
+z = \mu_\phi + \sigma_\phi \odot \varepsilon, \quad \varepsilon \sim \mathcal N(0, I) \quad\Longrightarrow\quad \nabla_\phi \mathbb{E}_{q_\phi}[f(z)] = \mathbb{E}_{\varepsilon}\big[\nabla_\phi f(\mu_\phi + \sigma_\phi \odot \varepsilon)\big].
+$$
+
+Now the gradient is an ordinary expectation of ordinary gradients, estimated by Monte Carlo with a few (often one) samples of $\varepsilon$ and computed by backprop. The same idea works for any distribution that can be written as a differentiable transform of fixed noise (location-scale families, the inverse-CDF trick, $z = \mu + L\varepsilon$ with a Cholesky factor $L$).
+
+### Closed-form KL between Gaussians
+
+$$
+\operatorname{KL}\big(\mathcal N(\mu_1, \sigma_1^2) \,\Vert\, \mathcal N(\mu_2, \sigma_2^2)\big) = \log\frac{\sigma_2}{\sigma_1} + \frac{\sigma_1^2 + (\mu_1 - \mu_2)^2}{2\sigma_2^2} - \frac12 .
+$$
+
+For $d$-dimensional Gaussians,
+
+$$
+\operatorname{KL}\big(\mathcal N(\mu_1, \Sigma_1) \,\Vert\, \mathcal N(\mu_2, \Sigma_2)\big) = \frac12\left[\operatorname{tr}(\Sigma_2^{-1}\Sigma_1) + (\mu_2 - \mu_1)^\top \Sigma_2^{-1}(\mu_2 - \mu_1) - d + \log\frac{\det\Sigma_2}{\det\Sigma_1}\right].
+$$
+
+### The VAE
+
+<KeyIdea title="The VAE objective is an amortized ELBO">
+A VAE has a decoder $p_\theta(x \mid z)$, a prior $p(z) = \mathcal N(0, I)$, and an encoder $q_\phi(z \mid x) = \mathcal N\big(\mu_\phi(x), \operatorname{diag}\sigma^2_\phi(x)\big)$. For each data point it maximizes
+
+$$
+\mathcal L(\theta, \phi; x) = \mathbb{E}_{q_\phi(z \mid x)}\big[\log p_\theta(x \mid z)\big] - \tfrac12 \sum_{j}\big(\mu_j^2 + \sigma_j^2 - \log\sigma_j^2 - 1\big),
+$$
+
+estimating the first term with a reparameterized sample and computing the KL term in closed form.
+</KeyIdea>
+
+The encoder makes inference **amortized**: rather than solving a separate optimization for each $x$, one network maps any $x$ to its variational parameters in a single forward pass. The price is the **amortization gap**: the encoder's output can be worse than the best $q$ for that particular $x$.
+
+**Facts worth memorizing**
+
+| Fact | Formula |
+|---|---|
+| Key identity | $\log p(x) = \mathcal L(q) + \operatorname{KL}(q \Vert p(z \mid x))$ |
+| ELBO, VAE form | $\mathbb{E}_q[\log p(x \mid z)] - \operatorname{KL}(q \Vert p(z))$ |
+| Mean-field update | $\log q_j^* = \mathbb{E}_{-j}[\log p(x,z)] + \text{const}$ |
+| Reparameterization | $z = \mu + \sigma \odot \varepsilon$, $\varepsilon \sim \mathcal N(0, I)$ |
+| 1-D Gaussian KL | $\log\frac{\sigma_2}{\sigma_1} + \frac{\sigma_1^2 + (\mu_1-\mu_2)^2}{2\sigma_2^2} - \frac12$ |
+| VAE KL term | $-\tfrac12\sum_j(1 + \log\sigma_j^2 - \mu_j^2 - \sigma_j^2)$ |
+
+<Pitfall title="Getting the KL direction backwards">
+VI minimizes $\operatorname{KL}(q \Vert p)$, the *reverse* KL, because it is an expectation under $q$, which we can sample. Maximum likelihood corresponds to the *forward* direction $\operatorname{KL}(p_{\text{data}} \Vert p_\theta)$. The two behave very differently (mode-seeking versus mass-covering), and swapping them in a derivation silently breaks it. Similarly, the ELBO's KL term is against the **prior**, while the gap is a KL against the **posterior**.
+</Pitfall>
+
+<Pitfall title="An ELBO is not a log-likelihood">
+A higher ELBO means a better bound, not necessarily a better model: two models can have the same evidence but different gaps. When you compare models, compare ELBOs with care, or use a tighter estimate (for example importance-weighted bounds). Also note that a VAE whose KL term collapses to $0$ has an encoder that ignores $x$ (**posterior collapse**), which a good-looking total loss can hide.
+</Pitfall>
+
+## Worked examples
+
+<Example title="The identity on a two-state latent">
+Let $z \in \lbrace 0, 1\rbrace$ with $p(z = 0) = p(z = 1) = 0.5$, and for the observed $x$ let $p(x \mid z = 0) = 0.2$, $p(x \mid z = 1) = 0.6$.
+
+- Joint: $p(x, z = 0) = 0.1$, $p(x, z = 1) = 0.3$, so $p(x) = 0.4$ and $\log p(x) \approx -0.9163$.
+- Posterior: $p(z = 1 \mid x) = 0.3/0.4 = 0.75$.
+
+Take $q(z = 1) = 0.5$. Then
+
+$$
+\mathcal L(q) = 0.5\log\frac{0.1}{0.5} + 0.5\log\frac{0.3}{0.5} = 0.5\log 0.2 + 0.5\log 0.6 \approx -1.0601,
+$$
+
+$$
+\operatorname{KL}(q \Vert p(z \mid x)) = 0.5\log\frac{0.5}{0.25} + 0.5\log\frac{0.5}{0.75} \approx 0.3466 - 0.2027 = 0.1438 .
+$$
+
+Sum: $-1.0601 + 0.1438 = -0.9163 = \log p(x)$ ✓. Setting $q(z = 1) = 0.75$ (the posterior) gives $\mathcal L = \log p(x)$ and a KL of $0$.
+</Example>
+
+<Example title="A Gaussian KL two ways">
+Compute $\operatorname{KL}\big(\mathcal N(1, 0.5^2) \,\Vert\, \mathcal N(0, 1)\big)$.
+
+From the general formula: $\log\frac{1}{0.5} + \frac{0.25 + 1}{2} - \frac12 = 0.6931 + 0.625 - 0.5 \approx 0.8181$.
+
+From the VAE formula with $\mu = 1$, $\sigma^2 = 0.25$: $-\frac12\big(1 + \log 0.25 - 1 - 0.25\big) = -\frac12(-1.3863 - 0.25) \approx 0.8181$ ✓.
+
+A Monte Carlo estimate, averaging $\log q(z) - \log p(z)$ over $200{,}000$ samples from $q$, lands within about $0.002$ of this value, but the closed form is exact and free, which is why VAEs use it.
+</Example>
+
+<Example title="A reparameterized gradient by hand">
+Let $f(z) = z^2$ and $q = \mathcal N(\mu, \sigma^2)$. Exactly, $\mathbb{E}_q[z^2] = \mu^2 + \sigma^2$, so the gradients are $2\mu$ and $2\sigma$.
+
+With $z = \mu + \sigma\varepsilon$:
+
+$$
+\nabla_\mu (\mu + \sigma\varepsilon)^2 = 2(\mu + \sigma\varepsilon), \qquad \nabla_\sigma (\mu + \sigma\varepsilon)^2 = 2(\mu + \sigma\varepsilon)\varepsilon .
+$$
+
+Taking expectations with $\mathbb{E}[\varepsilon] = 0$ and $\mathbb{E}[\varepsilon^2] = 1$ gives $2\mu$ and $2\mu \cdot 0 + 2\sigma \cdot 1 = 2\sigma$ ✓. Each single-sample gradient is noisy but **unbiased**, which is all SGD needs.
+</Example>
+
+## Where it shows up in ML
+
+<MLConnection>
+- **Variational autoencoders** maximize the amortized ELBO above. The reconstruction term becomes a familiar loss: a Bernoulli decoder gives binary cross-entropy, a fixed-variance Gaussian decoder gives (scaled) mean squared error. **$\beta$-VAEs** multiply the KL term by $\beta$ to trade reconstruction for more disentangled latents.
+- **Diffusion models** are trained with a variational bound on $\log p(x)$, where the latents are the whole chain of noisy images $x_1, \dots, x_T$. Its KL terms are between Gaussians, so they reduce to closed form, and with a common reweighting they simplify to the familiar noise-prediction MSE loss.
+- **Bayesian neural networks**: "Bayes by Backprop" puts a diagonal Gaussian $q$ over every weight and trains it with the reparameterized ELBO; the KL term acts as a learned regularizer.
+- **Topic models**: LDA is classically fit with mean-field VI, alternating closed-form updates for document-topic and word-topic factors.
+- **EM** (for Gaussian mixtures, HMMs) is coordinate ascent on the ELBO with an exact posterior in the E-step.
+- **Gradient estimators**: the reparameterization trick (pathwise gradient) and the score-function estimator (REINFORCE, also used in policy gradients) are the two standard ways to differentiate an expectation with respect to the parameters of its distribution.
+</MLConnection>
+
+## Going deeper
+
+<DeepDive title="Two derivations of the ELBO">
+**Via Jensen's inequality.** Multiply and divide by $q(z)$ inside the evidence integral:
+
+$$
+\log p(x) = \log \int q(z)\,\frac{p(x, z)}{q(z)}\,dz = \log \mathbb{E}_q\!\left[\frac{p(x,z)}{q(z)}\right] \ge \mathbb{E}_q\!\left[\log\frac{p(x,z)}{q(z)}\right] = \mathcal L(q).
+$$
+
+The inequality is Jensen's for the concave $\log$. It becomes an equality when the ratio $p(x, z)/q(z)$ is constant in $z$, i.e. $q(z) \propto p(x, z)$, which means $q$ is the posterior. This derivation proves the bound but hides how loose it is.
+
+**Via the KL decomposition.** Start from the gap and use $p(z \mid x) = p(x, z)/p(x)$:
+
+$$
+\operatorname{KL}\big(q \,\Vert\, p(z \mid x)\big) = \mathbb{E}_q\!\left[\log\frac{q(z)}{p(z \mid x)}\right] = \mathbb{E}_q\!\left[\log\frac{q(z)\,p(x)}{p(x, z)}\right] = \log p(x) - \mathcal L(q).
+$$
+
+The term $\log p(x)$ comes out of the expectation because it does not depend on $z$. Rearranging gives the key identity, and this version tells you *exactly* how loose the bound is. Finally, expanding $\log p(x, z) = \log p(x \mid z) + \log p(z)$ inside $\mathcal L$ gives the reconstruction-minus-KL form.
+</DeepDive>
+
+<DeepDive title="Deriving the Gaussian KL">
+Let $q = \mathcal N(\mu_1, \sigma_1^2)$ and $p = \mathcal N(\mu_2, \sigma_2^2)$. The log ratio is
+
+$$
+\log\frac{q(z)}{p(z)} = \log\frac{\sigma_2}{\sigma_1} - \frac{(z - \mu_1)^2}{2\sigma_1^2} + \frac{(z - \mu_2)^2}{2\sigma_2^2} .
+$$
+
+Take the expectation under $q$. We need $\mathbb{E}_q[(z - \mu_1)^2] = \sigma_1^2$ and
+
+$$
+\mathbb{E}_q[(z - \mu_2)^2] = \operatorname{Var}_q(z) + (\mathbb{E}_q z - \mu_2)^2 = \sigma_1^2 + (\mu_1 - \mu_2)^2 .
+$$
+
+Substituting,
+
+$$
+\operatorname{KL}(q \Vert p) = \log\frac{\sigma_2}{\sigma_1} - \frac12 + \frac{\sigma_1^2 + (\mu_1 - \mu_2)^2}{2\sigma_2^2} .
+$$
+
+For the VAE case $\mu_2 = 0$, $\sigma_2 = 1$: $-\tfrac12\log\sigma_1^2 - \tfrac12 + \tfrac12(\sigma_1^2 + \mu_1^2)$, which is $-\tfrac12(1 + \log\sigma_1^2 - \mu_1^2 - \sigma_1^2)$. A diagonal Gaussian factorizes over dimensions, and KL is additive over independent factors, so you just sum this over $j$. The general multivariate formula follows the same way using $\mathbb{E}[(z - m)^\top A (z - m)] = \operatorname{tr}(A\Sigma_1) + (\mu_1 - m)^\top A(\mu_1 - m)$.
+</DeepDive>
+
+<DeepDive title="Reparameterization versus the score-function estimator">
+There is a second, fully general way to differentiate an expectation. Using $\nabla_\phi q_\phi = q_\phi \nabla_\phi \log q_\phi$,
+
+$$
+\nabla_\phi\, \mathbb{E}_{q_\phi}[f(z)] = \mathbb{E}_{q_\phi}\big[f(z)\, \nabla_\phi \log q_\phi(z)\big].
+$$
+
+This **score-function** (REINFORCE, likelihood-ratio) estimator works for discrete $z$ and non-differentiable $f$, but it only uses the *value* of $f$, never its slope, so its variance is usually much higher. In the worked example with $f(z) = z^2$, $\mu = 1.5$, $\sigma = 0.5$, both estimators of $\partial/\partial\mu$ have mean $3$, but the single-sample standard deviation is about $1.0$ for the reparameterized version and about $7.5$ for the score-function version: roughly $55\times$ more samples for the same accuracy. In practice the score-function estimator needs control variates (baselines), which is exactly why policy-gradient methods subtract a value-function baseline.
+
+The reparameterized estimator needs two things: $f$ must be differentiable in $z$, and $z$ must be a differentiable function of $\phi$ and parameter-free noise. Discrete latents fail the second condition, which motivates continuous relaxations such as Gumbel-softmax.
+</DeepDive>
+
+## Practice problems
+
+<Problem level="warm-up">
+For a data point $x$ you know $\log p(x) = -2.0$, and your variational distribution gives an ELBO of $-2.3$. What is $\operatorname{KL}\big(q(z) \,\Vert\, p(z \mid x)\big)$? Could a different $q$ give an ELBO of $-1.9$?
+
+<Solution>
+The gap is the KL: $-2.0 - (-2.3) = 0.3$. No $q$ can give $-1.9$: that would make the KL equal to $-0.1$, but a KL divergence is never negative. The ELBO can at best reach $-2.0$, when $q$ is the exact posterior.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Compute $\operatorname{KL}\big(\mathcal N(1, 1) \,\Vert\, \mathcal N(0, 4)\big)$ and $\operatorname{KL}\big(\mathcal N(0, 4) \,\Vert\, \mathcal N(1, 1)\big)$. What does the comparison tell you?
+
+<Hint>The second argument is $\mathcal N(\mu_2, \sigma_2^2)$; careful, the "4" is a variance, so $\sigma_2 = 2$ in the first case.</Hint>
+<Solution>
+First: $\log\frac{2}{1} + \frac{1 + 1}{2 \cdot 4} - \frac12 = 0.6931 + 0.25 - 0.5 \approx 0.443$.
+
+Second: $\log\frac{1}{2} + \frac{4 + 1}{2 \cdot 1} - \frac12 = -0.6931 + 2.5 - 0.5 \approx 1.307$.
+
+KL is not symmetric. With the first argument playing the role of the approximation $q$, a wide $q$ that spills mass where a narrow target is tiny is penalized much more (second case) than a narrow $q$ that sits inside a wide target (first case), which is the mode-seeking behavior of reverse KL in miniature.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+In the two-state example ($p(z) = (0.5, 0.5)$, $p(x \mid z) = (0.2, 0.6)$), compute the ELBO and the KL to the posterior for $q(z = 1) = 0.9$, and check the identity.
+
+<Hint>$\mathcal L = \sum_z q(z)\log\frac{p(x, z)}{q(z)}$ with $p(x, z) = (0.1, 0.3)$.</Hint>
+<Solution>
+$$
+\mathcal L = 0.1\log\frac{0.1}{0.1} + 0.9\log\frac{0.3}{0.9} = 0 + 0.9\log\tfrac13 \approx -0.9888 .
+$$
+
+$$
+\operatorname{KL} = 0.1\log\frac{0.1}{0.25} + 0.9\log\frac{0.9}{0.75} \approx -0.0916 + 0.1641 = 0.0725 .
+$$
+
+Sum: $-0.9888 + 0.0725 = -0.9163 = \log 0.4$ ✓. This $q$ overshoots the posterior $0.75$ and is closer (in KL) than $q(z=1) = 0.5$, whose gap was $0.1438$.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+A VAE encoder outputs $\mu = (0.5, -1)$ and $\sigma^2 = (1, 0.25)$ for some input. Compute the KL term against $\mathcal N(0, I)$, dimension by dimension.
+
+<Solution>
+Use $-\frac12(1 + \log\sigma_j^2 - \mu_j^2 - \sigma_j^2)$.
+
+- Dimension 1: $-\frac12(1 + 0 - 0.25 - 1) = 0.125$.
+- Dimension 2: $-\frac12(1 + \log 0.25 - 1 - 0.25) = -\frac12(-1.3863 - 0.25) \approx 0.8181$.
+
+Total $\approx 0.943$ nats. The second dimension costs more because its variance is far from $1$ and its mean is far from $0$.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Write each of the following as a differentiable function of its parameters and parameter-free noise, so that the reparameterization trick applies:
+
+1. $z \sim \mathcal N(\mu, \Sigma)$ in $d$ dimensions.
+2. $z \sim \operatorname{Exponential}(\lambda)$, with CDF $1 - e^{-\lambda z}$.
+3. $z \sim \operatorname{LogNormal}(\mu, \sigma^2)$, i.e. $\log z \sim \mathcal N(\mu, \sigma^2)$.
+
+<Hint>For 2, set the CDF equal to a uniform $u$ and solve for $z$.</Hint>
+<Solution>
+1. Factor $\Sigma = LL^\top$ (Cholesky) and set $z = \mu + L\varepsilon$ with $\varepsilon \sim \mathcal N(0, I)$; then $\operatorname{Cov}(z) = LL^\top = \Sigma$.
+2. Inverse CDF: $1 - e^{-\lambda z} = u \Rightarrow z = -\log(1 - u)/\lambda$ with $u \sim U(0,1)$. Since $1 - u$ is also uniform, $z = -\log(u)/\lambda$ works too.
+3. $z = \exp(\mu + \sigma\varepsilon)$ with $\varepsilon \sim \mathcal N(0,1)$.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+The true posterior is a 2-D Gaussian with unit variances and correlation $0.9$. Mean-field VI with reverse KL gives Gaussian factors whose variances are $1/\Lambda_{jj}$, where $\Lambda = \Sigma^{-1}$ is the precision matrix. Compute these variances and compare them with the true marginal variances.
+
+<Hint>For a $2 \times 2$ matrix $\begin{bmatrix} 1 & \rho \\ \rho & 1 \end{bmatrix}$ the inverse is $\frac{1}{1-\rho^2}\begin{bmatrix} 1 & -\rho \\ -\rho & 1 \end{bmatrix}$.</Hint>
+<Solution>
+$\Lambda_{11} = \Lambda_{22} = \frac{1}{1 - 0.81} \approx 5.263$, so each mean-field factor has variance $1 - \rho^2 = 0.19$, whereas the true marginal variances are $1$. The factors match the **conditional** spread (how much $z_1$ varies when $z_2$ is known), not the marginal spread: mean-field is overconfident by a factor of more than $5$ in variance here. This is the standard caveat when using VI uncertainties.
+</Solution>
+</Problem>
+
+<Problem level="challenge">
+Model: $z \sim \mathcal N(0, 1)$ and $x \mid z \sim \mathcal N(z, 1)$, with variational family $q(z) = \mathcal N(m, s^2)$.
+
+1. Show that $\mathcal L(m, s) = -\log(2\pi) - \tfrac12\big[(x - m)^2 + s^2\big] - \tfrac12\big[m^2 + s^2\big] + \tfrac12\log(2\pi e s^2)$.
+2. Maximize it and show the optimum is the exact posterior $\mathcal N(x/2, 1/2)$.
+3. For $x = 2$, evaluate the ELBO at the optimum and at $(m, s) = (0, 1)$, and compare with $\log p(x)$, where $p(x) = \mathcal N(x; 0, 2)$.
+
+<Hint>Use $\mathbb{E}_q[(x - z)^2] = (x - m)^2 + s^2$, $\mathbb{E}_q[z^2] = m^2 + s^2$, and the Gaussian entropy $H(q) = \tfrac12\log(2\pi e s^2)$.</Hint>
+<Solution>
+1. $\log p(x \mid z) = -\tfrac12\log(2\pi) - \tfrac12(x - z)^2$ and $\log p(z) = -\tfrac12\log(2\pi) - \tfrac12 z^2$. Taking expectations under $q$ with the hint's moments and adding the entropy gives the stated expression.
+2. $\partial\mathcal L/\partial m = (x - m) - m = 0 \Rightarrow m = x/2$. $\partial\mathcal L/\partial s = -s - s + 1/s = 0 \Rightarrow s^2 = 1/2$. This is exactly the posterior: by Bayes, precisions add ($1 + 1 = 2$) and the mean is $x/2$. Because the family contains the posterior, the bound becomes tight.
+3. $\log p(x) = -\tfrac12\log(4\pi) - x^2/4 \approx -2.2655$ for $x = 2$. At the optimum, $\mathcal L = -2.2655$, equal to $\log p(x)$. At $(0, 1)$: $\mathcal L = -\log(2\pi) - \tfrac12(4 + 1) - \tfrac12(0 + 1) + \tfrac12\log(2\pi e) \approx -3.4189$, so the gap $\operatorname{KL}(\mathcal N(0,1) \Vert \mathcal N(1, \tfrac12)) \approx 1.153$.
+</Solution>
+</Problem>

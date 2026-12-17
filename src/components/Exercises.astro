@@ -1,0 +1,119 @@
+---
+import { renderRich } from '../lib/math';
+interface Props { slug: string; items: { id: string; title: string; prompt: string; starter: string; solution: string; test: string }[] }
+const { slug, items } = Astro.props;
+---
+{items.map((ex) => (
+  <div class="exercise" data-exercise={`${slug}/${ex.id}`}>
+    <div class="exercise-head">
+      <h3>🐍 {ex.title} <span class="status hidden" data-s="done" data-passed-badge>passed</span></h3>
+      <div class="exercise-prompt" set:html={renderRich(ex.prompt)} />
+    </div>
+    <div class="editor"><textarea spellcheck="false" aria-label="Python code">{ex.starter}</textarea></div>
+    <div class="exercise-bar">
+      <button type="button" class="btn primary small" data-check>▶ Run tests</button>
+      <button type="button" class="btn small" data-run>Run only</button>
+      <button type="button" class="btn ghost small" data-reset>Reset</button>
+      <button type="button" class="btn ghost small" data-solution>Show solution</button>
+      <span class="spacer"></span>
+      <span class="runner-status" data-status>Python loads when you first run code.</span>
+    </div>
+    <pre class="output hidden" data-output></pre>
+    <template data-starter>{ex.starter}</template>
+    <template data-sol>{ex.solution}</template>
+    <template data-test>{ex.test}</template>
+  </div>
+))}
+
+<script>
+  import { EditorView, basicSetup } from 'codemirror';
+  import { keymap } from '@codemirror/view';
+  import { indentWithTab } from '@codemirror/commands';
+  import { Compartment } from '@codemirror/state';
+  import { python } from '@codemirror/lang-python';
+  import { oneDark } from '@codemirror/theme-one-dark';
+  import { runPython, onStatus, warmUp } from '../scripts/python';
+  import { load, update } from '../scripts/store';
+
+  const statusEls: HTMLElement[] = [];
+  onStatus((s) => statusEls.forEach((el) => (el.textContent = s)));
+  const isDark = () => document.documentElement.dataset.theme === 'dark';
+  const editors: { view: EditorView; theme: Compartment }[] = [];
+
+  new MutationObserver(() => {
+    for (const e of editors) e.view.dispatch({ effects: e.theme.reconfigure(isDark() ? oneDark : []) });
+  }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+  const tpl = (root: HTMLElement, sel: string) => (root.querySelector<HTMLTemplateElement>(sel)!.innerHTML)
+    .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
+
+  for (const root of document.querySelectorAll<HTMLElement>('[data-exercise]')) {
+    const key = root.dataset.exercise!;
+    const starter = tpl(root, '[data-starter]');
+    const solution = tpl(root, '[data-sol]');
+    const test = tpl(root, '[data-test]');
+    const out = root.querySelector<HTMLElement>('[data-output]')!;
+    const status = root.querySelector<HTMLElement>('[data-status]')!;
+    const badge = root.querySelector<HTMLElement>('[data-passed-badge]')!;
+    statusEls.push(status);
+
+    const saved = load().exercises[key];
+    if (saved?.passed) badge.classList.remove('hidden');
+    const host = root.querySelector<HTMLElement>('.editor')!;
+    host.innerHTML = '';
+    const theme = new Compartment();
+    const view = new EditorView({
+      doc: saved?.code ?? starter,
+      parent: host,
+      extensions: [basicSetup, python(), keymap.of([indentWithTab]), theme.of(isDark() ? oneDark : [])],
+    });
+    editors.push({ view, theme });
+    const getCode = () => view.state.doc.toString();
+    const setCode = (c: string) => view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: c } });
+    host.addEventListener('focusin', () => { warmUp().catch(() => {}); }, { once: true });
+
+    const show = (text: string, cls: '' | 'ok' | 'err') => {
+      out.textContent = text;
+      out.className = 'output' + (cls ? ' ' + cls : '');
+    };
+
+    async function go(withTests: boolean) {
+      const buttons = root.querySelectorAll<HTMLButtonElement>('button');
+      buttons.forEach((b) => (b.disabled = true));
+      show('Running…', '');
+      try {
+        const code = getCode();
+        update((p) => { p.exercises[key] = { ...p.exercises[key], code }; });
+        const r = await runPython(code, withTests ? test : undefined);
+        if (r.ok) {
+          if (withTests) {
+            show((r.out ? r.out + '\n' : '') + '✅ All tests passed! Nice work.', 'ok');
+            badge.classList.remove('hidden');
+            update((p) => {
+              p.exercises[key] = { code, passed: new Date().toISOString() };
+              const slug = key.split('/')[0];
+              if (!p.topics[slug] || p.topics[slug].status === 'not-started') p.topics[slug] = { status: 'learning' };
+            });
+            window.dispatchEvent(new CustomEvent('bts:toast', { detail: 'Exercise passed ✅' }));
+          } else show(r.out || '(no output — use print() to see values)', '');
+        } else {
+          const head = r.stage === 'test' ? '❌ A test failed:\n' : '';
+          show((r.out ? r.out + '\n' : '') + head + r.error, 'err');
+        }
+      } catch (err: any) {
+        show('Python could not start. Check your internet connection (Pyodide loads from a CDN).\n' + (err?.message ?? ''), 'err');
+      } finally {
+        buttons.forEach((b) => (b.disabled = false));
+      }
+    }
+
+    root.querySelector('[data-check]')!.addEventListener('click', () => go(true));
+    root.querySelector('[data-run]')!.addEventListener('click', () => go(false));
+    root.querySelector('[data-reset]')!.addEventListener('click', () => {
+      if (confirm('Reset the editor to the starter code?')) setCode(starter);
+    });
+    root.querySelector('[data-solution]')!.addEventListener('click', () => {
+      if (confirm('Replace your code with the reference solution? (Try a bit longer first? 🙂)')) setCode(solution);
+    });
+  }
+</script>

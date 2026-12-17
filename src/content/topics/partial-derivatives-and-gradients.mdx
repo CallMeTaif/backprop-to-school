@@ -1,0 +1,372 @@
+---
+title: 'Partial Derivatives & Gradients'
+tier: core
+area: 'Multivariable Calculus'
+order: 18
+summary: 'Derivatives of functions with many inputs: partials, the gradient vector, directional derivatives, and why every training step walks against the gradient.'
+minutes: 45
+prerequisites: [limits-and-derivatives, vectors-and-norms]
+origins:
+  - term: 'Partial derivative $\partial f / \partial x_i$'
+    era: '1740s–1841'
+    name: '*Partial* because only part of the input varies while the rest is held fixed. The curly $\partial$ was used by Condorcet (1770) and Adrien-Marie Legendre (1786), then dropped, and was reintroduced in 1841 by Carl Gustav Jacob Jacobi, which is why it is sometimes called "Jacobi''s delta".'
+    story: 'Partial derivatives became an everyday tool in the 1740s, when Leonhard Euler, Alexis Clairaut and Jean le Rond d''Alembert studied problems such as the vibrating string; d''Alembert''s wave equation (1747) was one of the first partial differential equations. Notation varied for decades until Jacobi revived the curly $\partial$ for partial derivatives, keeping the ordinary $d$ for total ones, because, as he put it, writing so many brackets was tiresome.'
+  - term: 'Gradient $\nabla f$'
+    era: '1840s–1900s'
+    name: 'From the Latin *gradiens*, "stepping" (from *gradus*, "step"), a word already used for the slope of a road or railway. The symbol $\nabla$ is called *nabla*, after a Greek word for a harp of that shape, a name suggested to Peter Guthrie Tait in 1870 by the scholar William Robertson Smith.'
+    story: 'William Rowan Hamilton introduced a vector differential operator in his work on quaternions in the 1840s, and Tait established $\nabla$ as its standard symbol in 1867. James Clerk Maxwell, in his 1873 *Treatise on Electricity and Magnetism*, called the gradient of a potential its "slope"; the word gradient, already used in meteorology for pressure changes across a map, replaced it around 1900 as the vector analysis of Josiah Willard Gibbs and Oliver Heaviside became standard.'
+  - term: 'Gradient descent (steepest descent)'
+    era: '1847'
+    name: 'Named for stepping in the direction $-\nabla f$, the direction of steepest decrease.'
+    story: 'Augustin-Louis Cauchy proposed the method in a short 1847 note to the Paris Academy of Sciences, motivated by astronomical calculations: he wanted to solve large systems of equations without eliminating unknowns by hand. His idea was to combine the equations into one nonnegative function (a sum of squares) that is zero exactly at a solution, and then repeatedly step against its gradient. Jacques Hadamard proposed a similar method independently in 1907.'
+  - term: 'Cauchy–Schwarz inequality $\lvert a^\top b \rvert \le \Vert a \Vert \, \Vert b \Vert$'
+    era: '1821–1888'
+    name: 'Named after Augustin-Louis Cauchy (1789–1857) and the German mathematician Hermann Amandus Schwarz (1843–1921). In Russia it is often called the Cauchy–Bunyakovsky–Schwarz inequality, after Viktor Bunyakovsky (1804–1889).'
+    story: 'Cauchy stated the inequality for finite sums in his 1821 textbook *Cours d''analyse*. Bunyakovsky proved the version for integrals in 1859, and Schwarz found the integral form again independently in 1888, so the usual Western name leaves out the first person to prove the integral version. It is the reason the gradient is the direction of steepest ascent: no unit direction can have a slope larger than $\Vert \nabla f \Vert$.'
+  - term: 'Level sets and contour lines'
+    era: '1701; 1774'
+    name: '*Contour* comes via French from the Italian *contornare*, "to draw in outline": a contour line runs around a hill at constant height.'
+    story: 'Lines joining points of equal value appeared first on charts: Edmond Halley''s chart of magnetic compass variation (around 1701) used lines of equal declination, and some sea charts already showed lines of equal depth. On land, Charles Hutton is often credited with an early use of contours while processing the 1774 Schiehallion survey, where they helped him compute the mountain''s volume for an experiment to estimate the density of the Earth. Such maps are exactly the level sets $f(x, y) = c$, crossed at right angles by the gradient.'
+realLife:
+  - icon: '🥾'
+    title: 'Reading a hiking map'
+    text: 'Contour lines are level sets of the height $h(x, y)$, so the steepest way up, $\nabla h$, always crosses them at right angles, and water runs downhill along $-\nabla h$. Contours every 10 m drawn 50 m apart mean $\Vert \nabla h \Vert \approx 10/50 = 0.2$, a 20% slope.'
+  - icon: '🌬️'
+    title: 'Isobars and wind'
+    text: 'On a weather map the isobars are level sets of pressure, and air is pushed by the pressure-gradient force along $-\nabla p$, from high toward low. The Earth''s rotation then turns large-scale winds to blow nearly along the isobars, but tightly packed isobars still mean a large $\Vert \nabla p \Vert$ and strong wind.'
+  - icon: '⚖️'
+    title: 'How sensitive is your BMI?'
+    text: 'BMI $= m/h^2$ is a function of two inputs. For 70 kg and 1.75 m, $\partial\,\mathrm{BMI}/\partial m \approx 0.33$ per kg and $\partial\,\mathrm{BMI}/\partial h \approx -0.26$ per cm, so mismeasuring your height by 1 cm shifts BMI as much as about 0.8 kg of body weight would.'
+  - icon: '💹'
+    title: 'Option traders'' Greeks'
+    text: 'An option''s price $V$ depends on the stock price $S$, the volatility $\sigma$, time and interest rates, and traders manage risk through its partial derivatives: delta $= \partial V/\partial S$, vega $= \partial V/\partial \sigma$, theta $= \partial V/\partial t$. A delta of $0.5$ means a 1-unit rise in the stock adds about $0.5$ to the option''s value, so selling half a share per option held cancels that first-order risk.'
+flashcards:
+  - front: 'Partial derivative $\dfrac{\partial f}{\partial x_i}$'
+    back: 'The ordinary derivative of $f$ with respect to $x_i$ while every other input is held fixed.'
+  - front: 'Gradient $\nabla f(x)$'
+    back: 'The vector of all partials, $\big(\partial f/\partial x_1, \dots, \partial f/\partial x_n\big)$. It lives in input space and has the same shape as $x$.'
+  - front: 'Directional derivative along a unit vector $u$'
+    back: '$D_u f(x) = \nabla f(x)^\top u$: the slope you feel when you walk from $x$ in direction $u$.'
+  - front: 'Direction of steepest ascent and its slope'
+    back: 'Direction $\nabla f / \Vert \nabla f \Vert$, slope $\Vert \nabla f \Vert$. Steepest descent is $-\nabla f$.'
+  - front: 'Gradient vs level sets'
+    back: 'At any point where $\nabla f \neq 0$, the gradient is perpendicular to the level set (contour line) through that point.'
+  - front: 'Critical (stationary) point'
+    back: 'A point where $\nabla f = 0$. It can be a minimum, a maximum or a saddle; the gradient alone cannot tell which.'
+  - front: 'Central-difference estimate of $\partial f / \partial x_i$'
+    back: '$\dfrac{f(x + h e_i) - f(x - h e_i)}{2h}$, with error $O(h^2)$ (forward differences are only $O(h)$).'
+  - front: 'Gradient of the MSE loss $\tfrac1n \Vert Xw - y \Vert^2$'
+    back: '$\tfrac2n X^\top (Xw - y)$.'
+quiz:
+  - q: 'For $f(x, y) = x^2 y^3$, what is $\dfrac{\partial f}{\partial y}$ at $(1, 2)$?'
+    numeric: 12
+    explain: 'Treat $x$ as a constant: $\partial f/\partial y = 3x^2 y^2 = 3 \cdot 1 \cdot 4 = 12$. (The $x$-partial there is $2xy^3 = 16$.)'
+  - q: 'At a point where $\nabla f \neq 0$, the gradient is…'
+    choices: ['tangent to the contour line through the point', 'perpendicular to the contour line through the point', 'always pointing toward the global minimum', 'parallel to the $x$-axis']
+    answer: 1
+    explain: 'Moving along a contour keeps $f$ constant, so the directional derivative along the tangent is $0$, i.e. $\nabla f^\top t = 0$. It points uphill locally, not toward any global optimum.'
+  - q: 'Let $f(x, y) = x^2 + y^2$. What is the directional derivative at $(1, 2)$ in the direction $u = (0.6, 0.8)$?'
+    numeric: 4.4
+    explain: '$\nabla f = (2x, 2y) = (2, 4)$ and $u$ already has length $1$, so $D_u f = 2(0.6) + 4(0.8) = 4.4$.'
+  - q: 'What is the largest possible rate of increase of $f(x, y) = 3x + 4y$ per unit step, from any point?'
+    numeric: 5
+    explain: 'The steepest slope is $\Vert \nabla f \Vert = \Vert (3, 4) \Vert = 5$, reached by stepping in the direction $(0.6, 0.8)$.'
+  - q: 'Assume $\nabla L(w) \neq 0$. Among all small steps $w + \delta$ of the **same length** $\Vert \delta \Vert$, which direction of $\delta$ is guaranteed to decrease a smooth loss $L$ the most (to first order)?'
+    choices: ['$\nabla L(w)$', '$-\mathbf{1}$ (all entries $-1$)', 'any direction orthogonal to $\nabla L(w)$', '$-\nabla L(w)$']
+    answer: 3
+    explain: 'To first order $L(w + \delta) \approx L(w) + \nabla L^\top \delta$, which, for a fixed step length, is most negative when $\delta$ points along $-\nabla L$. Plain gradient descent uses $\delta = -\eta \nabla L$. Moving along $+\nabla L$ increases $L$ fastest, orthogonal directions leave it unchanged to first order, and $-\mathbf{1}$ is only best in the special case where it happens to be parallel to $-\nabla L$.'
+  - q: 'Where is the critical point of $f(x, y) = x^2 + y^2 - 2x + 4y$?'
+    choices: ['$(1, -2)$', '$(-1, 2)$', '$(2, -4)$', '$(0, 0)$']
+    answer: 0
+    explain: '$\nabla f = (2x - 2,\ 2y + 4) = 0$ gives $x = 1$, $y = -2$. Completing the square, $f = (x-1)^2 + (y+2)^2 - 5$, so it is a minimum.'
+  - q: 'The error of the central difference $\frac{f(x+h) - f(x-h)}{2h}$ shrinks like…'
+    choices: ['$h$', '$h^2$', '$h^3$', '$\sqrt h$']
+    answer: 1
+    explain: 'The even-order Taylor terms cancel, leaving an error of $\tfrac{h^2}{6} f^{\prime\prime\prime}(x)$. The one-sided forward difference only reaches $O(h)$.'
+exercises:
+  - id: numerical-gradient
+    title: 'Numerical gradient with central differences'
+    prompt: 'Implement `numerical_gradient(f, x, h=1e-5)` that returns a NumPy array with the same shape as `x` whose $i$-th entry is $\frac{f(x + h e_i) - f(x - h e_i)}{2h}$. `f` takes a 1-D array and returns a float. Do not modify `x` in place.'
+    starter: |
+      import numpy as np
+
+      def numerical_gradient(f, x, h=1e-5):
+          x = np.asarray(x, dtype=float)
+          grad = np.zeros_like(x)
+          # TODO: loop over coordinates, nudge x[i] by +h and -h
+          pass
+
+      f = lambda v: v[0] ** 2 * v[1] + 3 * v[0] * v[1] ** 2 - 2 * v[1]
+      print(numerical_gradient(f, np.array([1.0, 2.0])))  # expect about [16, 11]
+    solution: |
+      import numpy as np
+
+      def numerical_gradient(f, x, h=1e-5):
+          x = np.asarray(x, dtype=float)
+          grad = np.zeros_like(x)
+          for i in range(x.size):
+              e = np.zeros_like(x)
+              e[i] = h
+              grad[i] = (f(x + e) - f(x - e)) / (2 * h)
+          return grad
+
+      f = lambda v: v[0] ** 2 * v[1] + 3 * v[0] * v[1] ** 2 - 2 * v[1]
+      print(numerical_gradient(f, np.array([1.0, 2.0])))  # expect about [16, 11]
+    test: |
+      import numpy as np
+      f = lambda v: v[0] ** 2 * v[1] + 3 * v[0] * v[1] ** 2 - 2 * v[1]
+      x = np.array([1.0, 2.0])
+      g = numerical_gradient(f, x)
+      assert g is not None and np.shape(g) == (2,), "return an array with the same shape as x"
+      assert np.allclose(g, [16.0, 11.0], atol=1e-6), f"expected [16, 11], got {g}"
+      assert np.allclose(x, [1.0, 2.0]), "do not modify x in place"
+      rng = np.random.default_rng(0)
+      A = rng.normal(size=(4, 4)); A = A + A.T
+      b = rng.normal(size=4)
+      q = lambda v: 0.5 * v @ A @ v + b @ v
+      x0 = rng.normal(size=4)
+      assert np.allclose(numerical_gradient(q, x0), A @ x0 + b, atol=1e-6), "gradient of 0.5 x^T A x + b^T x should be A x + b"
+  - id: mse-gradient
+    title: 'Analytic gradient of the MSE loss, checked numerically'
+    prompt: 'Implement `mse_loss_and_grad(w, X, y)` returning `(loss, grad)` for $L(w) = \frac1n \Vert Xw - y \Vert^2$, where `X` has shape `(n, d)`. Use the formula $\nabla L = \frac2n X^\top (Xw - y)$, not finite differences.'
+    starter: |
+      import numpy as np
+
+      def mse_loss_and_grad(w, X, y):
+          # TODO: residual r = X w - y, loss = mean(r**2), grad = (2/n) X^T r
+          pass
+    solution: |
+      import numpy as np
+
+      def mse_loss_and_grad(w, X, y):
+          n = X.shape[0]
+          r = X @ w - y
+          loss = float(r @ r / n)
+          grad = 2.0 / n * (X.T @ r)
+          return loss, grad
+    test: |
+      import numpy as np
+      X = np.array([[1.0, 1.0], [1.0, 2.0], [1.0, 3.0]])
+      y = np.array([1.0, 2.0, 2.0])
+      out = mse_loss_and_grad(np.array([0.0, 1.0]), X, y)
+      assert out is not None, "return (loss, grad)"
+      loss, grad = out
+      assert abs(loss - 1 / 3) < 1e-12, f"loss at w=(0,1) should be 1/3, got {loss}"
+      assert np.allclose(grad, [2 / 3, 2.0]), f"gradient at w=(0,1) should be [2/3, 2], got {grad}"
+      rng = np.random.default_rng(0)
+      X = rng.normal(size=(20, 3)); y = rng.normal(size=20); w = rng.normal(size=3)
+      _, g = mse_loss_and_grad(w, X, y)
+      h = 1e-6
+      num = np.array([(mse_loss_and_grad(w + h * e, X, y)[0] - mse_loss_and_grad(w - h * e, X, y)[0]) / (2 * h) for e in np.eye(3)])
+      assert np.allclose(g, num, atol=1e-6), "analytic gradient disagrees with the finite-difference check"
+---
+
+## The big picture
+
+A neural network's loss depends on millions of numbers at once. To improve it you need to know, for every single parameter, "if I nudge this one a little, does the loss go up or down, and by how much?" That is exactly what a **partial derivative** answers, and stacking all of them gives the **gradient**: one vector that summarizes the local slope in every direction.
+
+Picture the loss as a landscape over parameter space. The gradient is an arrow on the ground that points straight uphill, its length is how steep the hill is, and it always crosses the contour lines at a right angle. Training is, to first order, just repeatedly stepping the other way.
+
+## Recap
+
+**Partial derivatives.** For $f(x_1, \dots, x_n)$, freeze every input except $x_i$ and take an ordinary derivative:
+
+$$
+\frac{\partial f}{\partial x_i}(x) = \lim_{h \to 0} \frac{f(x + h e_i) - f(x)}{h},
+$$
+
+where $e_i$ is the $i$-th standard basis vector. All the single-variable rules (product, quotient, chain) apply unchanged; the other variables just behave like constants.
+
+<KeyIdea title="The gradient">
+The **gradient** collects all partials into one vector in input space:
+
+$$
+\nabla f(x) = \left( \frac{\partial f}{\partial x_1}, \dots, \frac{\partial f}{\partial x_n} \right).
+$$
+
+For a differentiable $f$, the slope in any unit direction $u$ is the **directional derivative**
+
+$$
+D_u f(x) = \nabla f(x)^\top u = \Vert \nabla f(x) \Vert \cos\theta ,
+$$
+
+where $\theta$ is the angle between $u$ and $\nabla f$. So $\nabla f$ points in the direction of **steepest ascent**, its length is that steepest slope, and $-\nabla f$ is the direction of steepest descent.
+</KeyIdea>
+
+**Level sets and contour plots.** A level set is $\lbrace x : f(x) = c \rbrace$; in 2D these are the contour lines of a contour plot. Walking along a contour does not change $f$, so the directional derivative along the contour's tangent is zero. Therefore:
+
+<KeyIdea title="Gradient is orthogonal to level sets">
+Wherever $\nabla f(x) \neq 0$, the gradient is perpendicular to the level set through $x$. Densely packed contours mean a large $\Vert \nabla f \Vert$ (steep terrain); widely spaced contours mean a gentle slope.
+</KeyIdea>
+
+**Critical points.** A point with $\nabla f(x) = 0$ is a critical (stationary) point. Every interior minimum or maximum of a differentiable function is one, but so is a **saddle**, like the origin for $f(x, y) = x^2 - y^2$. Telling them apart needs second derivatives (the Hessian, covered in the Jacobians, Hessians and Taylor topic).
+
+**Facts worth memorizing**
+
+| Function of $x \in \mathbb{R}^n$ | Gradient |
+|---|---|
+| $a^\top x$ | $a$ |
+| $\Vert x \Vert^2 = x^\top x$ | $2x$ |
+| $x^\top A x$ | $(A + A^\top)x$, which is $2Ax$ if $A$ is symmetric |
+| $\Vert Ax - b \Vert^2$ | $2A^\top (Ax - b)$ |
+| $g(a^\top x)$ for scalar $g$ | $g^\prime(a^\top x)\, a$ |
+
+<Pitfall title="Having partial derivatives is not the same as being differentiable">
+The function $f(x, y) = \frac{xy}{x^2 + y^2}$ (with $f(0,0) = 0$) has both partials equal to $0$ at the origin, because it is identically $0$ on both axes. Yet along the diagonal $y = x$ it equals $\tfrac12$ everywhere except the origin, so it is not even continuous there. The formula $D_u f = \nabla f^\top u$ needs genuine differentiability, which is guaranteed if the partials exist and are continuous near the point. Every smooth loss you meet in practice is fine; ReLU kinks are the usual exception, handled by picking a subgradient.
+</Pitfall>
+
+<Pitfall title="Forgetting to normalize the direction">
+$\nabla f^\top v$ is the slope per unit step only if $\Vert v \Vert = 1$. With $v = (3, 4)$ you would get five times the true slope. Divide by $\Vert v \Vert$ first.
+</Pitfall>
+
+## Worked examples
+
+<Example title="Partials and gradient at a point">
+Let $f(x, y) = x^2 y + 3xy^2 - 2y$. Treating the other variable as a constant:
+
+$$
+\frac{\partial f}{\partial x} = 2xy + 3y^2, \qquad \frac{\partial f}{\partial y} = x^2 + 6xy - 2 .
+$$
+
+At $(1, 2)$: $\partial f/\partial x = 4 + 12 = 16$ and $\partial f/\partial y = 1 + 12 - 2 = 11$, so $\nabla f(1, 2) = (16, 11)$. Locally, a small step $\delta$ changes $f$ by about $16\,\delta_x + 11\,\delta_y$.
+</Example>
+
+<Example title="Directional derivative, steepest ascent and a tangent to a contour">
+Let $f(x, y) = x^2 + 3y^2$ at the point $(1, 1)$. Then $\nabla f = (2x, 6y) = (2, 6)$.
+
+- **Toward $(3, 4)$:** normalize to $u = (0.6, 0.8)$. Then $D_u f = 2(0.6) + 6(0.8) = 6$.
+- **Steepest ascent:** direction $(2, 6)/\sqrt{40}$ with slope $\Vert \nabla f \Vert = \sqrt{40} = 2\sqrt{10} \approx 6.32$. No direction beats it, and $6 \le 6.32$ as it should.
+- **Along the contour:** the contour through $(1,1)$ is the ellipse $x^2 + 3y^2 = 4$. The direction $t = (3, -1)$ satisfies $\nabla f^\top t = 6 - 6 = 0$, so it is tangent to the ellipse and $f$ does not change to first order along it.
+</Example>
+
+<Example title="The gradient of a linear-regression loss">
+Take $L(w) = \frac1n \Vert Xw - y \Vert^2$ with
+
+$$
+X = \begin{bmatrix} 1 & 1 \\ 1 & 2 \\ 1 & 3 \end{bmatrix}, \quad y = \begin{bmatrix} 1 \\ 2 \\ 2 \end{bmatrix}, \quad w = \begin{bmatrix} 0 \\ 1 \end{bmatrix}.
+$$
+
+The residual is $r = Xw - y = (1, 2, 3) - (1, 2, 2) = (0, 0, 1)$, so $L = \tfrac13$. Using the table, $\nabla L = \tfrac2n X^\top r = \tfrac23 (1, 3) = (\tfrac23, 2)$.
+
+Both entries are positive, so decreasing both the intercept and the slope lowers the loss. That matches the picture: the line $\hat y = x$ overshoots the last point. A finite-difference check with $h = 10^{-6}$ reproduces $(0.6667, 2.0000)$.
+</Example>
+
+## Where it shows up in ML
+
+<MLConnection>
+- **Gradient descent** is literally $w \leftarrow w - \eta \nabla L(w)$: step in the direction of steepest descent with step size $\eta$. Every optimizer you use (SGD, momentum, Adam) is built on the gradient.
+- **Loss landscapes** are visualized with contour plots of the loss over two parameter directions. Long, thin elliptical contours mean the gradient points mostly across the valley rather than along it, which causes the familiar zig-zag of plain gradient descent.
+- **Gradient checking**: before trusting a hand-written backward pass, compare it against central differences on a few random inputs. A relative error around $10^{-7}$ or smaller in double precision is a pass; around $10^{-2}$ means a bug.
+- **Saliency maps** take the gradient of a class score with respect to the input pixels: large entries mark the pixels the prediction is most sensitive to. Adversarial examples (e.g. the fast gradient sign method) nudge the input along the sign of the gradient of the *loss* with respect to the input.
+- **Stopping criteria**: a near-zero gradient norm signals a critical point, but in deep nets that might be a saddle or a flat plateau, not a minimum.
+</MLConnection>
+
+## Going deeper
+
+<DeepDive title="Why the gradient is the steepest direction and is orthogonal to contours">
+**Steepest ascent.** For a differentiable $f$, $f(x + t u) = f(x) + t\, \nabla f(x)^\top u + o(t)$, so the initial slope along a unit vector $u$ is $\nabla f(x)^\top u$. Because $\lvert a^\top b \rvert \le \Vert a \Vert \, \Vert b \Vert$ for any two vectors (the angle between them has $\lvert \cos\theta \rvert \le 1$),
+
+$$
+-\Vert \nabla f(x) \Vert \le \nabla f(x)^\top u \le \Vert \nabla f(x) \Vert ,
+$$
+
+with the upper bound reached exactly when $u = \nabla f / \Vert \nabla f \Vert$ and the lower bound when $u$ points the opposite way.
+
+**Orthogonality.** Let $\gamma(t)$ be any smooth curve that stays inside a level set, $f(\gamma(t)) = c$, with $\gamma(0) = x$. Differentiate both sides using the chain rule:
+
+$$
+0 = \frac{d}{dt} f(\gamma(t)) \Big|_{t=0} = \nabla f(x)^\top \gamma^\prime(0).
+$$
+
+Since $\gamma^\prime(0)$ can be any tangent direction of the level set, the gradient is perpendicular to all of them.
+</DeepDive>
+
+<DeepDive title="Finite differences: why central, and how to pick h">
+Taylor-expand in one coordinate: $f(x \pm h) = f(x) \pm h f^\prime + \tfrac{h^2}{2} f^{\prime\prime} \pm \tfrac{h^3}{6} f^{\prime\prime\prime} + \dots$
+
+- Forward difference: $\frac{f(x+h) - f(x)}{h} = f^\prime + \tfrac h2 f^{\prime\prime} + \dots$, an $O(h)$ error.
+- Central difference: subtracting the two expansions cancels the even terms, so $\frac{f(x+h) - f(x-h)}{2h} = f^\prime + \tfrac{h^2}{6} f^{\prime\prime\prime} + \dots$, an $O(h^2)$ error.
+
+But you cannot shrink $h$ forever. Each evaluation of $f$ carries rounding error of size about $\epsilon \lvert f \rvert$ with machine epsilon $\epsilon \approx 2.2 \times 10^{-16}$ in float64, and dividing by $2h$ amplifies it to about $\epsilon / h$. Balancing $h^2$ against $\epsilon / h$ gives an optimal $h$ of order $\epsilon^{1/3} \approx 10^{-5}$ to $10^{-6}$.
+
+For $f = \sin$ at $x = 1$ the central-difference error is about $9 \times 10^{-6}$ at $h = 10^{-2}$, about $10^{-11}$ at $h = 10^{-5}$, but grows back to about $10^{-5}$ at $h = 10^{-12}$ as rounding error takes over. This is also why gradient checks should run in float64, not float32.
+</DeepDive>
+
+## Practice problems
+
+<Problem level="warm-up">
+Find both partial derivatives of $f(x, y) = e^{xy} + \sin x$.
+
+<Hint>When differentiating in $x$, $y$ is a constant, so $e^{xy}$ behaves like $e^{cx}$.</Hint>
+<Solution>
+$\dfrac{\partial f}{\partial x} = y\, e^{xy} + \cos x$ and $\dfrac{\partial f}{\partial y} = x\, e^{xy}$.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Let $f(x, y, z) = x^2 y + y z^3$. At the point $(1, -1, 2)$ find (a) $\nabla f$, (b) the directional derivative toward $v = (2, 1, 2)$, and (c) the unit direction of steepest descent.
+
+<Hint>Normalize $v$ first: $\Vert v \Vert = 3$.</Hint>
+<Solution>
+(a) $\nabla f = (2xy,\ x^2 + z^3,\ 3yz^2) = (-2,\ 9,\ -12)$.
+
+(b) $u = v/3 = (\tfrac23, \tfrac13, \tfrac23)$, so $D_u f = \tfrac{-4 + 9 - 24}{3} = -\tfrac{19}{3} \approx -6.33$. The function decreases in that direction.
+
+(c) $-\nabla f / \Vert \nabla f \Vert = (2, -9, 12)/\sqrt{229}$, since $4 + 81 + 144 = 229$. The steepest descent rate is $\sqrt{229} \approx 15.1$.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Find the equation of the tangent line to the ellipse $x^2 + 4y^2 = 8$ at the point $(2, 1)$, using a gradient.
+
+<Hint>The ellipse is a level set of $g(x, y) = x^2 + 4y^2$, so $\nabla g$ is a normal vector of the tangent line.</Hint>
+<Solution>
+$\nabla g = (2x, 8y) = (4, 8)$ at $(2, 1)$. The tangent line is the set of points whose offset from $(2,1)$ is orthogonal to the normal:
+
+$$
+4(x - 2) + 8(y - 1) = 0 \iff x + 2y = 4 .
+$$
+
+Check: $(2, 1)$ satisfies it, and its direction $(2, -1)$ is orthogonal to $(4, 8)$.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+For logistic regression with one example $(x, y)$, $y \in \lbrace 0, 1 \rbrace$, the loss is $L(w) = -y \log \sigma(z) - (1 - y)\log(1 - \sigma(z))$ with $z = w^\top x$ and $\sigma^\prime = \sigma(1 - \sigma)$. Show that $\nabla_w L = (\sigma(z) - y)\, x$, then evaluate it for $w = (1, -1)$, $x = (2, 1)$, $y = 1$.
+
+<Hint>First find $dL/dz$, then use the last row of the facts table: the gradient of $g(w^\top x)$ is $g^\prime(w^\top x)\, x$.</Hint>
+<Solution>
+$\dfrac{dL}{dz} = -y \dfrac{\sigma(1-\sigma)}{\sigma} + (1-y)\dfrac{\sigma(1-\sigma)}{1-\sigma} = -y(1-\sigma) + (1-y)\sigma = \sigma - y$, so $\nabla_w L = (\sigma(z) - y)\, x$.
+
+Here $z = 2 - 1 = 1$, $\sigma(1) \approx 0.7311$, so $\nabla_w L \approx (0.7311 - 1)(2, 1) = (-0.538, -0.269)$. Gradient descent would increase both weights, pushing $\sigma(z)$ toward the label $1$.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Find the critical point of $f(x, y) = x^2 + xy + y^2 - 3x$ and the value of $f$ there.
+
+<Solution>
+$\nabla f = (2x + y - 3,\ x + 2y) = 0$. The second equation gives $x = -2y$; substituting, $-4y + y - 3 = 0$, so $y = -1$ and $x = 2$. Then $f(2, -1) = 4 - 2 + 1 - 6 = -3$. (It is a minimum, because the quadratic part $x^2 + xy + y^2$ is positive for every nonzero $(x, y)$.)
+</Solution>
+</Problem>
+
+<Problem level="challenge">
+Ridge regression minimizes $L(w) = \tfrac12 \Vert Xw - y \Vert^2 + \tfrac{\lambda}{2} \Vert w \Vert^2$ with $\lambda > 0$. Derive $\nabla L$ by writing the loss with explicit sums and differentiating with respect to a single $w_k$. Then solve $\nabla L = 0$ and explain why the solution always exists.
+
+<Hint>Write $(Xw)_i = \sum_j X_{ij} w_j$, so $\partial (Xw)_i / \partial w_k = X_{ik}$.</Hint>
+<Solution>
+$L = \tfrac12 \sum_i \big( \sum_j X_{ij} w_j - y_i \big)^2 + \tfrac{\lambda}{2} \sum_j w_j^2$. Differentiating,
+
+$$
+\frac{\partial L}{\partial w_k} = \sum_i r_i X_{ik} + \lambda w_k, \qquad r = Xw - y,
+$$
+
+which in vector form is $\nabla L = X^\top (Xw - y) + \lambda w$. Setting it to zero gives the regularized normal equations
+
+$$
+(X^\top X + \lambda I)\, w = X^\top y .
+$$
+
+For any nonzero $v$, $v^\top (X^\top X + \lambda I) v = \Vert Xv \Vert^2 + \lambda \Vert v \Vert^2 > 0$, so the matrix is positive definite and therefore invertible: there is exactly one solution $w = (X^\top X + \lambda I)^{-1} X^\top y$, even when $X^\top X$ itself is singular.
+</Solution>
+</Problem>

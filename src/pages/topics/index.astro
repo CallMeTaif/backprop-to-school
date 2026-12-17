@@ -1,0 +1,61 @@
+---
+import Base from '../../layouts/Base.astro';
+import TopicCard from '../../components/TopicCard.astro';
+import { getTopics, groupByTier } from '../../lib/topics';
+const topics = await getTopics();
+const tiers = groupByTier(topics);
+---
+<Base title="All topics" description="Every topic in the curriculum, from foundations to next-level ML math.">
+  <div class="container">
+    <h1 style="margin-top:2.5rem">All topics</h1>
+    <p class="muted">{topics.length} topics in three tiers. Go in order, or jump to whatever is rustiest.</p>
+    <div class="row" style="margin:1rem 0 0.5rem">
+      <input id="search" class="numeric-in" style="width:min(340px,100%)" type="search" placeholder="Search topics… (e.g. gradient, Bayes)" />
+      <span class="spacer"></span>
+      <div class="row" id="filters">
+        <button class="btn small primary" data-f="all">All</button>
+        <button class="btn small" data-f="not-started">Not started</button>
+        <button class="btn small" data-f="learning">In progress</button>
+        <button class="btn small" data-f="done">Done</button>
+      </div>
+    </div>
+    {tiers.map(({ tier, meta, areas }) => (
+      <section class={`tier-band ${tier}`} id={tier} data-tier-section>
+        <span class={`pill ${tier}`}>{meta.tagline}</span>
+        <h2>{meta.label}</h2>
+        <p class="muted" style="margin-top:0">{meta.blurb}</p>
+        {areas.map((a) => (
+          <div data-area-section>
+            <div class="area-title">{a.area}</div>
+            <div class="grid">{a.topics.map((t) => <TopicCard topic={t} n={t.data.order} />)}</div>
+          </div>
+        ))}
+      </section>
+    ))}
+    <p class="muted center hidden" id="empty">No topics match. Try another filter.</p>
+  </div>
+</Base>
+<script>
+  import { load, topicStatus } from '../../scripts/store';
+  let filter = 'all';
+  const search = document.getElementById('search') as HTMLInputElement;
+  function apply() {
+    const p = load();
+    const q = search.value.trim().toLowerCase();
+    let shown = 0;
+    document.querySelectorAll<HTMLElement>('[data-filter-item]').forEach((el) => {
+      const ok = (filter === 'all' || topicStatus(p, el.dataset.slug!) === filter) && (!q || el.dataset.search!.includes(q));
+      el.classList.toggle('hidden', !ok);
+      if (ok) shown++;
+    });
+    document.querySelectorAll<HTMLElement>('[data-area-section]').forEach((s) => s.classList.toggle('hidden', !s.querySelector('[data-filter-item]:not(.hidden)')));
+    document.querySelectorAll<HTMLElement>('[data-tier-section]').forEach((s) => s.classList.toggle('hidden', !s.querySelector('[data-filter-item]:not(.hidden)')));
+    document.getElementById('empty')!.classList.toggle('hidden', shown > 0);
+  }
+  document.querySelectorAll<HTMLButtonElement>('#filters [data-f]').forEach((b) => b.addEventListener('click', () => {
+    filter = b.dataset.f!;
+    document.querySelectorAll('#filters [data-f]').forEach((x) => x.classList.toggle('primary', x === b));
+    apply();
+  }));
+  search.addEventListener('input', apply);
+</script>

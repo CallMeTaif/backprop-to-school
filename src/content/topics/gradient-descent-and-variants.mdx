@@ -1,0 +1,407 @@
+---
+title: 'Gradient Descent & Its Variants'
+tier: core
+area: 'Optimization'
+order: 28
+summary: 'Step downhill, pick the step size wisely, and add noise, momentum and per-coordinate scaling: the math behind SGD, Adam and every learning-rate schedule.'
+minutes: 55
+prerequisites: [partial-derivatives-and-gradients, eigenvalues-and-eigenvectors, convexity]
+origins:
+  - term: 'Gradient descent'
+    era: '1847'
+    name: '"Gradient" comes from Latin *gradiens*, "stepping, walking" (from *gradi*), the same root as "grade" for the steepness of a road. It is also called the method of **steepest descent**.'
+    story: 'Augustin-Louis Cauchy (1789–1857) proposed the method in a short 1847 note, as a general way to solve the systems of equations that arise in computing the orbits of celestial bodies: minimize a sum of squared residuals by repeatedly stepping against its gradient. Jacques Hadamard proposed a similar method independently in 1907. Haskell Curry gave one of the first convergence analyses for nonlinear problems in 1944.'
+  - term: 'Condition number $\kappa$'
+    era: '1948'
+    name: 'Alan Turing (1912–1954) coined the term "condition number" in his 1948 paper "Rounding-off errors in matrix processes"; a problem is "ill-conditioned" when $\kappa$ is large.'
+    story: 'Just after the war, Turing and others, including John von Neumann and Herman Goldstine, were asking whether the new electronic computers could solve large linear systems accurately despite rounding errors. Turing defined numbers measuring how much a matrix can amplify small errors, close to today''s $\kappa(A) = \lVert A \rVert \lVert A^{-1} \rVert$. The same ratio of extreme curvatures turns out to govern how slowly gradient descent converges.'
+  - term: 'Stochastic gradient descent'
+    era: '1951'
+    name: '"Stochastic" comes from Greek *stokhastikos*, "skilful at aiming or guessing" (from *stokhos*, a target). The method grew out of **stochastic approximation**.'
+    story: 'Herbert Robbins and Sutton Monro showed in 1951 how to find the root of a function that can only be measured with noise, using steps $\eta_t$ with $\sum_t \eta_t = \infty$ and $\sum_t \eta_t^2 < \infty$, exactly the conditions quoted in this lesson. Jack Kiefer and Jacob Wolfowitz adapted it to finding a maximum in 1952. Noisy-gradient updates soon appeared in learning machines too, such as the Widrow–Hoff LMS rule of 1960 that still runs in echo cancellers.'
+  - term: 'Momentum and Nesterov acceleration'
+    era: '1964–1983'
+    name: 'The "heavy ball" method is due to Boris Polyak (1935–2023), named for its physics analogy of a ball rolling with friction. Nesterov''s method is named after Yurii Nesterov (born 1956).'
+    story: 'Polyak introduced the heavy-ball method in 1964 and showed that on quadratics it improves the dependence on the condition number from $\kappa$ to $\sqrt\kappa$. In 1983 Nesterov found a look-ahead variant with a provably optimal $O(1/k^2)$ rate for all smooth convex functions, a rate no first-order method can beat in general. Momentum was popularized in neural-network training by the 1986 backpropagation paper of Rumelhart, Hinton and Williams.'
+  - term: 'AdaGrad, RMSProp and Adam'
+    era: '2011–2015'
+    name: 'AdaGrad is short for "adaptive gradient". Adam is not an acronym in capitals but a contraction of "adaptive moment estimation", for its running estimates of the first and second moments of the gradient.'
+    story: 'John Duchi, Elad Hazan and Yoram Singer introduced AdaGrad in 2011 to give rare but informative features larger steps. Geoffrey Hinton proposed RMSProp in a 2012 online course lecture, never as a paper, to stop AdaGrad''s steps from shrinking to nothing. Diederik Kingma and Jimmy Ba combined RMSProp-style scaling with momentum and bias correction in Adam (posted 2014, published 2015), and Ilya Loshchilov and Frank Hutter later proposed AdamW''s decoupled weight decay.'
+  - term: 'Cosine learning-rate schedule'
+    era: '2016'
+    name: 'Named for the half-cosine curve the learning rate follows from its maximum to its minimum.'
+    story: 'Ilya Loshchilov and Frank Hutter introduced cosine annealing in their 2016 paper on SGDR (stochastic gradient descent with warm restarts), where the rate repeatedly decays along a cosine and then jumps back up. The restarts are often dropped today, but a single cosine decay after a linear warmup became a standard recipe for training large models. "Annealing" is borrowed from metallurgy, where metal is cooled slowly to settle into a low-energy state.'
+realLife:
+  - icon: '📷'
+    title: 'Camera autofocus that hunts'
+    text: 'Contrast-detection autofocus moves the lens a little, measures how sharp the image got, and keeps stepping in the direction that increases sharpness: gradient ascent on a sharpness score. It only knows it passed the peak by overshooting it, which is the back-and-forth "hunting" you see, especially in low light.'
+  - icon: '📞'
+    title: 'Echo cancellation on calls'
+    text: 'On speakerphone, your phone subtracts a filtered copy of the far-end voice from your microphone signal. The filter weights adapt with the LMS rule (or a normalized variant) $w \leftarrow w + \mu\, e\, x$, which is stochastic gradient descent on the squared echo error $e^2$, and like GD it diverges if the step $\mu$ is too large.'
+  - icon: '🚿'
+    title: 'Getting the shower right'
+    text: 'Turning the tap by an amount proportional to how wrong the temperature feels is gradient descent with step size $\eta$. Crank it too hard and you swing hot, cold, hot, just like GD with $\eta$ above $2/L$; small, patient turns converge.'
+  - icon: '⚽'
+    title: 'A ball rolling into a valley'
+    text: 'Heavy-ball momentum is the physics of a ball with friction: velocity is kept from step to step and nudged by the slope. With $\beta = 0.9$, a steady slope builds speed up to $1/(1 - \beta) = 10$ times a single gradient step, while the friction stops it rolling back and forth forever.'
+flashcards:
+  - front: 'The gradient descent update'
+    back: '$x_{k+1} = x_k - \eta \nabla f(x_k)$, with learning rate (step size) $\eta > 0$.'
+  - front: 'Stability condition for GD on an $L$-smooth function (or a quadratic with $\lambda_{\max} = L$)'
+    back: '$0 < \eta < 2/L$. On a quadratic, $\eta > 2/\lambda_{\max}$ makes the iterates blow up along the top eigenvector.'
+  - front: 'Best constant-step rate of GD on a quadratic with condition number $\kappa = L/\mu$'
+    back: 'With $\eta = 2/(\mu + L)$ the error shrinks by $\frac{\kappa - 1}{\kappa + 1}$ per step. Large $\kappa$ means slow, zig-zagging progress.'
+  - front: 'Why is the mini-batch gradient a sensible substitute for the full gradient?'
+    back: 'It is an **unbiased** estimate: $\mathbb{E}[\hat g] = \nabla f$. With i.i.d. sampling its variance falls like $1/B$ for batch size $B$.'
+  - front: 'Momentum (heavy ball) update'
+    back: '$v_{k+1} = \beta v_k + \nabla f(x_k)$, $\;x_{k+1} = x_k - \eta v_{k+1}$. On a constant gradient the step grows to $\eta g/(1-\beta)$, i.e. $10\times$ for $\beta = 0.9$.'
+  - front: 'Adam update (all operations elementwise)'
+    back: '$m_t = \beta_1 m_{t-1} + (1-\beta_1) g_t$, $v_t = \beta_2 v_{t-1} + (1-\beta_2) g_t^2$, $\hat m_t = m_t/(1-\beta_1^t)$, $\hat v_t = v_t/(1-\beta_2^t)$, $x_t = x_{t-1} - \eta\, \hat m_t / (\sqrt{\hat v_t} + \epsilon)$.'
+  - front: 'What does Adam''s bias correction fix?'
+    back: '$m$ and $v$ start at $0$, so early averages are biased toward $0$ by the factor $1 - \beta^t$. Dividing by $1 - \beta^t$ removes that bias.'
+  - front: 'Cosine learning-rate schedule'
+    back: '$\eta_t = \eta_{\min} + \tfrac12(\eta_{\max} - \eta_{\min})\big(1 + \cos(\pi t / T)\big)$, usually after a linear warmup.'
+quiz:
+  - q: 'Gradient descent on $f(x) = 5x^2$ converges for every start point exactly when $0 < \eta < c$. What is $c$?'
+    numeric: 0.2
+    explain: '$f''''(x) = 10$, so $L = 10$ and the update is $x_{k+1} = (1 - 10\eta) x_k$. You need $\lvert 1 - 10\eta \rvert < 1$, i.e. $\eta < 2/10 = 0.2$.'
+  - q: 'A quadratic has Hessian eigenvalues $1$ and $100$. With the best constant learning rate, by what factor does the error of plain GD shrink per step? (3 decimals)'
+    numeric: 0.980
+    tol: 0.001
+    explain: '$\kappa = 100$, so the rate is $(\kappa - 1)/(\kappa + 1) = 99/101 \approx 0.980$. You need roughly $350$ steps per factor $10^3$ of error reduction.'
+  - q: 'You sample a mini-batch of size $B$ uniformly with replacement and average the per-example gradients. Which statement is true?'
+    choices: ['The estimate is biased, but the bias shrinks like $1/B$', 'The estimate is unbiased and its variance shrinks like $1/B$', 'The estimate is unbiased and its variance shrinks like $1/B^2$', 'The estimate is unbiased only when $B$ equals the dataset size']
+    answer: 1
+    explain: 'Each sampled gradient has expectation $\nabla f$, so the average does too. Averaging $B$ independent copies divides the variance by $B$ (the standard deviation by $\sqrt B$).'
+  - q: 'Heavy-ball momentum $v \leftarrow \beta v + g$, $x \leftarrow x - \eta v$ with $\beta = 0.9$ sees the same gradient $g$ for a long time. Its step approaches $c \cdot \eta g$. What is $c$?'
+    numeric: 10
+    explain: 'The fixed point of $v = \beta v + g$ is $v = g/(1 - \beta) = 10g$. This is why switching momentum on often needs a smaller $\eta$.'
+  - q: 'Adam with $\beta_1 = 0.9$, $\beta_2 = 0.999$ and tiny $\epsilon$ takes its very first step. What is the size of the update to a coordinate whose gradient is $g_1 \neq 0$?'
+    choices: ['$\eta\, g_1$', '$\eta\, g_1^2$', '$\eta$ (times the sign of $g_1$)', '$0.1\,\eta$']
+    answer: 2
+    explain: 'After bias correction $\hat m_1 = g_1$ and $\hat v_1 = g_1^2$, so the step is $\eta\, g_1/\lvert g_1 \rvert = \eta\,\mathrm{sign}(g_1)$. Adam''s steps have roughly the size $\eta$ regardless of the gradient''s scale.'
+  - q: 'A cosine schedule decays from $\eta_{\max} = 0.1$ to $\eta_{\min} = 0$ over $T = 100$ steps. What is the learning rate at $t = 50$?'
+    choices: ['$0.1$', '$0.0707$', '$0.025$', '$0.05$']
+    answer: 3
+    explain: '$\eta_{50} = \tfrac12 \cdot 0.1 \cdot (1 + \cos(\pi/2)) = 0.05$. Halfway through, a cosine schedule sits exactly halfway between its endpoints.'
+exercises:
+  - id: gd-on-a-quadratic
+    title: 'Gradient descent on a quadratic'
+    prompt: 'Implement `gd_quadratic(A, b, x0, lr, n_steps)` that runs `n_steps` of gradient descent on $f(x) = \tfrac12 x^\top A x - b^\top x$ (gradient $Ax - b$) from `x0` and returns the final `x`. The tests check convergence to $A^{-1}b$ for $\eta = 1/L$ and divergence for $\eta$ above $2/L$.'
+    starter: |
+      import numpy as np
+
+      def gd_quadratic(A, b, x0, lr, n_steps):
+          x = np.array(x0, dtype=float)
+          # TODO: repeat x <- x - lr * gradient
+          pass
+    solution: |
+      import numpy as np
+
+      def gd_quadratic(A, b, x0, lr, n_steps):
+          x = np.array(x0, dtype=float)
+          for _ in range(n_steps):
+              x = x - lr * (A @ x - b)
+          return x
+    test: |
+      import numpy as np
+      A = np.array([[3.0, 1.0], [1.0, 2.0]])
+      b = np.array([1.0, -1.0])
+      x_star = np.linalg.solve(A, b)
+      L = np.linalg.eigvalsh(A).max()
+      x1 = gd_quadratic(A, b, np.array([1.0, 1.0]), 0.1, 1)
+      assert np.allclose(x1, [0.7, 0.6]), f"one step from (1, 1) with lr=0.1 should give (0.7, 0.6), got {x1}"
+      x = gd_quadratic(A, b, np.zeros(2), 1.0 / L, 200)
+      assert np.allclose(x, x_star, atol=1e-8), f"with lr = 1/L you should converge to {x_star}, got {x}"
+      x_bad = gd_quadratic(A, b, np.zeros(2), 2.2 / L, 200)
+      assert np.linalg.norm(x_bad - x_star) > 1e3, "with lr = 2.2/L the iterates should diverge"
+  - id: adam-linear-regression
+    title: 'Adam from scratch'
+    prompt: 'Implement `adam(grad_fn, x0, lr=0.01, beta1=0.9, beta2=0.999, eps=1e-8, n_steps=1000)` that runs Adam **with bias correction** and returns the final parameters. `grad_fn(x)` returns the gradient at `x`. The tests use it on mean-squared-error linear regression and also check the very first step.'
+    starter: |
+      import numpy as np
+
+      def adam(grad_fn, x0, lr=0.01, beta1=0.9, beta2=0.999, eps=1e-8, n_steps=1000):
+          x = np.array(x0, dtype=float)
+          m = np.zeros_like(x)
+          v = np.zeros_like(x)
+          # TODO: for t = 1..n_steps update m, v, bias-correct them, then step
+          pass
+    solution: |
+      import numpy as np
+
+      def adam(grad_fn, x0, lr=0.01, beta1=0.9, beta2=0.999, eps=1e-8, n_steps=1000):
+          x = np.array(x0, dtype=float)
+          m = np.zeros_like(x)
+          v = np.zeros_like(x)
+          for t in range(1, n_steps + 1):
+              g = grad_fn(x)
+              m = beta1 * m + (1 - beta1) * g
+              v = beta2 * v + (1 - beta2) * g ** 2
+              m_hat = m / (1 - beta1 ** t)
+              v_hat = v / (1 - beta2 ** t)
+              x = x - lr * m_hat / (np.sqrt(v_hat) + eps)
+          return x
+    test: |
+      import numpy as np
+      rng = np.random.default_rng(0)
+      X = rng.normal(size=(100, 3))
+      y = X @ np.array([2.0, -1.0, 0.5]) + 0.1 * rng.normal(size=100)
+      w_ls = np.linalg.lstsq(X, y, rcond=None)[0]
+      grad = lambda w: X.T @ (X @ w - y) / len(y)
+      w1 = adam(grad, np.zeros(3), lr=0.1, n_steps=1)
+      expected = -0.1 * np.sign(grad(np.zeros(3)))
+      assert np.allclose(w1, expected, atol=1e-6), f"with bias correction the first step should be -lr*sign(g) = {expected}, got {w1}"
+      w = adam(grad, np.zeros(3), lr=0.01, n_steps=3000)
+      assert np.allclose(w, w_ls, atol=1e-4), f"Adam should reach the least-squares solution {w_ls}, got {w}"
+---
+
+## The big picture
+
+Training a model means minimizing a loss $f(\theta)$ over millions of parameters, with no formula for the minimum. Gradient descent does the obvious thing: the gradient points uphill, so take a small step the other way and repeat. Almost every optimizer you have used (SGD, momentum, RMSProp, Adam, AdamW) is this same loop with three upgrades: **use a cheap noisy gradient** from a mini-batch, **remember past gradients** (momentum), and **rescale each coordinate** by how large its gradients usually are (adaptive methods).
+
+The hard part is never the update rule, it is the **step size**. Too small and training crawls. Too large and the loss explodes. The math of quadratics tells you exactly where the line is, and the curvature spread (the condition number) tells you why some problems are slow no matter what you do.
+
+<Demo name="gradient-descent" />
+
+Try the elongated bowl $x^2/10 + 2y^2$: its curvatures are $0.2$ and $4$, so plain GD is stable only for $\eta < 2/4 = 0.5$. Set $\eta$ just below and just above $0.5$ and watch the $y$-coordinate flip from slow oscillation to divergence. Then switch to momentum or Adam.
+
+## Recap
+
+<KeyIdea title="Gradient descent">
+Start at $x_0$ and repeat
+
+$$
+x_{k+1} = x_k - \eta \nabla f(x_k).
+$$
+
+If $f$ is $L$-smooth (its gradient is $L$-Lipschitz; for twice-differentiable $f$ this means every Hessian eigenvalue lies in $[-L, L]$), each step decreases $f$ whenever $0 < \eta < 2/L$. The "safe default" is $\eta = 1/L$.
+</KeyIdea>
+
+**Quadratics explain almost everything.** Near a minimum, any smooth loss looks like $f(x) = \tfrac12 (x - x^\star)^\top H (x - x^\star)$. Then the gradient is $H(x - x^\star)$ and the error $e_k = x_k - x^\star$ obeys
+
+$$
+e_{k+1} = (I - \eta H)\, e_k .
+$$
+
+In the eigenbasis of $H$ each coordinate is multiplied by $1 - \eta \lambda_i$ per step, so:
+
+- **stability**: you need $\lvert 1 - \eta\lambda_i \rvert < 1$ for every $i$, i.e. $\eta < 2/\lambda_{\max}$;
+- **speed**: the slowest direction is the flattest one, $\lambda_{\min}$;
+- **best constant step**: $\eta = 2/(\lambda_{\min} + \lambda_{\max})$, giving the per-step contraction $\frac{\kappa - 1}{\kappa + 1}$ with $\kappa = \lambda_{\max}/\lambda_{\min}$.
+
+<KeyIdea title="The condition number sets the speed">
+A large $\kappa$ forces a step small enough for the steepest direction, which is painfully small for the flattest one. GD needs on the order of $\kappa$ iterations per constant factor of error reduction. Momentum improves that to about $\sqrt\kappa$.
+</KeyIdea>
+
+**Stochastic gradient descent.** For a loss $f(\theta) = \frac1n \sum_{i=1}^n \ell_i(\theta)$, draw a mini-batch $\mathcal B$ of size $B$ and use
+
+$$
+\hat g = \frac{1}{B} \sum_{i \in \mathcal B} \nabla \ell_i(\theta), \qquad \mathbb{E}[\hat g] = \nabla f(\theta).
+$$
+
+With i.i.d. sampling, $\operatorname{Var}(\hat g) = \sigma^2 / B$, where $\sigma^2$ is the per-example gradient variance. Each step is cheap and right *on average*, but the noise means that with a constant $\eta$ SGD does not settle at the minimum. It hovers in a region whose size grows with $\eta$ and the gradient variance. Decaying the learning rate shrinks that region.
+
+**Momentum and Nesterov.**
+
+| Method | Update |
+|---|---|
+| Heavy ball | $v_{k+1} = \beta v_k + \nabla f(x_k)$, $\; x_{k+1} = x_k - \eta v_{k+1}$ |
+| Nesterov | same, but evaluate the gradient at the look-ahead point $x_k - \eta\beta v_k$ |
+
+Momentum averages out the zig-zag across a narrow valley and builds up speed along it. Typical $\beta = 0.9$.
+
+**Adaptive methods** (all operations elementwise, $g_t$ is the current gradient):
+
+| Method | State | Step |
+|---|---|---|
+| AdaGrad | $s_t = s_{t-1} + g_t^2$ | $x_t = x_{t-1} - \eta\, g_t / (\sqrt{s_t} + \epsilon)$ |
+| RMSProp | $s_t = \rho s_{t-1} + (1-\rho) g_t^2$ | $x_t = x_{t-1} - \eta\, g_t / (\sqrt{s_t} + \epsilon)$ |
+| Adam | $m_t = \beta_1 m_{t-1} + (1-\beta_1) g_t$, $\; v_t = \beta_2 v_{t-1} + (1-\beta_2) g_t^2$ | $x_t = x_{t-1} - \eta\, \hat m_t / (\sqrt{\hat v_t} + \epsilon)$ |
+
+with Adam's bias-corrected moments $\hat m_t = m_t / (1 - \beta_1^t)$ and $\hat v_t = v_t / (1 - \beta_2^t)$. Defaults: $\beta_1 = 0.9$, $\beta_2 = 0.999$, $\epsilon = 10^{-8}$. AdaGrad's sum only grows, so its effective step keeps shrinking. RMSProp and Adam replace the sum by an exponential moving average so the step stays alive.
+
+**Learning-rate schedules.**
+
+- *Step decay*: multiply $\eta$ by e.g. $0.1$ at a few fixed epochs.
+- *Cosine*: $\eta_t = \eta_{\min} + \tfrac12(\eta_{\max} - \eta_{\min})\big(1 + \cos(\pi t/T)\big)$.
+- *Linear warmup*: $\eta_t = \eta_{\max}\, t / T_{w}$ for the first $T_w$ steps, then the main schedule. Early on the weights and Adam's second-moment estimates are poor, and a large step can throw the model into a bad region. Warmup is standard for transformers and large-batch training.
+
+Classical SGD theory asks for $\sum_t \eta_t = \infty$ (you can still travel anywhere) and $\sum_t \eta_t^2 < \infty$ (the noise eventually averages out), e.g. $\eta_t \propto 1/t$.
+
+<Pitfall title="Adam with L2 is not AdamW">
+Adding $\tfrac{\lambda}{2}\lVert\theta\rVert^2$ to the loss puts $\lambda\theta$ into $g_t$, which Adam then divides by $\sqrt{\hat v_t}$. Parameters with large gradients get *less* decay. **AdamW** decouples it: $\theta \leftarrow \theta - \eta\big(\hat m_t/(\sqrt{\hat v_t} + \epsilon) + \lambda \theta\big)$. For plain SGD the two are the same thing; for Adam they are not.
+</Pitfall>
+
+<Pitfall title="Reading 2/L too literally on deep networks">
+The $\eta < 2/L$ rule is exact for quadratics and a guarantee for $L$-smooth functions. Neural-network losses are not globally $L$-smooth, and the local curvature changes during training. In practice full-batch training often drifts to where the top Hessian eigenvalue hovers around $2/\eta$ and still makes progress. Use the rule as a mental model for why large learning rates diverge, not as a formula for $\eta$.
+</Pitfall>
+
+## Worked examples
+
+<Example title="Four learning rates on one parabola">
+Take $f(x) = 2x^2$, so $f'(x) = 4x$, $L = 4$ and the update is $x_{k+1} = (1 - 4\eta)\,x_k$. Start at $x_0 = 1$.
+
+| $\eta$ | factor $1 - 4\eta$ | $x_1, x_2, x_3, x_4$ | behavior |
+|---|---|---|---|
+| $0.1$ | $0.6$ | $0.6,\ 0.36,\ 0.216,\ 0.1296$ | smooth convergence |
+| $0.25 = 1/L$ | $0$ | $0,\ 0,\ 0,\ 0$ | one-step convergence |
+| $0.5 = 2/L$ | $-1$ | $-1,\ 1,\ -1,\ 1$ | bounces forever |
+| $0.6$ | $-1.4$ | $-1.4,\ 1.96,\ -2.744,\ 3.8416$ | diverges with flipping sign |
+
+The threshold $2/L$ is sharp. Between $1/L$ and $2/L$ the iterates overshoot and flip sign each step but still shrink.
+</Example>
+
+<Example title="How ill-conditioning costs iterations">
+Minimize $f(x, y) = \tfrac12(10x^2 + y^2)$. The Hessian is $\operatorname{diag}(10, 1)$, so $\kappa = 10$ and GD is stable for $\eta < 0.2$.
+
+- With $\eta = 1/L = 0.1$ the factors are $1 - 1 = 0$ for $x$ and $1 - 0.1 = 0.9$ for $y$. The error shrinks by $0.9$ per step, so reducing it by $10^{3}$ takes $\ln(10^{-3})/\ln 0.9 \approx 65.6$, i.e. **66 steps**.
+- With the best step $\eta = 2/(1 + 10) = 2/11$ the factors are $1 - 20/11 = -9/11$ and $1 - 2/11 = 9/11$. Both have size $9/11 \approx 0.818 = (\kappa - 1)/(\kappa + 1)$, so the same reduction takes $\ln(10^{-3})/\ln(9/11) \approx 34.4$, i.e. **35 steps**.
+
+Tuning $\eta$ only buys a factor of about $2$. Changing the geometry (preconditioning, normalization, momentum) is what attacks $\kappa$ itself.
+</Example>
+
+<Example title="Adam's first step and why bias correction matters">
+Let the first gradient be $g_1 = (0.5,\ -0.001)$, with $\eta = 10^{-3}$, $\beta_1 = 0.9$, $\beta_2 = 0.999$. Starting from $m_0 = v_0 = 0$:
+
+$$
+m_1 = 0.1\, g_1, \qquad v_1 = 0.001\, g_1^2 .
+$$
+
+With bias correction, $\hat m_1 = m_1/0.1 = g_1$ and $\hat v_1 = v_1/0.001 = g_1^2$, so the step is $\eta\, g_1/\lvert g_1\rvert = (0.001,\ -0.001)$ in size, i.e. $x_1 = x_0 - (0.001,\ -0.001)$. Both coordinates move by $\eta$ even though their gradients differ by a factor of $500$: Adam is roughly **invariant to the scale of each gradient coordinate**.
+
+Without bias correction the step would be $\eta\, m_1/\sqrt{v_1} = \eta \cdot 0.1/\sqrt{0.001}\cdot \mathrm{sign}(g_1) \approx 3.16\,\eta$ per coordinate. In general the uncorrected early steps are off by $(1 - \beta_1^t)/\sqrt{1 - \beta_2^t}$. That is $3.16$ at $t = 1$ and still about $6.5$ at $t = 10$, because $1 - 0.999^{10} \approx 0.01$ is tiny.
+</Example>
+
+## Where it shows up in ML
+
+<MLConnection>
+- **Every training loop**: `optimizer.step()` is one of the updates above. SGD with momentum ($\beta = 0.9$) remains common for CNNs; AdamW is the default for transformers.
+- **Linear regression by GD**: for the MSE loss $\frac{1}{2n}\lVert Xw - y\rVert^2$ the Hessian is $X^\top X/n$, so the largest stable step is $2/\lambda_{\max}(X^\top X/n)$, and badly scaled features make $\kappa$ huge. That is the math behind "standardize your inputs".
+- **Normalization layers and preconditioning**: BatchNorm, LayerNorm and good initializations partly work by keeping the curvature better conditioned. Adam's division by $\sqrt{\hat v}$ is a cheap diagonal preconditioner.
+- **Batch size and learning rate**: a bigger batch lowers gradient noise ($\operatorname{Var} \propto 1/B$), which is why large-batch recipes raise $\eta$ (often roughly linearly in $B$ for SGD, with warmup) up to the point where the curvature limit takes over.
+- **Schedules**: warmup plus cosine (or linear) decay is the standard recipe for training large language models.
+- **Gradient clipping**: capping $\lVert g\rVert$ prevents one huge noisy gradient from taking a step far past the stability limit, which matters for RNNs and transformers.
+</MLConnection>
+
+## Going deeper
+
+<DeepDive title="The descent lemma: why η below 2/L decreases the loss">
+If $\nabla f$ is $L$-Lipschitz, then for all $x, y$
+
+$$
+f(y) \le f(x) + \nabla f(x)^\top (y - x) + \frac{L}{2}\lVert y - x\rVert^2 .
+$$
+
+(Integrate $\nabla f$ along the segment from $x$ to $y$ and bound the change in the gradient by $L\lVert y - x\rVert$.) Plug in the GD step $y = x - \eta\nabla f(x)$:
+
+$$
+f(y) \le f(x) - \eta\lVert\nabla f(x)\rVert^2 + \frac{L\eta^2}{2}\lVert\nabla f(x)\rVert^2 = f(x) - \eta\Big(1 - \frac{L\eta}{2}\Big)\lVert\nabla f(x)\rVert^2 .
+$$
+
+The bracket is positive exactly when $\eta < 2/L$, and the guaranteed decrease is largest at $\eta = 1/L$, where it equals $\frac{1}{2L}\lVert\nabla f(x)\rVert^2$. No convexity is needed: this is why GD with $\eta = 1/L$ finds an approximate stationary point even for nonconvex $f$ (see the challenge problem). With convexity you additionally get $f(x_k) - f^\star \le \frac{L\lVert x_0 - x^\star\rVert^2}{2k}$, and with $\mu$-strong convexity linear convergence at rate $1 - \mu/L$ per step.
+</DeepDive>
+
+<DeepDive title="Momentum on a quadratic: from κ to the square root of κ">
+For $f = \tfrac12 x^\top H x$ the heavy-ball method mixes the last two iterates:
+
+$$
+x_{k+1} = x_k - \eta H x_k + \beta (x_k - x_{k-1}).
+$$
+
+In each eigendirection this is a two-term linear recurrence. Its characteristic equation is $z^2 - (1 + \beta - \eta\lambda) z + \beta = 0$, and the convergence rate is the largest root modulus over all $\lambda \in [\mu, L]$. Choosing
+
+$$
+\eta = \frac{4}{(\sqrt L + \sqrt\mu)^2}, \qquad \beta = \Big(\frac{\sqrt\kappa - 1}{\sqrt\kappa + 1}\Big)^2
+$$
+
+makes every root have modulus $\sqrt\beta = \frac{\sqrt\kappa - 1}{\sqrt\kappa + 1}$. For $\kappa = 100$ that is $9/11 \approx 0.82$ per step instead of $99/101 \approx 0.98$: roughly $10\times$ fewer iterations. Nesterov's look-ahead version achieves a similar $\sqrt\kappa$ dependence with guarantees for all smooth strongly convex functions (not just quadratics), and an $O(1/k^2)$ rate instead of $O(1/k)$ for smooth convex ones.
+</DeepDive>
+
+<DeepDive title="Where Adam's bias correction comes from">
+Unroll $m_t = \beta_1 m_{t-1} + (1 - \beta_1) g_t$ from $m_0 = 0$:
+
+$$
+m_t = (1 - \beta_1)\sum_{s=1}^{t} \beta_1^{\,t-s} g_s .
+$$
+
+If the gradients have a stationary mean $\mathbb{E}[g_s] = \bar g$, then
+
+$$
+\mathbb{E}[m_t] = (1 - \beta_1)\,\bar g \sum_{s=1}^{t} \beta_1^{\,t-s} = (1 - \beta_1^t)\,\bar g .
+$$
+
+The weights only sum to $1 - \beta_1^t$, because the missing mass sits on the fake zero initialization. Dividing by $1 - \beta_1^t$ makes the estimate unbiased. The same argument applies to $v_t$ and $\mathbb{E}[g^2]$. The correction matters most for $v$: with $\beta_2 = 0.999$ the factor $1 - \beta_2^t$ only reaches about $0.63$ after $1000$ steps.
+</DeepDive>
+
+## Practice problems
+
+<Problem level="warm-up">
+Run three steps of gradient descent on $f(x) = (x - 3)^2$ from $x_0 = 0$ with $\eta = 0.25$. By what factor does the distance to the minimum shrink per step?
+
+<Hint>$f'(x) = 2(x - 3)$, so $x_{k+1} - 3 = (1 - 2\eta)(x_k - 3)$.</Hint>
+<Solution>
+$x_1 = 0 - 0.25 \cdot (-6) = 1.5$, $x_2 = 1.5 - 0.25 \cdot (-3) = 2.25$, $x_3 = 2.25 - 0.25 \cdot (-1.5) = 2.625$.
+
+The distance to $3$ goes $3, 1.5, 0.75, 0.375$: it halves each step, matching $1 - 2\eta = 0.5$.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Let $f(x, y) = \tfrac12(5x^2 + 4xy + 2y^2)$, i.e. $f = \tfrac12 z^\top H z$ with $H = \begin{bmatrix} 5 & 2 \\ 2 & 2 \end{bmatrix}$. Find the range of stable learning rates for gradient descent, the best constant learning rate, and the resulting convergence factor.
+
+<Hint>The trace of $H$ is $7$ and its determinant is $6$.</Hint>
+<Solution>
+The eigenvalues solve $\lambda^2 - 7\lambda + 6 = 0$, so $\lambda = 1$ and $\lambda = 6$.
+
+- Stable: $0 < \eta < 2/6 = 1/3$.
+- Best: $\eta = 2/(1 + 6) = 2/7$.
+- Rate: $(\kappa - 1)/(\kappa + 1) = 5/7 \approx 0.714$ with $\kappa = 6$.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+The per-example gradients of a model (one coordinate) have mean $0.3$ and variance $\sigma^2 = 4$. What are the mean and standard deviation of a mini-batch gradient with $B = 64$ (i.i.d. sampling)? What batch size would halve that standard deviation?
+
+<Solution>
+The mean is still $0.3$ (unbiased). The variance is $4/64 = 1/16$, so the standard deviation is $0.25$. The standard deviation scales like $1/\sqrt B$, so halving it requires $4\times$ the batch: $B = 256$. Diminishing returns are why huge batches are not free.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Adam sees the constant gradient $g = 1$ on one coordinate, with $\beta_1 = 0.9$. Compute the raw first moment $m_{10}$ and the corrected $\hat m_{10}$.
+
+<Hint>Unroll the recursion: $m_t = 1 - \beta_1^t$ for a constant gradient of $1$.</Hint>
+<Solution>
+$m_{10} = 1 - 0.9^{10} \approx 1 - 0.3487 = 0.6513$, so the raw average is still $35\%$ too small after ten steps. The corrected value is $\hat m_{10} = 0.6513/0.6513 = 1$, exactly the true gradient.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+For least squares $f(w) = \frac{1}{2n}\lVert Xw - y\rVert^2$, write the gradient-descent update and state the stability condition in terms of $X$. Why does multiplying one feature column by $100$ hurt?
+
+<Solution>
+$\nabla f(w) = \frac1n X^\top (Xw - y)$, so $w_{k+1} = w_k - \frac{\eta}{n} X^\top(Xw_k - y)$. The Hessian is $H = X^\top X/n$, and GD is stable iff $\eta < 2/\lambda_{\max}(X^\top X/n)$.
+
+Scaling a column by $100$ multiplies its diagonal entry in $H$ by $10^4$, which typically makes $\lambda_{\max}$ huge while leaving the small eigenvalues alone. The stable $\eta$ shrinks accordingly, $\kappa$ blows up, and progress along the other directions crawls. Standardizing features fixes it.
+</Solution>
+</Problem>
+
+<Problem level="challenge">
+Let $f$ be $L$-smooth and bounded below by $f^\star$. Show that gradient descent with $\eta = 1/L$ satisfies
+
+$$
+\min_{0 \le k \lt K} \lVert\nabla f(x_k)\rVert^2 \le \frac{2L\,\big(f(x_0) - f^\star\big)}{K}.
+$$
+
+<Hint>Use the descent lemma with $\eta = 1/L$ and telescope.</Hint>
+<Solution>
+The descent lemma with $\eta = 1/L$ gives $f(x_{k+1}) \le f(x_k) - \frac{1}{2L}\lVert\nabla f(x_k)\rVert^2$. Rearrange and sum over $k = 0, \dots, K-1$:
+
+$$
+\frac{1}{2L}\sum_{k=0}^{K-1}\lVert\nabla f(x_k)\rVert^2 \le f(x_0) - f(x_K) \le f(x_0) - f^\star .
+$$
+
+The minimum of $K$ numbers is at most their average, so $\min_k \lVert\nabla f(x_k)\rVert^2 \le \frac{2L(f(x_0) - f^\star)}{K}$. No convexity was used: on nonconvex losses GD is guaranteed to find a near-stationary point (not necessarily a minimum) at rate $O(1/K)$ in the squared gradient norm.
+</Solution>
+</Problem>
