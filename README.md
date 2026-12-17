@@ -40,21 +40,8 @@ and limits all the way to attention and the ELBO. Everything runs in the browser
 
 Progress saves automatically in your browser. On top of that, two optional ways to take it further:
 
-- **Sign in with Google** (when cloud sync is set up, see below): progress syncs to your account on every device, and you can connect a **study buddy** to see each other's progress live.
+- **Sign in with Google** (optional): progress syncs to your account on every device, and you can connect a **study buddy** to see each other's progress live.
 - **Files, no account needed**: Progress → **Export** downloads a small JSON file; **Import mine** restores it elsewhere; **Import buddy's file** shows a friend's mastery next to yours.
-
-## Cloud sync (optional, free)
-
-Sync uses Firebase's free tier (Google sign-in + Firestore). One-time setup, about 5 minutes:
-
-1. Create a project at [console.firebase.google.com](https://console.firebase.google.com) (Google Analytics can stay off).
-2. **Build → Authentication → Get started → Sign-in method → Google → Enable.**
-3. **Authentication → Settings → Authorized domains → Add domain**: add your site's domain, e.g. `<owner>.github.io`.
-4. **Build → Firestore Database → Create database** (production mode, any location). Open the **Rules** tab, paste the contents of [`firestore.rules`](firestore.rules), and **Publish**.
-5. **Project settings → Your apps → Web (`</>`)**: register an app and copy the `firebaseConfig` object into [`src/data/firebase-config.ts`](src/data/firebase-config.ts) (replacing `null`). These values are public identifiers, not secrets; the rules file is what protects the data.
-6. Commit and push. A **Sign in** button appears in the header.
-
-Without a config the site simply runs in local-only mode.
 
 ## Run it locally
 
