@@ -58,7 +58,15 @@ const L = 'ABCDEFGH';
         }),
       );
       it.querySelector<HTMLInputElement>('.numeric-in')?.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') quiz.querySelector<HTMLButtonElement>('[data-check]')!.click();
+        // Enter moves on to the next question (or to "Check answers" after the last one); it never grades the quiz by itself
+        if (e.key !== 'Enter') return;
+        e.preventDefault();
+        const next = items[items.indexOf(it) + 1];
+        const target = next
+          ? next.querySelector<HTMLElement>('.numeric-in, .choice.picked, .choice')!
+          : quiz.querySelector<HTMLElement>('[data-check]')!;
+        target.focus({ preventScroll: true });
+        (next ?? target).scrollIntoView({ behavior: 'smooth', block: 'center' });
       });
     }
 
