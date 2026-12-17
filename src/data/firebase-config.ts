@@ -4,7 +4,7 @@
 // The values below are the web-app config from the Firebase project
 // (Firebase console → Project settings → Your apps → Web app → SDK setup and configuration → Config).
 // These values are safe to commit: they identify the project, they are not secrets.
-// Access is controlled by the security rules in firestore.rules.
+// Access is controlled by the Firestore security rules set in the Firebase console.
 import type { FirebaseOptions } from 'firebase/app';
 
 export const firebaseConfig: FirebaseOptions | null = {
