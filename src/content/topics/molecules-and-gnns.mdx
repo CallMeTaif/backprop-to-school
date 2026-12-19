@@ -215,7 +215,7 @@ $$
 for binary vectors $a, b$ (where $\lVert a \rVert^2$ is just the number of set bits). It is $1$ only for identical bit sets, and shared *absent* bits do not count as evidence of similarity.
 </KeyIdea>
 
-In virtual screening a Tanimoto above roughly $0.7$ on ECFP4 is often treated as "similar", but the threshold depends on the fingerprint, its length and the molecule sizes, so it is a convention rather than a law. $1 - T$ is a metric (the Jaccard distance).
+In virtual screening, cut-offs for "similar" on ECFP4 range from roughly $0.4$ to $0.7$ depending on the task, because the threshold depends on the fingerprint, its length and the molecule sizes, so it is a convention rather than a law. $1 - T$ is a metric (the Jaccard distance).
 
 ### Message passing
 
@@ -338,7 +338,7 @@ The limit depends on the input only through one number, and on the node only thr
 </DeepDive>
 
 <DeepDive title="The equivalence with Weisfeiler-Leman, sketched">
-**GNN is no stronger than WL.** By induction on layers: suppose after $k$ layers two nodes with the same WL colour also have the same GNN feature. A layer computes $h_v' = \phi(h_v, \sum_{u \in N(v)}\psi(\dots))$, a function of the node's own feature and the multiset of its neighbours' features. Nodes with equal WL colour at step $k$ have equal neighbour colour multisets by definition of refinement, hence equal GNN features at step $k+1$. So WL colours always refine GNN features, and two graphs WL calls identical get identical readouts.
+**GNN is no stronger than WL.** By induction on layers: suppose after $k$ layers two nodes with the same WL colour also have the same GNN feature. A layer computes $h_v' = \phi(h_v, \sum_{u \in N(v)}\psi(\dots))$, a function of the node's own feature and the multiset of its neighbours' features. Nodes with equal WL colour at step $k+1$ had equal colours and equal neighbour colour multisets at step $k$ by definition of refinement, hence (by the induction hypothesis) equal GNN features at step $k+1$. So WL colours always refine GNN features, and two graphs WL calls identical get identical readouts.
 
 **GNN can be as strong as WL.** If $\psi$ and $\phi$ are injective (a multiset-injective sum plus an MLP, as in GIN) then distinct colour multisets produce distinct features, so the GNN reproduces the refinement exactly.
 
@@ -385,7 +385,7 @@ Molar mass is extensive: double the molecule, double the value. A mean readout o
 How many message-passing layers does a GNN need before the two carbons of propan-1-ol (C–C–C–O) can both "know" that the molecule contains an oxygen? What does this say about choosing depth for drug-like molecules?
 
 <Solution>
-Label the atoms $1, 2, 3, 4$ with the oxygen at position 4. After $K$ layers, atom $v$ has seen everything within $K$ bonds. Atom 1 is 3 bonds from the oxygen, so it needs $K = 3$; atom 2 needs 2. In general $K$ must be at least the graph's eccentricity for every atom to see the whole molecule, and for drug-like molecules the diameter is usually under 10, so about 3–6 layers suffices. Beyond that, over-smoothing costs more than the extra reach gains, which is why practical molecular GNNs are shallow and use a readout over all atoms to combine global information anyway.
+Label the atoms $1, 2, 3, 4$ with the oxygen at position 4. After $K$ layers, atom $v$ has seen everything within $K$ bonds. Atom 1 is 3 bonds from the oxygen, so it needs $K = 3$; atom 2 needs 2. In general $K$ must be at least the graph's eccentricity for every atom to see the whole molecule, and drug-like molecules often have diameters near 10, so full reach could need about 10 layers. In practice over-smoothing makes deep stacks cost more than the extra reach gains, so molecular GNNs usually stay at about 3–6 layers and let the readout over all atoms combine global information.
 </Solution>
 </Problem>
 

@@ -241,7 +241,7 @@ $$
 S_i = \sum_{j=1}^{L} \sum_{b} w_{b,j}\, X_{b,\,i+j-1}, \qquad i = 1, \dots, n - L + 1,
 $$
 
-which is a 1D cross-correlation of $X$ with the $4 \times L$ filter $W$. Windows above a threshold are reported as hits; tools such as FIMO turn scores into p-values by computing the exact score distribution of the PWM under the background model.
+which is a 1D cross-correlation of $X$ with the $4 \times L$ filter $W$. Windows above a threshold are reported as hits; tools such as FIMO turn scores into p-values by computing the score distribution of the PWM under the background model with dynamic programming (on slightly rounded scores).
 
 Build a PWM from your own sites, watch the logo change with the pseudocount, and scan a sequence on both strands:
 
@@ -432,10 +432,10 @@ EM step for motif finding: the sequence `TATAAAAT` is known to contain exactly o
 Under start $i$, $P(x \mid z = i) = P(\text{window } i \mid \text{motif}) \prod_{\text{other}} q$, and dividing by the all-background probability gives the ratio $2^{S_i}$. So
 
 $$
-P(z = i \mid x) = \frac{2^{S_i}}{\sum_{i'} 2^{S_{i'}}}, \qquad 2^{6.61} \approx 97.4, \quad 2^{-2.24} \approx 0.21, \quad 2^{8.08} \approx 270.5 .
+P(z = i \mid x) = \frac{2^{S_i}}{\sum_{i'} 2^{S_{i'}}}, \qquad 2^{6.61} \approx 97.7, \quad 2^{-2.24} \approx 0.21, \quad 2^{8.08} \approx 270.6 .
 $$
 
-The total is $368.1$, so the posteriors are about $0.265$, $0.001$ and $0.735$. The M-step would add `TATAAA` with weight $0.265$ and `TAAAAT` with weight $0.735$ (and a tiny amount of `ATAAAA`) to the counts, instead of forcing a hard choice.
+The total is $368.5$, so the posteriors are about $0.265$, $0.001$ and $0.734$. The M-step would add `TATAAA` with weight $0.265$ and `TAAAAT` with weight $0.735$ (and a tiny amount of `ATAAAA`) to the counts, instead of forcing a hard choice.
 </Solution>
 </Problem>
 

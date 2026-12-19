@@ -343,7 +343,7 @@ $$
 (0,0): e^{0.5} = 1.649, \quad (0,1): e^{0.5} = 1.649, \quad (1,0): e^{0.5} = 1.649, \quad (1,1): e^{2.5} = 12.182,
 $$
 
-so $Z = 17.129$ and $P = (0.096, 0.096, 0.096, 0.711)$. The marginals are $(0.193, 0.807)$ at each site, and the mutual information is $0.061$ nats. Two things to notice: the coupling creates correlation, and the same correlation could have been produced by other parameters, which is why gauge fixing (the parameters are not identifiable: adding a constant to $h_i$ or shifting $J$ by functions of one index leaves $P$ unchanged) and regularization matter in DCA.
+so $Z = 17.129$ and $P = (0.096, 0.096, 0.096, 0.711)$. The marginals are $(0.193, 0.807)$ at each site, and the mutual information is $0.061$ nats. Two things to notice: the coupling creates correlation, and the same correlation could have been produced by other parameters, which is why gauge fixing (the parameters are not identifiable: adding a constant to $h_i$, or shifting $J$ by a function of one index and compensating in the fields, leaves $P$ unchanged) and regularization matter in DCA.
 </Example>
 
 ## Where it shows up in BioAI
@@ -368,7 +368,7 @@ $$
 
 because each constraint contributes a term depending on one coordinate or on one pair. Solving for $P$ gives exactly $P(x) \propto \exp\big(\sum_i h_i(x_i) + \sum_{i \lt j} J_{ij}(x_i, x_j)\big)$ with $h = \lambda$, $J = \nu$. So the Potts form is not an assumption about biology; it is what "use the pair statistics and nothing more" means. The same argument with only single-column constraints yields the independent profile model.
 
-The multipliers are not unique: adding a constant to every $h_i(\cdot)$, or $f(a)$ to $J_{ij}(a, \cdot)$ with a compensating change in $h_j$, leaves $P$ unchanged. Hence the gauge conventions (such as zero-sum gauge) used before comparing coupling norms.
+The multipliers are not unique: adding a constant to every $h_i(\cdot)$, or $f(a)$ to $J_{ij}(a, \cdot)$ with a compensating change in $h_i$, leaves $P$ unchanged. Hence the gauge conventions (such as zero-sum gauge) used before comparing coupling norms.
 </DeepDive>
 
 <DeepDive title="Pseudolikelihood: why predicting a masked residue is the Potts conditional">

@@ -18,7 +18,7 @@ origins:
   - term: 'Genome-wide significance $5 \times 10^{-8}$'
     era: '1996–2008'
     name: 'The threshold is a Bonferroni correction: $0.05$ divided by about one million effectively independent tests.'
-    story: 'Neil Risch and Kathleen Merikangas argued in a 1996 *Science* paper that association studies across the whole genome would be more powerful than family-based linkage studies, and that they would need a significance level around $5 \times 10^{-8}$ to account for roughly a million tests. Later work estimated that common variation in European-ancestry genomes indeed behaves like about a million independent tests, because nearby variants are correlated. Large consortium studies such as the Wellcome Trust Case Control Consortium''s 2007 analysis of seven diseases made the threshold the field''s convention.'
+    story: 'Neil Risch and Kathleen Merikangas argued in a 1996 *Science* paper that association studies across the whole genome would be more powerful than family-based linkage studies, and that they would need a significance level around $5 \times 10^{-8}$ to account for roughly a million tests. Later work, around 2008, estimated that common variation in European-ancestry genomes indeed behaves like about a million independent tests, because nearby variants are correlated, and the threshold became the field''s convention. (The Wellcome Trust Case Control Consortium''s landmark 2007 study of seven diseases had used a looser $5 \times 10^{-7}$.)'
   - term: 'Genomic control $\lambda$'
     era: '1999'
     name: '"Genomic control" because the genome itself, through the bulk of null variants, serves as the control for how well-behaved the test statistics are.'
@@ -200,7 +200,7 @@ To control the FDR at level $q$ for $m$ tests:
 3. Find the **largest** $k$ with $p_{(k)} \le k q/m$.
 4. Reject the $k$ hypotheses with the smallest p-values (even if some of them were above their own thresholds).
 
-For independent tests (and for positively dependent ones) this guarantees $\mathrm{FDR} = \frac{m_0}{m} q \le q$, where $m_0$ is the number of true nulls.
+For independent tests this guarantees $\mathrm{FDR} = \frac{m_0}{m} q \le q$ (for positively dependent ones, $\mathrm{FDR} \le \frac{m_0}{m} q$), where $m_0$ is the number of true nulls.
 </KeyIdea>
 
 **Adjusted p-values.** Software reports $\tilde p_{(k)} = \min_{j \ge k} \min(1, m p_{(j)}/j)$, often called "padj" or "FDR"; rejecting everything with $\tilde p \le q$ reproduces BH at level $q$.
@@ -384,7 +384,7 @@ Two SNPs have allele frequencies $p_A = 0.3$ and $p_B = 0.4$, and the $AB$ haplo
 
 <Hint>When $D$ is negative, $D_{\max}$ is $\min\big(p_A p_B,\ (1-p_A)(1-p_B)\big)$ in absolute value.</Hint>
 <Solution>
-$D = 0.05 - 0.3 \times 0.4 = -0.07$. The most negative value possible is $-\min(0.12, 0.42) = -0.12$, so $D' = -0.07/-0.12 \approx 0.583$ in absolute value (by convention $\lvert D' \rvert$ is reported). And
+$D = 0.05 - 0.3 \times 0.4 = -0.07$. The most negative value possible is $-\min(0.12, 0.42) = -0.12$, so $D' = -0.07/0.12 \approx -0.583$ (by convention $\lvert D' \rvert \approx 0.583$ is reported). And
 
 $$
 r^2 = \frac{0.07^2}{0.3 \cdot 0.7 \cdot 0.4 \cdot 0.6} = \frac{0.0049}{0.0504} \approx 0.097 .

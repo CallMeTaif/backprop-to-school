@@ -177,7 +177,7 @@ exercises:
 
 ## The big picture
 
-Many questions in medicine are about **when**: how long until a tumour recurs, a transplant fails, a patient dies or recovers. The catch is that studies end, and at that moment many people have not had the event yet. Their survival times are **censored**: we know they lasted *at least* this long, not how long exactly. Throw them away and you bias the answer towards early events; treat their censoring time as an event time and you bias it the other way.
+Many questions in medicine are about **when**: how long until a tumour recurs, a transplant fails, a patient dies or recovers. The catch is that studies end, and at that moment many people have not had the event yet. Their survival times are **censored**: we know they lasted *at least* this long, not how long exactly. Throw them away, or treat their censoring time as an event time, and you bias the answer towards early events; count them as event-free for the whole study and you bias it the other way.
 
 Survival analysis is the toolkit that uses partial information correctly. It describes risk through the **hazard**, the event rate among those still at risk, estimates survival curves without assuming a shape (Kaplan–Meier), compares groups (log-rank) and models covariates (Cox). For ML readers, it is a regression problem with a peculiar, informative kind of missing label, and it is the standard way to evaluate prognostic models built from slides, genomes and records.
 

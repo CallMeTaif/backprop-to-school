@@ -30,7 +30,7 @@ origins:
 realLife:
   - icon: '🚑'
     title: 'Treating methanol poisoning'
-    text: 'Methanol itself is not very toxic, but the liver enzyme alcohol dehydrogenase turns it into formaldehyde and formic acid, which can cause blindness and death. The antidotes fomepizole and, traditionally, ethanol work by competitive inhibition: they occupy the enzyme so methanol is processed slowly and leaves the body unchanged.'
+    text: 'Methanol itself is not very toxic, but the liver enzyme alcohol dehydrogenase turns it into formaldehyde, which is then oxidized to formic acid; these can cause blindness and death. The antidotes fomepizole and, traditionally, ethanol work by competitive inhibition: they occupy the enzyme so methanol is processed slowly and leaves the body unchanged.'
   - icon: '🍷'
     title: 'Why alcohol clears at a steady rate'
     text: 'At all but the lowest blood alcohol levels the liver''s alcohol dehydrogenase is close to saturated, so elimination runs near $V_{\max}$: a roughly constant amount per hour, often quoted as about $0.015$ percentage points of blood alcohol per hour. Coffee does not speed this up, and a level of $0.08\%$ takes over five hours to clear.'
@@ -39,7 +39,7 @@ realLife:
     text: 'Hemoglobin binds oxygen cooperatively, with a Hill coefficient near $3$. That steep curve lets it load almost fully in the lungs and then release a large share in hard-working muscle where the oxygen pressure is low, much more than a non-cooperative carrier with the same half-saturation point could.'
   - icon: '💊'
     title: 'Statins and cholesterol'
-    text: 'Statins lower cholesterol by competitively inhibiting HMG-CoA reductase, the rate-limiting enzyme of the liver''s cholesterol synthesis. They bind the active site far more tightly than the natural substrate, so a few milligrams a day are enough to slow the pathway substantially.'
+    text: 'Statins lower cholesterol by competitively inhibiting HMG-CoA reductase, the rate-limiting enzyme of the liver''s cholesterol synthesis. They bind the active site far more tightly than the natural substrate, so a daily dose of a few to a few tens of milligrams is enough to slow the pathway substantially.'
 flashcards:
   - front: 'Mass-action scheme behind Michaelis–Menten'
     back: '$E + S \rightleftharpoons C \to E + P$ with rates $k_1$, $k_{-1}$ and $k_2 = k_{\text{cat}}$; the total enzyme $E_T = E + C$ is conserved.'
@@ -328,7 +328,7 @@ Take $k_1 = 1\ \mu\text{M}^{-1}\text{min}^{-1}$, $k_{-1} = 4\ \text{min}^{-1}$, 
 | full model $s$ | 40.91 | 32.12 | 15.71 | 3.41 |
 | Michaelis–Menten $s$ | 40.99 | 32.20 | 15.77 | 3.42 |
 
-The complex reaches 95% of its quasi-steady value within about $0.06$ minutes, while the substrate takes hundreds of minutes to run down: a separation of time scales of several thousand. The small, constant gap of about $0.09\ \mu$M is simply the substrate held inside the complex, which the reduced model does not track. The integrated form predicts half the substrate is gone at $t = (K_m \ln 2 + 25)/V_{\max} \approx 285$ min.
+The complex reaches 95% of its quasi-steady value within about $0.06$ minutes, while the substrate takes hundreds of minutes to run down: a separation of time scales of several thousand. The small gap, at most about $0.09\ \mu$M and shrinking as the reaction slows, is mostly the substrate held inside the complex, which the reduced model does not track. The integrated form predicts half the substrate is gone at $t = (K_m \ln 2 + 25)/V_{\max} \approx 285$ min.
 </Example>
 
 <Example title="Why cooperativity helps deliver oxygen">
