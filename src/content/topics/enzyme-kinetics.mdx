@@ -1,0 +1,462 @@
+---
+title: 'Enzyme Kinetics'
+tier: bio
+area: 'Systems Biology'
+order: 49
+summary: 'From mass-action ODEs to the Michaelis–Menten curve: what Km, kcat and kcat/Km mean, how inhibitors and cooperativity change the curve, and why fitting kinetic parameters is a least-squares problem.'
+minutes: 50
+prerequisites: [differential-equations, algebra-and-functions]
+origins:
+  - term: 'Enzyme'
+    era: '1877'
+    name: 'Coined by the German physiologist Wilhelm Kühne (1837–1900) from the Greek *en*, "in", and *zyme*, "leaven" or "yeast": the active stuff in yeast.'
+    story: 'In the 19th century chemists argued over whether fermentation needed living cells (Louis Pasteur''s view) or was ordinary chemistry (Justus von Liebig''s). Kühne proposed "enzyme" for catalysts like the digestive protein trypsin, which work outside cells. In 1897 Eduard Buchner showed that a cell-free yeast extract still ferments sugar, settling the question; he received the 1907 Nobel Prize in Chemistry.'
+  - term: 'Michaelis–Menten equation $v = \frac{V_{\max}[S]}{K_m + [S]}$'
+    era: '1913'
+    name: 'Named after the German biochemist Leonor Michaelis (1875–1949) and the Canadian physician and biochemist Maud Menten (1879–1960).'
+    story: 'Working in Berlin, Michaelis and Menten measured the initial rate at which the enzyme invertase splits sucrose, following the reaction by the change in optical rotation, and fitted a rate law in which substrate first binds the enzyme reversibly. Victor Henri had proposed a similar law in 1902; their careful initial-rate measurements and analysis made it the foundation of quantitative enzymology. Menten was one of the first Canadian women to earn a medical degree.'
+  - term: 'Quasi-steady-state approximation'
+    era: '1925'
+    name: 'The "steady state" refers to the enzyme–substrate complex, whose concentration stays almost constant while the substrate slowly runs down; "quasi" because nothing is truly constant.'
+    story: 'George Edward Briggs and J. B. S. Haldane showed in a two-page 1925 note that the Michaelis–Menten form follows without assuming fast binding equilibrium, only that the complex is in a steady state. Their $K_m = (k_{-1} + k_2)/k_1$ replaced Michaelis and Menten''s dissociation constant, and the same reasoning is now used to simplify models throughout biochemistry.'
+  - term: 'Hill equation'
+    era: '1910'
+    name: 'Named after the British physiologist Archibald Vivian Hill (1886–1977), who shared the 1922 Nobel Prize in Physiology or Medicine for work on heat production in muscle.'
+    story: 'In 1910 Hill tried to explain the S-shaped oxygen-binding curve of hemoglobin by supposing that hemoglobin molecules form aggregates that bind several oxygen molecules at once, which gives a saturation curve with an exponent $n$. His fitted exponents were not whole numbers, and today $n$ is read as an empirical index of cooperativity rather than a count of binding sites.'
+  - term: 'Lineweaver–Burk plot'
+    era: '1934'
+    name: 'Named after the American chemists Hans Lineweaver (1907–2009) and Dean Burk (1904–1988).'
+    story: 'Their 1934 paper in the *Journal of the American Chemical Society* showed that plotting $1/v$ against $1/[S]$ turns the Michaelis–Menten curve into a straight line, so $K_m$ and $V_{\max}$ can be read off with a ruler. In a world without computers this was a huge convenience, and the paper became one of the most cited in the history of that journal. Its statistical weaknesses are discussed on this page.'
+realLife:
+  - icon: '🚑'
+    title: 'Treating methanol poisoning'
+    text: 'Methanol itself is not very toxic, but the liver enzyme alcohol dehydrogenase turns it into formaldehyde and formic acid, which can cause blindness and death. The antidotes fomepizole and, traditionally, ethanol work by competitive inhibition: they occupy the enzyme so methanol is processed slowly and leaves the body unchanged.'
+  - icon: '🍷'
+    title: 'Why alcohol clears at a steady rate'
+    text: 'At all but the lowest blood alcohol levels the liver''s alcohol dehydrogenase is close to saturated, so elimination runs near $V_{\max}$: a roughly constant amount per hour, often quoted as about $0.015$ percentage points of blood alcohol per hour. Coffee does not speed this up, and a level of $0.08\%$ takes over five hours to clear.'
+  - icon: '🏔️'
+    title: 'How blood unloads oxygen'
+    text: 'Hemoglobin binds oxygen cooperatively, with a Hill coefficient near $3$. That steep curve lets it load almost fully in the lungs and then release a large share in hard-working muscle where the oxygen pressure is low, much more than a non-cooperative carrier with the same half-saturation point could.'
+  - icon: '💊'
+    title: 'Statins and cholesterol'
+    text: 'Statins lower cholesterol by competitively inhibiting HMG-CoA reductase, the rate-limiting enzyme of the liver''s cholesterol synthesis. They bind the active site far more tightly than the natural substrate, so a few milligrams a day are enough to slow the pathway substantially.'
+flashcards:
+  - front: 'Mass-action scheme behind Michaelis–Menten'
+    back: '$E + S \rightleftharpoons C \to E + P$ with rates $k_1$, $k_{-1}$ and $k_2 = k_{\text{cat}}$; the total enzyme $E_T = E + C$ is conserved.'
+  - front: 'Michaelis–Menten rate and its parameters'
+    back: '$v = \dfrac{V_{\max}[S]}{K_m + [S]}$ with $V_{\max} = k_{\text{cat}} E_T$ and $K_m = \dfrac{k_{-1} + k_{\text{cat}}}{k_1}$.'
+  - front: 'Meaning of $K_m$'
+    back: 'The substrate concentration giving half the maximal rate. It equals the dissociation constant only when $k_{\text{cat}} \ll k_{-1}$.'
+  - front: 'Meaning of $k_{\text{cat}}$ and of $k_{\text{cat}}/K_m$'
+    back: '$k_{\text{cat}}$: turnover number, reactions per enzyme per second at saturation. $k_{\text{cat}}/K_m$: second-order rate constant at low $[S]$ (the specificity constant), capped near $10^8$–$10^9\ \text{M}^{-1}\text{s}^{-1}$ by diffusion.'
+  - front: 'Lineweaver–Burk line'
+    back: '$\dfrac1v = \dfrac{K_m}{V_{\max}} \cdot \dfrac{1}{[S]} + \dfrac{1}{V_{\max}}$. y-intercept $1/V_{\max}$, x-intercept $-1/K_m$.'
+  - front: 'Competitive inhibition'
+    back: 'Apparent $K_m$ becomes $K_m(1 + [I]/K_i)$, $V_{\max}$ unchanged. Lineweaver–Burk lines meet on the y-axis.'
+  - front: 'Uncompetitive and (pure) noncompetitive inhibition'
+    back: 'Uncompetitive: $V_{\max}$ and $K_m$ both divided by $1 + [I]/K_i''$ (parallel LB lines). Noncompetitive: $V_{\max}$ divided by $1 + [I]/K_i$, $K_m$ unchanged.'
+  - front: 'Hill equation'
+    back: '$\theta = \dfrac{L^n}{K^n + L^n}$, with $K$ the half-saturating concentration and $n$ the Hill coefficient; $n \gt 1$ means positive cooperativity.'
+  - front: 'When is the quasi-steady-state approximation valid?'
+    back: 'When the enzyme is scarce relative to substrate: $E_T \ll [S]_0 + K_m$ (Segel and Slemrod''s criterion). Then the complex equilibrates much faster than the substrate is used up.'
+quiz:
+  - q: 'An enzyme has $V_{\max} = 120\ \mu\text{M/min}$ and $K_m = 4\ \mu\text{M}$. At what substrate concentration (in $\mu$M) is the rate $90\ \mu\text{M/min}$?'
+    numeric: 12
+    explain: '$90/120 = 3/4$, and $[S]/(K_m + [S]) = 3/4$ gives $[S] = 3K_m = 12\ \mu$M. In general $v = f\,V_{\max}$ needs $[S] = K_m f/(1 - f)$.'
+  - q: 'A competitive inhibitor is added. What happens to the apparent $K_m$ and $V_{\max}$?'
+    choices: ['Both decrease', 'Both unchanged', '$K_m$ increases, $V_{\max}$ unchanged', '$V_{\max}$ decreases, $K_m$ unchanged']
+    answer: 2
+    explain: 'A competitive inhibitor fights the substrate for the active site, so enough substrate always wins: $V_{\max}$ is unchanged, but more substrate is needed for half speed. Option 4 describes pure noncompetitive inhibition.'
+  - q: 'With $V_{\max} = 50\ \mu\text{M/s}$ and total enzyme $E_T = 0.01\ \mu\text{M}$, what is $k_{\text{cat}}$ in $\text{s}^{-1}$?'
+    numeric: 5000
+    explain: '$k_{\text{cat}} = V_{\max}/E_T = 50/0.01 = 5000$ per second: each enzyme molecule turns over 5,000 substrate molecules per second at saturation.'
+  - q: 'Where does the Lineweaver–Burk line cross the horizontal ($1/[S]$) axis?'
+    choices: ['At $-1/K_m$', 'At $1/V_{\max}$', 'At $K_m/V_{\max}$', 'At $-V_{\max}/K_m$']
+    answer: 0
+    explain: 'Setting $1/v = 0$ in $1/v = (K_m/V_{\max})(1/[S]) + 1/V_{\max}$ gives $1/[S] = -1/K_m$. The vertical intercept is $1/V_{\max}$ and the slope is $K_m/V_{\max}$.'
+  - q: 'For a Hill curve with $n = 4$ and $K = 1$, what fraction is bound at $L = 2$? (3 decimals)'
+    numeric: 0.941
+    tol: 0.001
+    explain: '$2^4/(1 + 2^4) = 16/17 \approx 0.941$. With $n = 1$ the same doubling over $K$ would give only $2/3$.'
+  - q: 'Which inhibition type lowers $V_{\max}$ and $K_m$ by the same factor, giving parallel Lineweaver–Burk lines?'
+    choices: ['Competitive', 'Pure noncompetitive', 'Mixed', 'Uncompetitive']
+    answer: 3
+    explain: 'An uncompetitive inhibitor binds only the enzyme–substrate complex. It removes active complex (lower $V_{\max}$) and, by pulling the binding equilibrium towards the complex, lowers $K_m$ by the same factor, so the LB slope $K_m/V_{\max}$ is unchanged.'
+  - q: 'An enzyme with $K_m = 5\ \mu$M meets a competitive inhibitor with $K_i = 2\ \mu$M at $[I] = 4\ \mu$M. What is the apparent $K_m$ in $\mu$M?'
+    numeric: 15
+    explain: '$K_m^{\text{app}} = K_m (1 + [I]/K_i) = 5 \cdot (1 + 2) = 15\ \mu$M.'
+exercises:
+  - id: fit-michaelis-menten
+    title: 'Fitting Km and Vmax by nonlinear least squares'
+    prompt: 'Write `fit_michaelis_menten(S, v, n_iter=50)` returning `(Vmax, Km)` that minimize $\sum_i (v_i - V_{\max} S_i/(K_m + S_i))^2$ by Gauss–Newton. Start from `Vmax = v.max()` and `Km = np.median(S)`. Each iteration, form the residuals $r$ and the $n \times 2$ Jacobian of the model with columns $S/(K_m + S)$ and $-V_{\max} S/(K_m + S)^2$, solve the least-squares problem $J\,\delta \approx r$ with `np.linalg.lstsq`, and add $\delta$ to the parameters.'
+    starter: |
+      import numpy as np
+
+      def fit_michaelis_menten(S, v, n_iter=50):
+          S = np.asarray(S, float)
+          v = np.asarray(v, float)
+          Vmax, Km = v.max(), np.median(S)
+          # TODO: Gauss-Newton iterations
+          pass
+    solution: |
+      import numpy as np
+
+      def fit_michaelis_menten(S, v, n_iter=50):
+          S = np.asarray(S, float)
+          v = np.asarray(v, float)
+          Vmax, Km = v.max(), np.median(S)
+          for _ in range(n_iter):
+              r = v - Vmax * S / (Km + S)
+              J = np.column_stack([S / (Km + S), -Vmax * S / (Km + S) ** 2])
+              delta = np.linalg.lstsq(J, r, rcond=None)[0]
+              Vmax, Km = Vmax + delta[0], Km + delta[1]
+          return Vmax, Km
+    test: |
+      import numpy as np
+      S = np.array([0.5, 1, 2, 4, 8, 16, 32.0])
+      v_exact = 12 * S / (3 + S)
+      V1, K1 = fit_michaelis_menten(S, v_exact)
+      assert abs(V1 - 12) < 1e-6 and abs(K1 - 3) < 1e-6, f"noise-free data should give (12, 3), got {(V1, K1)}"
+      rng = np.random.default_rng(0)
+      v = v_exact + rng.normal(0, 0.2, S.size)
+      V, K = fit_michaelis_menten(S, v)
+      assert abs(V - 12) < 0.6 and abs(K - 3) < 0.4, f"estimates too far from the truth: {(V, K)}"
+      r = v - V * S / (K + S)
+      J = np.column_stack([S / (K + S), -V * S / (K + S) ** 2])
+      assert np.abs(J.T @ r).max() < 1e-6, "at a least-squares minimum the gradient J^T r should vanish"
+      A = np.column_stack([1 / S, np.ones_like(S)])
+      m, b = np.linalg.lstsq(A, 1 / v, rcond=None)[0]
+      sse_lb = ((v - (1 / b) * S / (m / b + S)) ** 2).sum()
+      assert (r ** 2).sum() <= sse_lb, "the least-squares fit should beat the Lineweaver-Burk fit on squared error"
+  - id: simulate-mass-action
+    title: 'Simulating the full mass-action model with RK4'
+    prompt: 'Write `simulate_enzyme(S0, E0, k1, km1, k2, h, n_steps)` that integrates $S'' = -k_1 E S + k_{-1} C$, $C'' = k_1 E S - (k_{-1} + k_2) C$, $P'' = k_2 C$ with $E = E_0 - C$, starting from $S = S_0$, $C = P = 0$, using classical RK4 with step `h`. Return three NumPy arrays `(S, C, P)` of length `n_steps + 1`.'
+    starter: |
+      import numpy as np
+
+      def simulate_enzyme(S0, E0, k1, km1, k2, h, n_steps):
+          def rhs(S, C):
+              E = E0 - C
+              bind = k1 * E * S - km1 * C
+              return -bind, bind - k2 * C, k2 * C
+          # TODO: RK4 loop; P does not feed back, but integrate it with the same weights
+          pass
+    solution: |
+      import numpy as np
+
+      def simulate_enzyme(S0, E0, k1, km1, k2, h, n_steps):
+          def rhs(S, C):
+              E = E0 - C
+              bind = k1 * E * S - km1 * C
+              return -bind, bind - k2 * C, k2 * C
+          S, C, P = S0, 0.0, 0.0
+          out = [(S, C, P)]
+          for _ in range(n_steps):
+              a = rhs(S, C)
+              b = rhs(S + h / 2 * a[0], C + h / 2 * a[1])
+              c = rhs(S + h / 2 * b[0], C + h / 2 * b[1])
+              d = rhs(S + h * c[0], C + h * c[1])
+              S += h / 6 * (a[0] + 2 * b[0] + 2 * c[0] + d[0])
+              C += h / 6 * (a[1] + 2 * b[1] + 2 * c[1] + d[1])
+              P += h / 6 * (a[2] + 2 * b[2] + 2 * c[2] + d[2])
+              out.append((S, C, P))
+          arr = np.array(out)
+          return arr[:, 0], arr[:, 1], arr[:, 2]
+    test: |
+      import numpy as np
+      S, C, P = simulate_enzyme(50.0, 0.1, 1.0, 4.0, 1.0, 0.01, 10000)
+      assert len(S) == 10001, "return n_steps + 1 values"
+      assert np.abs(S + C + P - 50.0).max() < 1e-9, "S + C + P must stay equal to S0 (mass conservation)"
+      assert abs(S[-1] - 40.9073) < 1e-3, f"S(100) should be about 40.907, got {S[-1]}"
+      Km = (4.0 + 1.0) / 1.0
+      c_qss = 0.1 * S[-1] / (Km + S[-1])
+      assert abs(C[-1] - c_qss) / c_qss < 1e-3, "after the fast transient, C should match the quasi-steady state E0 S/(Km + S)"
+---
+
+## The big picture
+
+Enzymes are the catalysts of life: proteins that speed up particular reactions by many orders of magnitude. The most basic quantitative question about one is: **how fast does it work at a given substrate concentration?** The answer is one of the most famous curves in biology, a hyperbola that rises linearly at first and then flattens out when every enzyme molecule is busy.
+
+The route to that curve is a model-reduction story worth knowing in its own right. You write the chemistry as a small system of mass-action ODEs, notice that one variable is fast and the others slow, and replace the fast one by its steady state. Two parameters, $V_{\max}$ and $K_m$, then summarize the enzyme. Inhibitors and cooperativity are variations on the same theme, and estimating the parameters from data is plain nonlinear least squares, which connects directly to how models are fitted in ML.
+
+## Recap
+
+### Mass action
+
+The **law of mass action** says that an elementary reaction runs at a rate proportional to the product of its reactants' concentrations. The basic enzyme scheme is
+
+$$
+E + S \underset{k_{-1}}{\overset{k_1}{\rightleftharpoons}} C \overset{k_2}{\longrightarrow} E + P ,
+$$
+
+where $C$ is the enzyme–substrate complex. Writing $s, c, p$ for concentrations and using conservation of enzyme, $e = E_T - c$:
+
+$$
+\begin{aligned}
+s' &= -k_1 (E_T - c)\, s + k_{-1} c, \\
+c' &= k_1 (E_T - c)\, s - (k_{-1} + k_2)\, c, \\
+p' &= k_2\, c .
+\end{aligned}
+$$
+
+Also $s + c + p$ is constant, so the system really has two dimensions.
+
+### The Michaelis–Menten equation
+
+Enzymes are usually present at tiny concentrations compared with their substrates, so the complex fills up within a fraction of a second and then tracks the slowly falling substrate. Setting $c' \approx 0$ (the **quasi-steady-state approximation**, QSSA) and solving for $c$:
+
+$$
+k_1 (E_T - c)\,s = (k_{-1} + k_2)\,c \quad\Longrightarrow\quad c = \frac{E_T\, s}{K_m + s}, \qquad K_m = \frac{k_{-1} + k_2}{k_1}.
+$$
+
+<KeyIdea title="Michaelis–Menten kinetics">
+$$
+v = k_2\, c = \frac{V_{\max}\,[S]}{K_m + [S]}, \qquad V_{\max} = k_{\text{cat}} E_T, \qquad k_{\text{cat}} = k_2 .
+$$
+
+- For $[S] \ll K_m$: $v \approx (k_{\text{cat}}/K_m)\,E_T\,[S]$, first order in substrate.
+- At $[S] = K_m$: $v = V_{\max}/2$.
+- For $[S] \gg K_m$: $v \to V_{\max}$, zero order; the enzyme is saturated.
+</KeyIdea>
+
+The QSSA is accurate when $E_T \ll [S]_0 + K_m$ (Segel and Slemrod, 1989). Because the rate only depends on $s$, the reduced model $s' = -V_{\max} s/(K_m + s)$ is separable and integrates to $K_m \ln(s_0/s) + (s_0 - s) = V_{\max} t$.
+
+### What the parameters mean
+
+- **$K_m$** (units of concentration) is the substrate level at half speed. A small $K_m$ means the enzyme works well at low substrate. It is often loosely called an affinity, but it equals the dissociation constant $K_d = k_{-1}/k_1$ only when $k_{\text{cat}} \ll k_{-1}$, the rapid-equilibrium case Michaelis and Menten originally assumed.
+- **$k_{\text{cat}}$** (units of 1/time), the **turnover number**, counts how many substrate molecules one enzyme converts per second when saturated. Values range from below 1 per second to around a million per second for carbonic anhydrase.
+- **$k_{\text{cat}}/K_m$** (units of 1/(concentration·time)) is the rate constant for enzyme meeting substrate at low concentration. It ranks how an enzyme prefers competing substrates, and it cannot exceed the rate at which molecules diffuse together, around $10^8$–$10^9\ \text{M}^{-1}\text{s}^{-1}$. A few enzymes approach that limit and are called catalytically perfect.
+
+### Lineweaver–Burk
+
+Taking reciprocals of the Michaelis–Menten equation gives a straight line in $1/[S]$:
+
+$$
+\frac1v = \frac{K_m}{V_{\max}} \cdot \frac{1}{[S]} + \frac{1}{V_{\max}} .
+$$
+
+Its y-intercept is $1/V_{\max}$, its x-intercept $-1/K_m$, and its slope $K_m/V_{\max}$. It is still the best way to **see** what an inhibitor does, but a poor way to **estimate** parameters (see the Pitfall below).
+
+### Inhibition
+
+Write $\alpha = 1 + [I]/K_i$ for an inhibitor binding free enzyme with dissociation constant $K_i$, and $\alpha' = 1 + [I]/K_i'$ for binding to the complex. The general (mixed) rate law is
+
+$$
+v = \frac{V_{\max}\,[S]}{\alpha K_m + \alpha' [S]} .
+$$
+
+| Type | Binds | Apparent $V_{\max}$ | Apparent $K_m$ | Lineweaver–Burk lines |
+|---|---|---|---|---|
+| Competitive | $E$ only | unchanged | $\alpha K_m$ | meet on the y-axis |
+| Uncompetitive | $C$ only | $V_{\max}/\alpha'$ | $K_m/\alpha'$ | parallel |
+| Noncompetitive (pure) | $E$ and $C$ equally | $V_{\max}/\alpha$ | unchanged | meet on the x-axis |
+| Mixed | both, unequally | $V_{\max}/\alpha'$ | $K_m\,\alpha/\alpha'$ | meet off the axes |
+
+Competitive inhibition can be overcome by flooding the enzyme with substrate; the others cannot, because they disable enzyme that already holds substrate.
+
+Try each inhibitor type and watch both the curve and the Lineweaver–Burk lines. The Hill slider previews the next section.
+
+<Demo name="enzyme-kinetics" />
+
+### Cooperativity: the Hill equation
+
+Many proteins have several binding sites that influence each other. Hemoglobin has four, and binding one oxygen makes the next ones easier. A useful empirical description is the **Hill equation**
+
+$$
+\theta(L) = \frac{L^n}{K^n + L^n}, \qquad \ln\frac{\theta}{1 - \theta} = n \ln L - n \ln K ,
+$$
+
+where $\theta$ is the fraction of sites occupied, $K$ is the half-saturating concentration and $n$ is the **Hill coefficient**. With $n = 1$ it is the Michaelis–Menten hyperbola. With $n \gt 1$ it is a switch: going from 10% to 90% occupancy needs an $81^{1/n}$-fold rise in $L$, which is 81-fold for $n = 1$ but only 3-fold for $n = 4$. For hemoglobin $n \approx 2.8$ to $3$, while the true number of sites is 4: $n$ is a lower bound on the number of interacting sites, not a count.
+
+### Fitting and simulating
+
+Given measured initial rates $v_i$ at substrate levels $[S]_i$, estimate $\theta = (V_{\max}, K_m)$ by **nonlinear least squares**:
+
+$$
+\hat\theta = \arg\min_\theta \sum_i \big(v_i - f([S]_i;\theta)\big)^2 , \qquad f(s;\theta) = \frac{V_{\max}\, s}{K_m + s}.
+$$
+
+If the measurement errors are independent Gaussians with constant variance, this is exactly maximum likelihood, the same reasoning that makes mean squared error the default regression loss. The model is nonlinear in $K_m$, so it is solved iteratively, with **Gauss–Newton** (linearize, solve a linear least-squares problem, repeat) or its damped version, **Levenberg–Marquardt**.
+
+For anything beyond a single enzyme, such as a pathway, an inhibitor that binds slowly, or a time course rather than initial rates, you simulate the mass-action ODEs directly with RK4 or an adaptive solver and fit the rate constants to whole trajectories. The fast binding step makes these systems **stiff**, so production tools use implicit solvers.
+
+**Facts worth memorizing**
+
+| Fact | Formula |
+|---|---|
+| Michaelis–Menten | $v = V_{\max}[S]/(K_m + [S])$ |
+| Michaelis constant | $K_m = (k_{-1} + k_{\text{cat}})/k_1$ |
+| Maximal rate | $V_{\max} = k_{\text{cat}} E_T$ |
+| Fraction of $V_{\max}$ | $[S] = K_m f/(1 - f)$; 90% at $9K_m$ |
+| Lineweaver–Burk | slope $K_m/V_{\max}$, intercepts $1/V_{\max}$ and $-1/K_m$ |
+| Competitive | $K_m \to K_m(1 + [I]/K_i)$ |
+| Hill | $\theta = L^n/(K^n + L^n)$; 10% to 90% needs $81^{1/n}$-fold |
+| QSSA validity | $E_T \ll [S]_0 + K_m$ |
+
+<Pitfall title="Enzyme kinetics traps">
+- **Fitting on the Lineweaver–Burk scale.** Reciprocals blow up the noise of the smallest rates, which come from the lowest substrate concentrations, so a straight-line fit of $1/v$ against $1/[S]$ is dominated by the least reliable points. Use it to look at data, and fit $v$ directly by nonlinear least squares.
+- **Badly designed experiments.** If every $[S]$ is far below $K_m$, the data only determine the slope $V_{\max}/K_m$, and $V_{\max}$ and $K_m$ separately are almost unidentifiable. Spread concentrations from roughly $0.2 K_m$ to $5 K_m$ or more.
+- **Gauss–Newton without a sensible start.** Started far from the answer, undamped Gauss–Newton can overshoot to negative $K_m$ and diverge. Start from a rough guess and use damping (Levenberg–Marquardt) or bounds.
+- **Calling $K_m$ the binding constant.** Only in the rapid-equilibrium limit. A fast enzyme can have $K_m$ much larger than $K_d$.
+</Pitfall>
+
+## Worked examples
+
+<Example title="Reading the curve, with and without inhibitors">
+An enzyme has $V_{\max} = 100\ \mu$M/min and $K_m = 5\ \mu$M.
+
+| $[S]$ ($\mu$M) | 1 | 5 | 20 | 45 | 95 |
+|---|---|---|---|---|---|
+| $v$ ($\mu$M/min) | 16.7 | 50 | 80 | 90 | 95 |
+
+Going from 50% to 90% of $V_{\max}$ takes a 9-fold increase in substrate, and the last few percent are very expensive.
+
+Now add $[I] = 4\ \mu$M of an inhibitor with $K_i = 2\ \mu$M, so $\alpha = 3$, and look at $[S] = 20\ \mu$M (80 without inhibitor):
+
+- **Competitive:** $K_m^{\text{app}} = 15$, so $v = 100 \cdot 20/35 \approx 57.1$.
+- **Uncompetitive** (same constant for the complex): $V_{\max}/3$ and $K_m/3$ give $v = 33.3 \cdot 20/21.67 \approx 30.8$.
+- **Pure noncompetitive:** $V_{\max}/3$ with $K_m = 5$ gives $v = 33.3 \cdot 20/25 \approx 26.7$.
+
+At high substrate the competitive inhibitor would matter less and less, while the other two would keep cutting the rate by a factor of 3.
+</Example>
+
+<Example title="Checking the quasi-steady-state approximation numerically">
+Take $k_1 = 1\ \mu\text{M}^{-1}\text{min}^{-1}$, $k_{-1} = 4\ \text{min}^{-1}$, $k_2 = 1\ \text{min}^{-1}$, $E_T = 0.1\ \mu$M and $s_0 = 50\ \mu$M. Then $K_m = 5\ \mu$M, $V_{\max} = 0.1\ \mu$M/min and $E_T/(s_0 + K_m) \approx 0.002$, so the QSSA should be excellent. Integrating the full mass-action system with RK4 ($h = 0.01$ min) and the reduced Michaelis–Menten ODE side by side:
+
+| $t$ (min) | 100 | 200 | 400 | 600 |
+|---|---|---|---|---|
+| full model $s$ | 40.91 | 32.12 | 15.71 | 3.41 |
+| Michaelis–Menten $s$ | 40.99 | 32.20 | 15.77 | 3.42 |
+
+The complex reaches 95% of its quasi-steady value within about $0.06$ minutes, while the substrate takes hundreds of minutes to run down: a separation of time scales of several thousand. The small, constant gap of about $0.09\ \mu$M is simply the substrate held inside the complex, which the reduced model does not track. The integrated form predicts half the substrate is gone at $t = (K_m \ln 2 + 25)/V_{\max} \approx 285$ min.
+</Example>
+
+<Example title="Why cooperativity helps deliver oxygen">
+Model hemoglobin saturation with a Hill curve with $K = 26$ mmHg (the $P_{50}$) and $n = 2.8$, and compare it with a non-cooperative carrier ($n = 1$) with the same $K$.
+
+| Oxygen pressure | Lungs, 100 mmHg | Resting tissue, 40 mmHg | Working muscle, 20 mmHg |
+|---|---|---|---|
+| $n = 2.8$ | 0.978 | 0.770 | 0.324 |
+| $n = 1$ | 0.794 | 0.606 | 0.435 |
+
+From the lungs to working muscle, the cooperative carrier unloads $0.978 - 0.324 = 65\%$ of its capacity; the non-cooperative one only $0.794 - 0.435 = 36\%$. It both loads less fully in the lungs and holds on to more in the muscle. The steep middle of the sigmoid sits exactly in the range of pressures found in the body.
+</Example>
+
+## Where it shows up in BioAI
+
+<MLConnection title="Where this shows up in BioAI">
+- **Kinetic models of pathways.** Systems biology models are networks of Michaelis–Menten, Hill and mass-action rate laws, exchanged in the SBML format and collected in databases such as BioModels. COPASI simulates them, estimates parameters from data and runs sensitivity analyses; Tellurium and libRoadRunner do the same from Python. Parameter estimation there is exactly the nonlinear least-squares problem of this page, scaled up to dozens of rate constants.
+- **Predicting kinetic parameters.** Measured constants are collected in BRENDA and SABIO-RK, but most enzyme–substrate pairs have never been measured. Deep learning models such as DLKcat and TurNuP predict $k_{\text{cat}}$ from the protein sequence and the substrate structure, and the predictions are used to build enzyme-constrained metabolic models (for example with GECKO), where each flux is capped by $k_{\text{cat}}$ times the enzyme amount.
+- **Hill curves are sigmoids.** $\theta = \sigma\big(n(\ln L - \ln K)\big)$, a logistic function of log concentration with slope $n$. Dose–response curves for drug potency ($\text{IC}_{50}$, $\text{EC}_{50}$) are the same four-parameter logistic, and are the labels many drug-discovery models learn to predict.
+- **Hybrid mechanistic–ML models.** Universal differential equations insert a small neural network into a mechanistic ODE to learn an unknown term, such as an unmodeled regulation, while keeping known mass-action terms. Physics-informed neural networks (PINNs) and neural ODEs are also used to fit kinetic models to sparse time courses. The quasi-steady-state reduction remains important there, because it removes the stiffness that makes training slow.
+- **Enzyme engineering.** Machine-learning-guided directed evolution searches for mutants with higher $k_{\text{cat}}$ or $k_{\text{cat}}/K_m$. The assays that produce training labels are usually Michaelis–Menten fits, so their noise and identifiability limits flow directly into the models.
+</MLConnection>
+
+## Going deeper
+
+<DeepDive title="Why the quasi-steady state is justified">
+Nondimensionalize with $u = s/s_0$, $w = c/E_T$ and $\tau = k_1 E_T t$. The equations become
+
+$$
+\frac{du}{d\tau} = -u + (u + \kappa - \lambda)\,w, \qquad \varepsilon\, \frac{dw}{d\tau} = u - (u + \kappa)\,w,
+$$
+
+with $\kappa = K_m/s_0$, $\lambda = k_2/(k_1 s_0)$ and $\varepsilon = E_T/s_0$. When $\varepsilon$ is small, $w$ changes on a time scale $\varepsilon$ times shorter than $u$: it relaxes almost instantly to the curve where the right-hand side vanishes, $w = u/(u + \kappa)$, and then follows it. Substituting gives $du/d\tau = -\lambda u/(u + \kappa)$, which is Michaelis–Menten in dimensionless form.
+
+This is a **singular perturbation** problem. The brief initial phase where $w$ rises from $0$ is a boundary layer, and the slow manifold $w = u/(u + \kappa)$ is what the QSSA uses. Segel and Slemrod showed that the relevant small parameter is really $E_T/(s_0 + K_m)$, which is why the approximation stays good even for larger enzyme amounts when $K_m$ is large. The same fast–slow reduction is used for gene regulation models and is the origin of most Hill-type terms in systems biology.
+</DeepDive>
+
+<DeepDive title="How Lineweaver–Burk distorts the noise">
+Suppose each measured rate has independent noise of constant standard deviation $\sigma$. A first-order expansion gives
+
+$$
+\operatorname{Var}\!\Big(\frac1v\Big) \approx \Big(\frac{d}{dv}\frac1v\Big)^2 \sigma^2 = \frac{\sigma^2}{v^4} .
+$$
+
+The smallest rates get by far the largest variance after the transform. With $V_{\max} = 10$, $K_m = 4$ and data at $[S] = 0.5$ and $[S] = 50$, the rates are about $1.11$ and $9.26$, and the reciprocal at the low end has about $(9.26/1.11)^4 \approx 4{,}800$ times the variance of the one at the high end. An unweighted straight-line fit treats them as equally reliable.
+
+A simulation makes the cost concrete. Generating 2,000 noisy data sets ($\sigma = 0.3$, seven concentrations from $0.5$ to $50$) and fitting each both ways, the middle 50% of the $K_m$ estimates spans $2.8$ to $5.7$ for Lineweaver–Burk, against $3.7$ to $4.3$ for nonlinear least squares. In ML terms: transforming the target changes the implied noise model, and therefore the loss you are actually minimizing. A weighted fit with weights proportional to $v^4$ would approximately undo the distortion, which is nonlinear least squares in disguise.
+</DeepDive>
+
+## Practice problems
+
+<Problem level="warm-up">
+At what fractions of $V_{\max}$ does a Michaelis–Menten enzyme run when $[S] = K_m$ and when $[S] = 9K_m$? What substrate level gives 99%?
+
+<Solution>
+$K_m/(2K_m) = 0.5$ and $9K_m/(10K_m) = 0.9$. For 99%, $[S] = K_m \cdot 0.99/0.01 = 99\,K_m$.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+An enzyme runs at $v = 4$ at $[S] = 2$ and at $v = 8$ at $[S] = 8$ (consistent units). Find $V_{\max}$ and $K_m$.
+
+<Hint>Write $4(K_m + 2) = 2V_{\max}$ and $8(K_m + 8) = 8V_{\max}$, two linear equations.</Hint>
+<Solution>
+The second gives $V_{\max} = K_m + 8$; substituting into the first, $4K_m + 8 = 2K_m + 16$, so $K_m = 4$ and $V_{\max} = 12$. Check: $12 \cdot 2/6 = 4$ ✓ and $12 \cdot 8/12 = 8$ ✓.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+At $[S] = K_m$, what concentration of a competitive inhibitor (in units of $K_i$) halves the reaction rate?
+
+<Solution>
+Without inhibitor $v = V_{\max}/2$. With it, $v = V_{\max} K_m/(\alpha K_m + K_m) = V_{\max}/(\alpha + 1)$. Halving means $V_{\max}/4$, so $\alpha + 1 = 4$, $\alpha = 3$ and $[I] = 2K_i$. Note that this "IC50" depends on the substrate level; at $[S] \ll K_m$ it would be $[I] = K_i$. That is why $\text{IC}_{50}$ values from different assays are not directly comparable.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+A receptor is 20% occupied at $L = 10$ nM and 80% occupied at $L = 20$ nM. Assuming a Hill curve, find $n$ and $K$.
+
+<Hint>Use the logit form $\ln\frac{\theta}{1 - \theta} = n \ln L - n \ln K$ at both points and subtract.</Hint>
+<Solution>
+The logits are $\ln(0.25)$ and $\ln 4$. Subtracting, $\ln 4 - \ln 0.25 = \ln 16 = n(\ln 20 - \ln 10) = n \ln 2$, so $n = 4$. Then $\ln 4 = 4(\ln 20 - \ln K)$ gives $K = 20/4^{1/4} = 20/\sqrt2 \approx 14.1$ nM.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+For an uncompetitive inhibitor, show that the Lineweaver–Burk lines at different $[I]$ are parallel, and find how the y-intercept depends on $[I]$.
+
+<Solution>
+With apparent parameters $V_{\max}/\alpha'$ and $K_m/\alpha'$,
+
+$$
+\frac1v = \frac{K_m/\alpha'}{V_{\max}/\alpha'} \cdot \frac{1}{[S]} + \frac{\alpha'}{V_{\max}} = \frac{K_m}{V_{\max}} \cdot \frac1{[S]} + \frac{1 + [I]/K_i'}{V_{\max}} .
+$$
+
+The slope $K_m/V_{\max}$ does not involve $[I]$, so the lines are parallel, and the y-intercept rises linearly with $[I]$. Plotting the intercepts against $[I]$ gives $K_i'$ from where that line crosses zero, at $[I] = -K_i'$.
+</Solution>
+</Problem>
+
+<Problem level="challenge">
+Two substrates $A$ and $B$ compete for the same enzyme. Show that the ratio of their rates is
+
+$$
+\frac{v_A}{v_B} = \frac{(k_{\text{cat}}/K_m)_A\,[A]}{(k_{\text{cat}}/K_m)_B\,[B]},
+$$
+
+then compare $A$ ($k_{\text{cat}} = 100\ \text{s}^{-1}$, $K_m = 10\ \mu$M) with $B$ ($k_{\text{cat}} = 1000\ \text{s}^{-1}$, $K_m = 1\ \text{mM}$) at equal concentrations.
+
+<Hint>Each substrate acts as a competitive inhibitor of the other, with $K_i$ equal to its own $K_m$.</Hint>
+<Solution>
+With both present, the free enzyme is shared, and the rate law for $A$ is
+
+$$
+v_A = \frac{k_{\text{cat},A} E_T [A]/K_{m,A}}{1 + [A]/K_{m,A} + [B]/K_{m,B}},
+$$
+
+and symmetrically for $B$. The denominators are identical, so they cancel in the ratio, which leaves the stated formula: **$k_{\text{cat}}/K_m$, not $k_{\text{cat}}$, decides specificity** when substrates compete.
+
+For $A$, $k_{\text{cat}}/K_m = 100/(10 \times 10^{-6}\ \text{M}) = 10^7\ \text{M}^{-1}\text{s}^{-1}$; for $B$, $1000/(10^{-3}\ \text{M}) = 10^6\ \text{M}^{-1}\text{s}^{-1}$. At equal concentrations the enzyme processes $A$ ten times faster, even though $B$ has the higher turnover number.
+</Solution>
+</Problem>
+
+<Problem level="challenge">
+Derive Michaelis and Menten's original rapid-equilibrium version, in which binding is assumed to be at equilibrium, $k_1 e\,s = k_{-1} c$, and compare its constant with the Briggs–Haldane $K_m$. When do they agree?
+
+<Solution>
+With $e = E_T - c$, equilibrium gives $k_1(E_T - c)s = k_{-1}c$, so $c = E_T s/(K_d + s)$ with $K_d = k_{-1}/k_1$, and $v = k_2 c = V_{\max} s/(K_d + s)$: the same hyperbola with $K_d$ in place of $K_m$.
+
+The quasi-steady-state version has $K_m = (k_{-1} + k_2)/k_1 = K_d + k_2/k_1$. The two agree when $k_2 \ll k_{-1}$, that is, when the complex usually falls apart before it reacts. For efficient enzymes where $k_2$ is comparable to or larger than $k_{-1}$, $K_m$ exceeds $K_d$ and does not measure binding.
+</Solution>
+</Problem>

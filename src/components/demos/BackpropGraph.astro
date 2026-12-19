@@ -1,0 +1,131 @@
+<div class="demo" data-demo="backprop-graph">
+  <div class="demo-title">🔁 Backprop on a computation graph</div>
+  <div class="muted small">The graph computes L = (σ(w·x + b) − y)². Press Forward to fill in each node's value, then Backward to send ∂L/∂(node) from L back to the inputs. Each step multiplies by one local derivative (the labels on the edges).</div>
+  <canvas></canvas>
+  <div class="controls">
+    <label><span>x = <span data-o="x"></span></span><input type="range" min="-3" max="3" step="0.05" value="1.5" data-k="x" /></label>
+    <label><span>w = <span data-o="w"></span></span><input type="range" min="-3" max="3" step="0.05" value="0.8" data-k="w" /></label>
+    <label><span>b = <span data-o="b"></span></span><input type="range" min="-3" max="3" step="0.05" value="-0.5" data-k="b" /></label>
+    <label><span>target y = <span data-o="y"></span></span><input type="range" min="0" max="1" step="0.01" value="1" data-k="y" /></label>
+    <label>Pass<span class="row"><button type="button" class="btn small" data-fwd>▶ Forward</button><button type="button" class="btn small" data-bwd disabled>◀ Backward</button><button type="button" class="btn small ghost" data-reset>Reset</button></span></label>
+  </div>
+  <div class="readout" data-readout></div>
+</div>
+<script>
+  import { setupCanvas, css, onResize } from '../../scripts/canvas';
+  const keep = (t: string) => t.split('   ').map((s) => (s.length < 40 ? s.replace(/ /g, '\u00a0') : s)).join('   ');
+  type Id = 'x' | 'w' | 'b' | 'y' | 'm' | 'z' | 'a' | 'd' | 'L';
+  const sig = (z: number) => 1 / (1 + Math.exp(-z));
+  const lossOf = (x: number, w: number, b: number, y: number) => (sig(w * x + b) - y) ** 2;
+  const COL = [0.08, 0.25, 0.42, 0.59, 0.76, 0.92];
+  const NODES: Record<Id, { label: string; col: number; row: number }> = {
+    x: { label: 'x', col: 0, row: 0.2 }, w: { label: 'w', col: 0, row: 0.56 },
+    m: { label: 'm=w·x', col: 1, row: 0.38 }, b: { label: 'b', col: 1, row: 0.84 },
+    z: { label: 'z=m+b', col: 2, row: 0.6 }, a: { label: 'a=σ(z)', col: 3, row: 0.6 },
+    y: { label: 'y', col: 4, row: 0.2 }, d: { label: 'd=a−y', col: 4, row: 0.6 }, L: { label: 'L=d²', col: 5, row: 0.6 },
+  };
+  // [from, to, local derivative label]
+  const EDGES: [Id, Id, string][] = [['x', 'm', '×w'], ['w', 'm', '×x'], ['m', 'z', '×1'], ['b', 'z', '×1'], ['z', 'a', '×σ′'], ['a', 'd', '×1'], ['y', 'd', '×(−1)'], ['d', 'L', '×2d']];
+  const FWD: Id[] = ['x', 'w', 'b', 'y', 'm', 'z', 'a', 'd', 'L'];
+  const BWD: Id[] = ['L', 'd', 'a', 'y', 'z', 'b', 'm', 'w', 'x'];
+  const n4 = (x: number) => (Math.abs(x) < 5e-5 ? 0 : x).toFixed(4);
+  for (const root of document.querySelectorAll<HTMLElement>('[data-demo="backprop-graph"]')) {
+    const c = root.querySelector('canvas')!;
+    const inputs = [...root.querySelectorAll<HTMLInputElement>('[data-k]')];
+    const fwdBtn = root.querySelector<HTMLButtonElement>('[data-fwd]')!, bwdBtn = root.querySelector<HTMLButtonElement>('[data-bwd]')!;
+    let nF = 0, nB = 0; // how many nodes have their value / gradient shown
+    let timer = 0;
+    function compute() {
+      const P = Object.fromEntries(inputs.map((i) => [i.dataset.k!, Number(i.value)])) as Record<'x' | 'w' | 'b' | 'y', number>;
+      const m = P.w * P.x, z = m + P.b, a = sig(z), d = a - P.y, L = d * d;
+      const val: Record<Id, number> = { ...P, m, z, a, d, L };
+      const sp = a * (1 - a);
+      const gL = 1, gd = 2 * d * gL, ga = gd * 1, gy = gd * -1, gz = ga * sp, gb = gz * 1, gm = gz * 1, gw = gm * P.x, gx = gm * P.w;
+      const grad: Record<Id, number> = { L: gL, d: gd, a: ga, y: gy, z: gz, b: gb, m: gm, w: gw, x: gx };
+      return { P, val, grad, sp };
+    }
+    function draw() {
+      inputs.forEach((i) => (root.querySelector(`[data-o="${i.dataset.k}"]`)!.textContent = Number(i.value).toFixed(2)));
+      const narrow = (c.clientWidth || 600) < 560;
+      const { ctx, w, h } = setupCanvas(c, narrow ? 0.72 : 0.45);
+      ctx.clearRect(0, 0, w, h);
+      const { P, val, grad, sp } = compute();
+      const fs = narrow ? 10 : 12.5, bw = narrow ? 0.15 * w : Math.min(0.13 * w, 104), bh = fs * 3.9;
+      const pos = (id: Id) => [COL[NODES[id].col] * w, NODES[id].row * h] as [number, number];
+      const shownF = new Set(FWD.slice(0, nF)), shownB = new Set(BWD.slice(0, nB));
+      const curF = nF > 0 && nF < FWD.length ? FWD[nF - 1] : null, curB = nB > 0 && nB < BWD.length ? BWD[nB - 1] : null;
+      // edges
+      for (const [s, t, lab] of EDGES) {
+        const [x0, y0] = pos(s), [x1, y1] = pos(t);
+        const sx = x0 + bw / 2, ex = x1 - bw / 2;
+        const back = shownB.has(s), fwd = shownF.has(t);
+        ctx.strokeStyle = back ? css('--bad') : fwd ? css('--accent') : css('--line'); ctx.lineWidth = back || fwd ? 2.2 : 1.5;
+        let ax0 = sx, ay0 = y0, ax1 = ex, ay1 = y1;
+        if (NODES[s].col === NODES[t].col) { ax0 = x0; ay0 = y0 + bh / 2; ax1 = x1; ay1 = y1 - bh / 2; }
+        ctx.beginPath(); ctx.moveTo(ax0, ay0); ctx.lineTo(ax1, ay1); ctx.stroke();
+        const ang = Math.atan2(ay1 - ay0, ax1 - ax0); ctx.fillStyle = ctx.strokeStyle;
+        ctx.beginPath(); ctx.moveTo(ax1, ay1); ctx.lineTo(ax1 - 7 * Math.cos(ang - 0.45), ay1 - 7 * Math.sin(ang - 0.45)); ctx.lineTo(ax1 - 7 * Math.cos(ang + 0.45), ay1 - 7 * Math.sin(ang + 0.45)); ctx.fill();
+        if (!narrow || NODES[s].col === NODES[t].col) {
+          ctx.font = `${fs - 1}px ui-sans-serif, system-ui`; ctx.fillStyle = back ? css('--bad') : css('--muted'); ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+          const mx = (ax0 + ax1) / 2, my = (ay0 + ay1) / 2;
+          if (NODES[s].col === NODES[t].col) { ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(lab, mx + 4, my); } else ctx.fillText(lab, mx, my - 3);
+        }
+      }
+      // nodes
+      for (const id of FWD) {
+        const [cx, cy] = pos(id), x0 = cx - bw / 2, y0 = cy - bh / 2;
+        const input = id === 'x' || id === 'w' || id === 'b' || id === 'y';
+        ctx.fillStyle = css('--card'); ctx.strokeStyle = id === curF ? css('--accent') : id === curB ? css('--bad') : input ? css('--t-core') : css('--muted');
+        ctx.lineWidth = id === curF || id === curB ? 3 : 1.5;
+        ctx.beginPath(); ctx.roundRect(x0, y0, bw, bh, 8); ctx.fill(); ctx.stroke();
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.font = `bold ${fs}px ui-sans-serif, system-ui`; ctx.fillStyle = css('--text'); ctx.fillText(NODES[id].label, cx, y0 + fs * 0.95);
+        ctx.font = `${fs}px ui-monospace, monospace`;
+        ctx.fillStyle = shownF.has(id) ? css('--accent') : css('--muted'); ctx.fillText(shownF.has(id) ? val[id].toFixed(3) : '?', cx, y0 + fs * 2.05);
+        if (shownB.has(id)) { ctx.fillStyle = css('--bad'); ctx.fillText(narrow ? grad[id].toFixed(2) : `∂L/∂${id}=${grad[id].toFixed(3)}`, cx, y0 + fs * 3.1); }
+      }
+      // legend
+      {
+        ctx.font = `${fs}px ui-sans-serif, system-ui`; ctx.textAlign = 'right'; ctx.textBaseline = 'bottom';
+        ctx.fillStyle = css('--bad'); ctx.fillText('∂L/∂(node)', w - 8, h - 6);
+        ctx.fillStyle = css('--accent'); ctx.fillText('node value', w - 8, h - 8 - fs * 1.3);
+      }
+      // readout
+      const lines: string[] = [];
+      if (nF >= FWD.length) lines.push(`Forward: m = w·x = ${n4(val.m)}, z = m + b = ${n4(val.z)}, a = σ(z) = ${n4(val.a)}, d = a − y = ${n4(val.d)}, L = d² = ${n4(val.L)}`);
+      else lines.push('Press ▶ Forward to evaluate the graph from the inputs to L.');
+      const B = (id: Id) => shownB.has(id);
+      if (B('d')) lines.push(`∂L/∂d = 2d = 2 × ${n4(val.d)} = ${n4(grad.d)}`);
+      if (B('a')) lines.push(`∂L/∂a = ∂L/∂d · ∂d/∂a = ${n4(grad.d)} × 1 = ${n4(grad.a)}`);
+      if (B('y')) lines.push(`∂L/∂y = ∂L/∂d · ∂d/∂y = ${n4(grad.d)} × (−1) = ${n4(grad.y)}`);
+      if (B('z')) lines.push(`∂L/∂z = ∂L/∂a · σ(z)(1 − σ(z)) = ${n4(grad.a)} × ${n4(sp)} = ${n4(grad.z)}`);
+      if (B('b')) lines.push(`∂L/∂b = ∂L/∂z · ∂z/∂b = ${n4(grad.z)} × 1 = ${n4(grad.b)}`);
+      if (B('m')) lines.push(`∂L/∂m = ∂L/∂z · ∂z/∂m = ${n4(grad.z)} × 1 = ${n4(grad.m)}`);
+      if (B('w')) lines.push(`∂L/∂w = ∂L/∂m · ∂m/∂w = ${n4(grad.m)} × x = ${n4(grad.m)} × ${n4(P.x)} = ${n4(grad.w)}`);
+      if (B('x')) lines.push(`∂L/∂x = ∂L/∂m · ∂m/∂x = ${n4(grad.m)} × w = ${n4(grad.m)} × ${n4(P.w)} = ${n4(grad.x)}`);
+      if (nB >= BWD.length) {
+        const hh = 1e-5, fd = (k: 'x' | 'w' | 'b' | 'y') => { const pp = { ...P }, pm = { ...P }; pp[k] += hh; pm[k] -= hh; return (lossOf(pp.x, pp.w, pp.b, pp.y) - lossOf(pm.x, pm.w, pm.b, pm.y)) / (2 * hh); };
+        const ks = ['w', 'b', 'x', 'y'] as const; const fds = ks.map(fd); const err = Math.max(...ks.map((k, i) => Math.abs(grad[k] - fds[i])));
+        lines.push(`Check with finite differences [L(θ + h) − L(θ − h)] / 2h, h = 1e−5: ∂L/∂w ≈ ${n4(fds[0])}, ∂L/∂b ≈ ${n4(fds[1])}, ∂L/∂x ≈ ${n4(fds[2])}, ∂L/∂y ≈ ${n4(fds[3])}. Largest gap from backprop: ${err.toExponential(1)} ${err < 1e-6 ? '✓' : '✗'}`);
+      } else if (nF >= FWD.length && nB === 0) lines.push('Now press ◀ Backward: it starts from ∂L/∂L = 1.');
+      const ro = root.querySelector('[data-readout]')!;
+      ro.replaceChildren(...lines.map((t) => { const d = document.createElement('div'); d.style.whiteSpace = 'pre-wrap'; d.textContent = keep(t); return d; }));
+      bwdBtn.disabled = nF < FWD.length;
+    }
+    function animate(kind: 'f' | 'b') {
+      clearInterval(timer);
+      if (kind === 'f') { nF = 0; nB = 0; } else nB = 0;
+      const step = () => {
+        if (kind === 'f') nF++; else nB++;
+        draw();
+        if ((kind === 'f' ? nF : nB) >= FWD.length) clearInterval(timer);
+      };
+      step(); timer = window.setInterval(step, 260);
+    }
+    fwdBtn.addEventListener('click', () => animate('f'));
+    bwdBtn.addEventListener('click', () => animate('b'));
+    root.querySelector('[data-reset]')!.addEventListener('click', () => { clearInterval(timer); nF = 0; nB = 0; draw(); });
+    inputs.forEach((i) => i.addEventListener('input', draw));
+    onResize(c, draw);
+  }
+</script>

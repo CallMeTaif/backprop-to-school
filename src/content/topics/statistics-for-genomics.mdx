@@ -1,0 +1,423 @@
+---
+title: 'Statistics for Genomics'
+tier: bio
+area: 'Biostatistics'
+order: 52
+summary: 'Testing twenty thousand genes or a million variants at once: false discovery rates, count models for RNA-seq, and the plots and corrections behind every GWAS.'
+minutes: 60
+prerequisites: [hypothesis-testing-and-confidence, common-distributions, mle-and-map]
+origins:
+  - term: 'False discovery rate and the Benjamini–Hochberg procedure'
+    era: '1995'
+    name: 'Named after Yoav Benjamini and Yosef Hochberg, Israeli statisticians at Tel Aviv University. A "discovery" is a rejected null hypothesis; the FDR is the expected fraction of discoveries that are false.'
+    story: 'Classical corrections such as Bonferroni guard against even one false positive, which becomes hopelessly strict when thousands of hypotheses are tested. Benjamini and Hochberg''s 1995 paper in the *Journal of the Royal Statistical Society, Series B* proposed controlling the expected proportion of false discoveries instead, with a simple step-up procedure, and proved it works for independent tests. It arrived just as microarrays made genome-wide testing routine, and became one of the most cited statistics papers ever.'
+  - term: 'Negative binomial as a gamma–Poisson mixture'
+    era: '1920'
+    name: '"Negative binomial" because its probabilities are terms of a binomial series with a negative exponent, $(1 - q)^{-r}$. The distribution counts failures before the $r$-th success in repeated trials.'
+    story: 'Major Greenwood and George Udny Yule showed in 1920 that if each individual has Poisson-distributed counts but the Poisson rates vary between individuals according to a gamma distribution, the pooled counts follow a negative binomial. They used it for the numbers of accidents suffered by different workers. The same mixture explains why RNA-seq counts vary more between biological replicates than a Poisson model allows.'
+  - term: 'Genome-wide significance $5 \times 10^{-8}$'
+    era: '1996–2008'
+    name: 'The threshold is a Bonferroni correction: $0.05$ divided by about one million effectively independent tests.'
+    story: 'Neil Risch and Kathleen Merikangas argued in a 1996 *Science* paper that association studies across the whole genome would be more powerful than family-based linkage studies, and that they would need a significance level around $5 \times 10^{-8}$ to account for roughly a million tests. Later work estimated that common variation in European-ancestry genomes indeed behaves like about a million independent tests, because nearby variants are correlated. Large consortium studies such as the Wellcome Trust Case Control Consortium''s 2007 analysis of seven diseases made the threshold the field''s convention.'
+  - term: 'Genomic control $\lambda$'
+    era: '1999'
+    name: '"Genomic control" because the genome itself, through the bulk of null variants, serves as the control for how well-behaved the test statistics are.'
+    story: 'Bernie Devlin and Kathryn Roeder proposed in 1999 that, since most variants are not associated with a trait, the median of all the test statistics should match its null value. The ratio of the observed median to the expected one, $\lambda$, measures inflation caused by population structure or cryptic relatedness, and dividing every statistic by $\lambda$ corrects for it.'
+  - term: 'Linkage disequilibrium'
+    era: '1960–1964'
+    name: '"Linkage" because the effect is strongest for loci close together on a chromosome; "disequilibrium" because the alleles are not combined at the frequencies independent assortment would give. The name is often called misleading, since unlinked loci can be in disequilibrium too.'
+    story: 'Richard Lewontin and Ken-ichi Kojima used the term in 1960 in work on the evolution of interacting genes, and Lewontin introduced the normalized measure $D''$ in 1964. Because recombination breaks up allele combinations only slowly, nearby variants travel together for many generations, which is why a GWAS hit usually tags a region rather than pinpointing the causal variant.'
+realLife:
+  - icon: '💊'
+    title: 'Dosing a blood thinner'
+    text: 'The right dose of warfarin varies several-fold between people, and common variants in two genes, *CYP2C9* (which breaks the drug down) and *VKORC1* (its target), explain a large share of that variation. Genome-wide association studies found them as the dominant signals, and dosing algorithms that include them are published alongside clinical guidelines.'
+  - icon: '🎗️'
+    title: 'A gene-expression test for breast cancer'
+    text: 'The Oncotype DX test measures the expression of 21 genes in a tumour sample: 16 cancer-related genes and 5 reference genes used for normalization. The resulting recurrence score helps decide whether chemotherapy is likely to add benefit for some early-stage breast cancers.'
+  - icon: '🥛'
+    title: 'Who can digest milk as an adult'
+    text: 'Lactase persistence in many people of European ancestry is strongly associated with a single variant upstream of the lactase gene *LCT*, inside an enhancer in the neighbouring gene *MCM6*. It is one of the clearest examples of a common variant with a large effect, and of a causal variant sitting outside the gene it controls.'
+  - icon: '🐄'
+    title: 'Breeding cattle from their genotypes'
+    text: 'Dairy breeders now estimate a young bull''s genetic merit from tens of thousands of genetic markers instead of waiting years to measure his daughters'' milk yield. The marker effects are estimated from large genotyped and recorded populations with the same kind of models used in human association studies.'
+flashcards:
+  - front: 'Family-wise error rate (FWER) vs false discovery rate (FDR)'
+    back: 'FWER $= P(V \ge 1)$, the chance of any false positive. FDR $= \mathbb{E}[V/R]$ (with $0/0 = 0$), the expected fraction of rejections that are false. Here $V$ is the number of false rejections and $R$ the total.'
+  - front: 'Benjamini–Hochberg at level $q$'
+    back: 'Sort the $m$ p-values $p_{(1)} \le \dots \le p_{(m)}$. Find the **largest** $k$ with $p_{(k)} \le k q/m$, and reject the hypotheses with the $k$ smallest p-values.'
+  - front: 'What a p-value histogram should look like'
+    back: 'Under the null, p-values are uniform, so the histogram is flat. Real signal adds a spike near $0$. A bump near $1$ or a U-shape signals a broken test (wrong model, discreteness, bad normalization).'
+  - front: 'Negative binomial variance for RNA-seq'
+    back: '$\operatorname{Var}(K) = \mu + \alpha \mu^2$, with dispersion $\alpha$. Poisson is $\alpha = 0$. The squared coefficient of variation is $1/\mu + \alpha$, so $\alpha$ dominates for highly expressed genes.'
+  - front: 'Median-of-ratios size factor for sample $j$'
+    back: '$s_j = \operatorname{median}_i \, K_{ij} / \big(\prod_{j''} K_{ij''}\big)^{1/n}$: the median over genes of the count divided by that gene''s geometric mean across the $n$ samples.'
+  - front: 'Log fold change'
+    back: '$\log_2$ of the ratio of normalized mean expression between conditions. $\mathrm{LFC} = 1$ is a doubling, $-1$ a halving.'
+  - front: 'Volcano plot'
+    back: 'Each gene is a point at $x = \log_2$ fold change and $y = -\log_{10} p$. Large, confident changes sit in the top corners.'
+  - front: 'Genomic inflation factor $\lambda$'
+    back: 'Median observed $\chi^2_1$ statistic divided by the null median $0.455$. $\lambda \approx 1$ is healthy; $\lambda$ well above 1 suggests population stratification or relatedness (or very polygenic signal in a huge sample).'
+  - front: 'LD measures $D$, $D''$, $r^2$'
+    back: '$D = p_{AB} - p_A p_B$. $D'' = D/D_{\max}$ scales it to $[-1, 1]$. $r^2 = D^2 / \big(p_A(1-p_A)p_B(1-p_B)\big)$ is the squared correlation between the two loci''s alleles.'
+quiz:
+  - q: 'You test $20{,}000$ genes and want a family-wise error rate of $0.05$ with Bonferroni. What per-gene p-value threshold do you use?'
+    numeric: 0.0000025
+    explain: '$0.05/20000 = 2.5 \times 10^{-6}$. For comparison, without any correction you would expect $0.05 \times 20000 = 1000$ false positives among null genes.'
+  - q: 'Ten sorted p-values are 0.001, 0.004, 0.019, 0.022, 0.024, 0.09, 0.2, 0.35, 0.6 and 0.9. How many hypotheses does Benjamini–Hochberg reject at $q = 0.05$?'
+    numeric: 5
+    explain: 'The thresholds are $kq/m = 0.005k$. The largest $k$ with $p_{(k)} \le 0.005k$ is $k = 5$ ($0.024 \le 0.025$), even though $k = 3$ and $k = 4$ fail. BH is a step-up procedure, so all five smallest are rejected.'
+  - q: 'A gene has mean count $\mu = 50$ across replicates and dispersion $\alpha = 0.2$. What variance does the negative binomial model predict?'
+    numeric: 550
+    explain: '$\mu + \alpha\mu^2 = 50 + 0.2 \times 2500 = 550$, eleven times the Poisson variance of $50$.'
+  - q: 'At an FDR of 5%, your differential expression analysis reports 400 significant genes. Which statement is correct?'
+    choices: ['Each gene has a 5% chance of being a false positive', 'There is a 5% chance that at least one of the 400 is false', 'On average, about 20 of the 400 are expected to be false discoveries', 'Exactly 20 of them are false']
+    answer: 2
+    explain: 'FDR control bounds the **expected** proportion of false discoveries among the rejections: $0.05 \times 400 = 20$ on average. The probability of at least one false positive is the FWER, which here is close to $1$.'
+  - q: 'In a GWAS, the median of the per-SNP $\chi^2_1$ statistics is $0.52$. What is the genomic inflation factor $\lambda$? (The null median is $0.4549$.)'
+    numeric: 1.143
+    tol: 0.003
+    explain: '$\lambda = 0.52/0.4549 \approx 1.143$. That is noticeable inflation; before trusting the hits, check for population structure (principal components as covariates, a mixed model), or use LD score regression to see whether it is polygenic signal.'
+  - q: 'The p-value histogram from a differential-expression run is flat except for a tall spike in the leftmost bin. What does that suggest?'
+    choices: ['The test is miscalibrated', 'Most genes are null and behave well, and some genes are truly differentially expressed', 'There is no signal at all', 'The FDR cannot be estimated']
+    answer: 1
+    explain: 'Null p-values are uniform, which gives the flat part. True effects pile up near zero. The height of the flat part also estimates the null fraction $\pi_0$, which q-value methods use.'
+  - q: 'Why do GWAS use $5 \times 10^{-8}$ rather than $0.05$ divided by the number of SNPs actually genotyped or imputed (often ten million or more)?'
+    choices: ['Because nearby SNPs are correlated (linkage disequilibrium), so the effective number of independent tests is about one million', 'Because most SNPs are rare', 'Because the threshold was chosen to match the false discovery rate', 'Because $\chi^2$ tests are one-sided']
+    answer: 0
+    explain: 'Variants in high LD carry nearly the same information, so testing all of them is closer to about a million independent tests in European-ancestry data. Populations with shorter LD blocks (for example of African ancestry) have more effective tests and a slightly stricter threshold is sometimes argued for.'
+exercises:
+  - id: bh-adjust
+    title: 'Benjamini–Hochberg adjusted p-values'
+    prompt: 'Implement `bh_adjust(p)` returning BH-adjusted p-values **in the original order**. For sorted p-values, the adjusted value at rank $k$ is $\min_{j \ge k} \min\big(1,\ m\, p_{(j)}/j\big)$. Rejecting all hypotheses with adjusted value at most $q$ is then exactly the BH procedure at level $q$. Use `np.argsort` and `np.minimum.accumulate` on the reversed array.'
+    starter: |
+      import numpy as np
+
+      def bh_adjust(p):
+          p = np.asarray(p, dtype=float)
+          # TODO: sort, scale by m/k, take the running minimum from the top,
+          # cap at 1, and undo the sort
+          pass
+
+      print(bh_adjust([0.001, 0.004, 0.019, 0.022, 0.024, 0.09, 0.2, 0.35, 0.6, 0.9]))
+    solution: |
+      import numpy as np
+
+      def bh_adjust(p):
+          p = np.asarray(p, dtype=float)
+          m = p.size
+          order = np.argsort(p)
+          ranks = np.arange(1, m + 1)
+          scaled = p[order] * m / ranks
+          adj_sorted = np.minimum.accumulate(scaled[::-1])[::-1]
+          adj_sorted = np.minimum(adj_sorted, 1.0)
+          out = np.empty(m)
+          out[order] = adj_sorted
+          return out
+
+      print(bh_adjust([0.001, 0.004, 0.019, 0.022, 0.024, 0.09, 0.2, 0.35, 0.6, 0.9]))
+    test: |
+      import numpy as np
+      p = np.array([0.001, 0.004, 0.019, 0.022, 0.024, 0.09, 0.2, 0.35, 0.6, 0.9])
+      adj = bh_adjust(p)
+      assert adj is not None, "bh_adjust returned None"
+      expected = [0.01, 0.02, 0.048, 0.048, 0.048, 0.15, 2/7, 0.4375, 2/3, 0.9]
+      assert np.allclose(adj, expected), f"got {np.round(adj, 4)}"
+      assert (adj <= 0.05).sum() == 5, "BH at q = 0.05 should reject 5 hypotheses here"
+      shuffled = p[[7, 2, 9, 0, 5, 1, 8, 3, 6, 4]]
+      assert np.allclose(bh_adjust(shuffled), np.array(expected)[[7, 2, 9, 0, 5, 1, 8, 3, 6, 4]]), "return the adjusted values in the input order"
+      rng = np.random.default_rng(0)
+      null = rng.uniform(size=1000)
+      a = bh_adjust(null)
+      assert np.all(a >= null - 1e-12) and np.all(a <= 1), "adjusted p-values are at least the raw ones and at most 1"
+      o = np.argsort(null)
+      assert np.all(np.diff(a[o]) >= -1e-12), "adjusted p-values must be monotone in the raw p-values"
+  - id: median-of-ratios
+    title: 'Median-of-ratios size factors'
+    prompt: 'Implement `size_factors(K)` for a genes × samples count matrix `K`. Use only genes with no zero count. For each such gene compute the log geometric mean across samples; the size factor of sample $j$ is $\exp$ of the median over genes of $\log K_{ij}$ minus that gene''s log geometric mean. Return a 1-D array with one factor per sample.'
+    starter: |
+      import numpy as np
+
+      def size_factors(K):
+          K = np.asarray(K, dtype=float)
+          # TODO: drop genes with a zero, work in logs, take the median per sample
+          pass
+
+      K = np.array([[100, 200], [40, 80], [250, 500], [10, 60], [30, 60]])
+      print(size_factors(K))
+    solution: |
+      import numpy as np
+
+      def size_factors(K):
+          K = np.asarray(K, dtype=float)
+          keep = np.all(K > 0, axis=1)
+          logK = np.log(K[keep])
+          log_geo = logK.mean(axis=1, keepdims=True)
+          return np.exp(np.median(logK - log_geo, axis=0))
+
+      K = np.array([[100, 200], [40, 80], [250, 500], [10, 60], [30, 60]])
+      print(size_factors(K))
+    test: |
+      import numpy as np
+      K = np.array([[100, 200], [40, 80], [250, 500], [10, 60], [30, 60]])
+      s = size_factors(K)
+      assert s is not None, "size_factors returned None"
+      assert np.allclose(s, [1 / np.sqrt(2), np.sqrt(2)]), f"expected [0.7071, 1.4142], got {s}"
+      Kz = np.vstack([K, [0, 1000]])
+      assert np.allclose(size_factors(Kz), s), "genes with a zero count must be ignored"
+      rng = np.random.default_rng(0)
+      base = rng.integers(20, 2000, size=(200, 1))
+      depth = np.array([0.5, 1.0, 2.0, 4.0])
+      sf = size_factors(base * depth)
+      assert np.allclose(sf / sf[1], depth), "pure sequencing-depth differences should be recovered exactly"
+      assert np.isclose(np.prod(sf), 1.0), "the factors' geometric mean should be 1"
+---
+
+## The big picture
+
+A single RNA-seq experiment measures about twenty thousand genes; a genome-wide association study (GWAS) tests a million or more genetic variants. The statistics of one test, covered in the hypothesis-testing recap, still apply, but two things change. First, **multiplicity**: run enough tests and some will look significant by chance, so the question shifts from "is this p-value small?" to "how many of my hits do I expect to be false?". Second, **the data are counts and genotypes**, not nice Gaussian measurements, and they come with technical artefacts (sequencing depth, ancestry) that will masquerade as biology if you let them.
+
+This lesson covers the three workhorses: false discovery rate control, count models for differential expression, and the corrections and plots that make a GWAS trustworthy.
+
+## Recap
+
+### Multiple testing
+
+With $m$ hypotheses, let $V$ be the number of true nulls you reject and $R$ the total number of rejections.
+
+| Criterion | Definition | Typical method |
+|---|---|---|
+| Per-test error | $P(\text{reject } H_i \mid H_i \text{ true}) \le \alpha$ | no correction |
+| FWER | $P(V \ge 1) \le \alpha$ | Bonferroni $\alpha/m$, Holm |
+| FDR | $\mathbb{E}[V / \max(R, 1)] \le q$ | Benjamini–Hochberg |
+
+FWER control is the right goal when a single false positive is costly (a confirmatory clinical endpoint, a reported GWAS locus). FDR control is the right goal for **screening**: you are making a list of genes to follow up, and you can tolerate a known small fraction of duds in exchange for much more power.
+
+<KeyIdea title="The Benjamini–Hochberg procedure">
+To control the FDR at level $q$ for $m$ tests:
+
+1. Sort the p-values: $p_{(1)} \le p_{(2)} \le \dots \le p_{(m)}$.
+2. Compare each with its own threshold $k q / m$.
+3. Find the **largest** $k$ with $p_{(k)} \le k q/m$.
+4. Reject the $k$ hypotheses with the smallest p-values (even if some of them were above their own thresholds).
+
+For independent tests (and for positively dependent ones) this guarantees $\mathrm{FDR} = \frac{m_0}{m} q \le q$, where $m_0$ is the number of true nulls.
+</KeyIdea>
+
+**Adjusted p-values.** Software reports $\tilde p_{(k)} = \min_{j \ge k} \min(1, m p_{(j)}/j)$, often called "padj" or "FDR"; rejecting everything with $\tilde p \le q$ reproduces BH at level $q$.
+
+**p-value histograms and q-values.** Null p-values are uniform on $[0, 1]$, so a histogram of all $m$ p-values is a flat floor (the nulls) plus a spike near $0$ (the signal). The floor's height estimates the null fraction: Storey's estimator is $\hat\pi_0 = \#\lbrace p_i > \lambda \rbrace / \big(m(1 - \lambda)\big)$, typically with $\lambda = 0.5$. The **q-value** of a test is the smallest FDR at which it would be called significant, with $\hat\pi_0$ included; since $\hat\pi_0 \le 1$, q-values are a little smaller than BH-adjusted p-values. Always look at the histogram: a hump near $1$ or a U-shape means the test's assumptions are broken.
+
+Simulate it: with mostly null genes and a modest effect, compare how many discoveries each method makes and how often BH's realised false discovery proportion lands near $\pi_0 q$.
+
+<Demo name="fdr-pvalues" />
+
+### RNA-seq counts
+
+The data are a matrix $K_{ij}$ of reads for gene $i$ in sample $j$. Three ingredients turn it into a test.
+
+**1. Normalization.** Samples are sequenced to different depths, so raw counts are not comparable. Total-count scaling is distorted by a few very highly expressed or strongly changing genes. DESeq2's **median-of-ratios** method compares each sample with a pseudo-reference (the per-gene geometric mean across samples):
+
+$$
+s_j = \operatorname{median}_{i} \frac{K_{ij}}{\big(\prod_{j'=1}^{n} K_{ij'}\big)^{1/n}} ,
+$$
+
+using only genes with no zero count. The median assumes that **most genes are not differentially expressed**. Normalized counts are $K_{ij}/s_j$. edgeR's TMM (trimmed mean of M-values) rests on the same assumption with a different robust average.
+
+**2. A count model.** Technical sampling of reads alone would give Poisson counts, with variance equal to the mean. Biological replicates vary more than that, so the standard model is the negative binomial:
+
+<KeyIdea title="Overdispersion">
+$$
+K_{ij} \sim \mathrm{NB}(\mu_{ij}, \alpha_i), \qquad \mathbb{E}[K_{ij}] = \mu_{ij}, \qquad \operatorname{Var}(K_{ij}) = \mu_{ij} + \alpha_i \mu_{ij}^2 .
+$$
+
+The coefficient of variation squared is $1/\mu + \alpha$: Poisson noise dominates for lowly expressed genes, biological variability ($\alpha$) for highly expressed ones. With a handful of replicates per group, a gene's dispersion cannot be estimated on its own, so DESeq2 and edgeR **share information across genes**, shrinking each $\hat\alpha_i$ towards a trend fitted against mean expression.
+</KeyIdea>
+
+**3. A GLM and a test.** Fit $\log \mu_{ij} = \log s_j + x_j^\top \beta_i$, where $x_j$ encodes the condition (and covariates such as batch). The coefficient for condition, divided by $\ln 2$, is the **log2 fold change** (LFC). Test $\beta = 0$ with a Wald or likelihood-ratio test, then apply BH across genes.
+
+The **volcano plot** shows every gene at $(\mathrm{LFC}, -\log_{10} p)$. The two "arms" hold genes with large and confident changes. Because noisy low-count genes can show huge fold changes, DESeq2 also offers **LFC shrinkage**, an empirical-Bayes estimate that pulls uncertain fold changes towards zero, which makes ranking by effect size sensible.
+
+### GWAS
+
+For each variant (SNP), regress the trait on the genotype dosage (0, 1 or 2 copies of the alternative allele), with covariates: linear regression for a quantitative trait, logistic regression for case–control status. This gives a per-SNP effect estimate and p-value.
+
+- **Threshold.** Genome-wide significance is $p \le 5 \times 10^{-8}$, a Bonferroni correction for about a million effectively independent common-variant tests. It corresponds to $\lvert z \rvert \ge 5.45$, or $\chi^2_1 \ge 29.7$.
+- **Manhattan plot.** $-\log_{10} p$ against genomic position, chromosome by chromosome. Real loci appear as towers of correlated SNPs; a single isolated point is suspicious (often a genotyping artefact).
+- **QQ plot.** Sorted observed $-\log_{10} p$ against the values expected under the null. Points on the diagonal with a tail lifting off at the top: healthy. The whole curve lifted off early: inflation.
+- **Genomic inflation.** $\lambda = \operatorname{median}(\chi^2_{\text{obs}})/0.4549$, where $0.4549$ is the median of $\chi^2_1$.
+- **Population stratification.** If allele frequencies and trait levels both differ between ancestral subgroups, every SNP that differs between them looks associated. Fixes: include the top genetic principal components as covariates, or fit a linear mixed model with a genetic relatedness matrix.
+- **Linkage disequilibrium.** For two biallelic loci with allele frequencies $p_A$, $p_B$ and haplotype frequency $p_{AB}$, $D = p_{AB} - p_A p_B$. $D' = D/D_{\max}$ normalizes by the largest value possible given the allele frequencies, and $r^2 = D^2/\big(p_A(1-p_A)p_B(1-p_B)\big)$ is the squared correlation. $r^2$ governs statistical power: a test at a tag SNP with $r^2$ to the causal variant needs about $1/r^2$ times the sample size.
+
+## Worked examples
+
+<Example title="Benjamini–Hochberg, step by step">
+Ten p-values, already sorted, tested at $q = 0.05$, so the thresholds are $kq/m = 0.005k$:
+
+| $k$ | $p_{(k)}$ | $kq/m$ | $p_{(k)} \le kq/m$? | BH-adjusted |
+|---|---|---|---|---|
+| 1 | 0.001 | 0.005 | yes | 0.010 |
+| 2 | 0.004 | 0.010 | yes | 0.020 |
+| 3 | 0.019 | 0.015 | no | 0.048 |
+| 4 | 0.022 | 0.020 | no | 0.048 |
+| 5 | 0.024 | 0.025 | **yes** | 0.048 |
+| 6 | 0.090 | 0.030 | no | 0.150 |
+| 7 | 0.200 | 0.035 | no | 0.286 |
+| 8 | 0.350 | 0.040 | no | 0.438 |
+| 9 | 0.600 | 0.045 | no | 0.667 |
+| 10 | 0.900 | 0.050 | no | 0.900 |
+
+The largest $k$ that passes is $5$, so BH rejects the five smallest, including the 3rd and 4th, which failed their own thresholds. That is what "step-up" means. The adjusted column shows the same answer: five values are at most $0.05$. Bonferroni ($0.05/10 = 0.005$) rejects only the first two.
+</Example>
+
+<Example title="Normalizing two RNA-seq samples">
+Five genes, two samples. Sample 2 was sequenced about twice as deeply, and gene 4 is truly up-regulated:
+
+| Gene | $K_{i1}$ | $K_{i2}$ | geometric mean | ratio 1 | ratio 2 |
+|---|---|---|---|---|---|
+| 1 | 100 | 200 | 141.4 | 0.707 | 1.414 |
+| 2 | 40 | 80 | 56.6 | 0.707 | 1.414 |
+| 3 | 250 | 500 | 353.6 | 0.707 | 1.414 |
+| 4 | 10 | 60 | 24.5 | 0.408 | 2.449 |
+| 5 | 30 | 60 | 42.4 | 0.707 | 1.414 |
+
+The medians of the ratio columns give $s_1 = 0.707$ and $s_2 = 1.414$: the depth ratio is exactly $2$, and gene 4 has no influence. Dividing by the size factors, genes 1, 2, 3 and 5 become identical across samples, while gene 4 goes from $14.1$ to $42.4$, a fold change of $3$, i.e. $\mathrm{LFC} = \log_2 3 \approx 1.58$.
+
+Total-count normalization would use $430$ versus $900$ reads, a ratio of $2.09$, so every unchanged gene would appear slightly down in sample 2. With thousands of genes and a few strongly changing ones, that bias is real and systematic.
+
+A negative binomial with $\mu = 100$ and $\alpha = 0.1$ has variance $100 + 0.1 \cdot 100^2 = 1100$ (standard deviation about $33$), against $100$ (standard deviation $10$) for a Poisson: a Poisson test would be wildly overconfident.
+</Example>
+
+<Example title="Reading a GWAS">
+**Threshold.** With $10^6$ effective tests, $0.05/10^6 = 5 \times 10^{-8}$.
+
+**Inflation.** The median $\chi^2_1$ across all SNPs is $0.50$, so $\lambda = 0.50/0.4549 \approx 1.10$. Genomic control divides each statistic by $\lambda$: a SNP with $\chi^2 = 33$ (p $\approx 9.2 \times 10^{-9}$) becomes $\chi^2 = 30$ (p $\approx 4.3 \times 10^{-8}$), still just genome-wide significant.
+
+**LD between two SNPs.** Allele frequencies $p_A = 0.6$, $p_B = 0.7$, and the $AB$ haplotype has frequency $0.5$. Under independence it would be $0.6 \times 0.7 = 0.42$, so $D = 0.08$. The largest positive $D$ these frequencies allow is $\min\big(p_A(1-p_B),\ (1-p_A)p_B\big) = \min(0.18, 0.28) = 0.18$, so $D' = 0.08/0.18 \approx 0.44$. And
+
+$$
+r^2 = \frac{0.08^2}{0.6 \cdot 0.4 \cdot 0.7 \cdot 0.3} = \frac{0.0064}{0.0504} \approx 0.127 .
+$$
+
+If the second SNP were causal, testing the first would need about $1/0.127 \approx 8$ times as many samples for the same power.
+</Example>
+
+<Pitfall title="Normalization assumes most genes do not change">
+Median-of-ratios and TMM both assume that the bulk of genes are unchanged between conditions. If a treatment shuts down global transcription, or you compare very different tissues, that assumption fails and every gene appears to shift. Spike-in controls (known amounts of synthetic RNA added to each sample) are the standard remedy.
+</Pitfall>
+
+<Pitfall title="Significance is not the effect, and FDR is about the list">
+A 5% FDR does not mean each gene has a 5% chance of being false: genes at the edge of the list are much more likely to be false than those at the top. And a tiny p-value from a huge sample can go with a fold change of $1.05$. Report LFCs (shrunken if possible) with the adjusted p-values, and never re-run BH on a subset you picked after seeing the results.
+</Pitfall>
+
+## Where it shows up in BioAI
+
+<MLConnection title="Where this shows up in BioAI">
+- **DESeq2** (negative binomial GLM, median-of-ratios size factors, shrunken dispersions and fold changes) and **edgeR** (negative binomial with TMM normalization and empirical Bayes dispersion) are the standard Bioconductor tools for count data. **limma** began with microarrays and moderated t statistics; its **voom** method transforms counts to log scale with precision weights so the same linear-model machinery applies to RNA-seq.
+- **Single-cell analysis** reuses these models: summing counts per sample and cell type ("pseudobulk") and running DESeq2 or edgeR controls false positives better than treating each cell as a replicate.
+- **PLINK** runs per-SNP association tests and quality control on millions of variants; **BOLT-LMM** and **SAIGE** (mixed models) and **REGENIE** (whole-genome regression) handle relatedness and structure at biobank scale. **LD score regression** uses LD to tell apart inflation from confounding and inflation from true polygenic signal.
+- **Labels for ML.** GWAS summary statistics and differential-expression calls become training targets and evaluation sets for models that predict variant effects or gene regulation from sequence. The FDR of those label sets is part of the label noise.
+- **Feature selection with error control.** Selecting genes or features for a classifier is a multiple-testing problem. The **knockoff filter** constructs fake "knockoff" copies of the features and controls the FDR of the selected set, including for selections made by ML models.
+- **Polygenic risk scores** are linear models over GWAS effect estimates, and LD is the reason the effects cannot simply be summed: correlated SNPs would be counted twice. Methods that adjust for LD are themselves regularized regressions.
+</MLConnection>
+
+## Going deeper
+
+<DeepDive title="Why Benjamini–Hochberg controls the FDR (the intuition)">
+Suppose you reject every p-value below a threshold $t$. Null p-values are uniform, so about $m_0 t \le m t$ of them fall below $t$ by chance. If $R(t)$ is the number of rejections, a conservative estimate of the false discovery proportion is
+
+$$
+\widehat{\mathrm{FDP}}(t) = \frac{m\, t}{R(t)} .
+$$
+
+BH picks the largest threshold with $\widehat{\mathrm{FDP}} \le q$. At $t = p_{(k)}$ we have $R(t) = k$, so the condition is $m p_{(k)}/k \le q$, i.e. $p_{(k)} \le kq/m$: exactly the BH rule. Taking the *largest* such $k$ is why it is step-up.
+
+The exact proof for independent p-values shows something sharper, $\mathrm{FDR} = \frac{m_0}{m} q$. Benjamini and Yekutieli (2001) extended the guarantee to positively dependent tests, which covers the correlated statistics typical of genes and nearby SNPs, and gave a version that is valid under any dependence at the cost of dividing $q$ by $\sum_{i=1}^m 1/i \approx \ln m + 0.58$.
+</DeepDive>
+
+<DeepDive title="The negative binomial as a gamma–Poisson mixture">
+Let each replicate have its own true expression $\theta$, drawn from a gamma distribution with mean $\mu$ and variance $\alpha \mu^2$, and let the read count be Poisson given $\theta$: $K \mid \theta \sim \mathrm{Poisson}(\theta)$. By the law of total variance,
+
+$$
+\operatorname{Var}(K) = \mathbb{E}[\operatorname{Var}(K \mid \theta)] + \operatorname{Var}(\mathbb{E}[K \mid \theta]) = \mathbb{E}[\theta] + \operatorname{Var}(\theta) = \mu + \alpha \mu^2 .
+$$
+
+The first term is Poisson "shot noise" from sampling reads, the second is true biological variability between replicates. Integrating the gamma out gives the negative binomial probability mass function exactly; its "size" parameter is $r = 1/\alpha$, and $r \to \infty$ recovers the Poisson. That is also why $\sqrt{\alpha}$ is called the biological coefficient of variation in edgeR.
+</DeepDive>
+
+<DeepDive title="Why genomic control uses the median, and what stratification does">
+Under the null, a 1-degree-of-freedom association statistic is $\chi^2_1$, whose median is $\big(\Phi^{-1}(0.75)\big)^2 \approx 0.4549$. The median is used rather than the mean because true associations add a few enormous values to the upper tail; the middle of the distribution is dominated by null SNPs and barely moves.
+
+Now suppose the sample mixes two populations that differ in both allele frequency and average trait. For a SNP whose frequency differs by $\delta$ between them, the association statistic picks up a spurious mean shift proportional to $n \delta^2$, so the statistics behave like a scaled $\chi^2$ with scale above $1$. Devlin and Roeder's correction assumes that scale is roughly the same for all SNPs and divides it out. Modern practice prefers modelling the structure directly (principal components, mixed models), because inflation varies between SNPs and with sample sizes in the hundreds of thousands, true polygenic signal alone can push $\lambda$ well above $1$.
+</DeepDive>
+
+## Practice problems
+
+<Problem level="warm-up">
+You test $20{,}000$ genes at an uncorrected level of $0.05$ and none of them is truly differentially expressed. How many significant genes do you expect? What is the Bonferroni threshold for a million SNPs at a FWER of $0.05$?
+
+<Solution>
+$0.05 \times 20000 = 1000$ false positives on average. For a million SNPs: $0.05/10^6 = 5 \times 10^{-8}$, the genome-wide significance level.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Apply Benjamini–Hochberg at $q = 0.05$ to the eight p-values $0.0002, 0.0031, 0.0094, 0.0128, 0.041, 0.062, 0.33, 0.75$. How many are rejected? How many would Bonferroni reject?
+
+<Hint>The thresholds are $k \times 0.05/8 = 0.00625k$.</Hint>
+<Solution>
+Thresholds: $0.00625, 0.0125, 0.01875, 0.025, 0.03125, \dots$. Compare: $0.0002 \le 0.00625$, $0.0031 \le 0.0125$, $0.0094 \le 0.01875$, $0.0128 \le 0.025$, but $0.041 > 0.03125$, $0.062 > 0.0375$, $0.33 > 0.04375$ and $0.75 > 0.05$. The largest passing $k$ is $4$, so BH rejects four hypotheses. Their adjusted p-values are $0.0016, 0.0124, 0.0251, 0.0256$.
+
+Bonferroni uses $0.05/8 = 0.00625$ and rejects only $0.0002$ and $0.0031$.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Across five replicates a gene's normalized counts have sample mean $80$ and sample variance $720$. Estimate the negative binomial dispersion $\alpha$ by matching moments. Is a Poisson model reasonable for this gene?
+
+<Solution>
+Solve $720 = 80 + \alpha \cdot 80^2$: $\alpha = 640/6400 = 0.1$. A Poisson would predict variance $80$, nine times too small, so no. (With five replicates this moment estimate is itself very noisy, which is exactly why DESeq2 and edgeR shrink dispersions towards a trend across genes.)
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Two SNPs have allele frequencies $p_A = 0.3$ and $p_B = 0.4$, and the $AB$ haplotype has frequency $0.05$. Compute $D$, $D'$ and $r^2$.
+
+<Hint>When $D$ is negative, $D_{\max}$ is $\min\big(p_A p_B,\ (1-p_A)(1-p_B)\big)$ in absolute value.</Hint>
+<Solution>
+$D = 0.05 - 0.3 \times 0.4 = -0.07$. The most negative value possible is $-\min(0.12, 0.42) = -0.12$, so $D' = -0.07/-0.12 \approx 0.583$ in absolute value (by convention $\lvert D' \rvert$ is reported). And
+
+$$
+r^2 = \frac{0.07^2}{0.3 \cdot 0.7 \cdot 0.4 \cdot 0.6} = \frac{0.0049}{0.0504} \approx 0.097 .
+$$
+
+The alleles $A$ and $B$ tend to avoid each other, but the correlation is weak: one SNP is a poor proxy for the other.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+An RNA-seq study tests $20{,}000$ genes. $8{,}000$ p-values exceed $0.5$. Estimate the null fraction $\pi_0$. If $600$ genes have $p \le 0.001$, estimate the FDR of that list with and without $\hat\pi_0$.
+
+<Hint>Under the null, the expected number of p-values above $0.5$ is $m_0 \times 0.5$.</Hint>
+<Solution>
+$\hat\pi_0 = 8000/(20000 \times 0.5) = 0.8$, so about $16{,}000$ genes are null. The expected number of null p-values at or below $0.001$ is $16000 \times 0.001 = 16$, so the estimated FDR is $16/600 \approx 2.7\%$. Without $\hat\pi_0$ (assuming all genes null, as BH does) it is $20/600 \approx 3.3\%$. The difference is why q-values give slightly longer lists than BH at the same nominal level.
+</Solution>
+</Problem>
+
+<Problem level="challenge">
+Show that when **every** null hypothesis is true ($m_0 = m$), the FDR equals the FWER. Conclude what BH guarantees in that case, and explain why that does not make BH as strict as Bonferroni in general.
+
+<Solution>
+If all nulls are true, every rejection is false, so $V = R$. Then $V/\max(R,1)$ equals $1$ when $R \ge 1$ and $0$ otherwise, i.e. it is the indicator of "at least one rejection". Its expectation is $P(V \ge 1)$, the FWER. So under the global null, BH at level $q$ controls the FWER at $q$ (for independent tests: BH then rejects anything exactly when Simes' global test does).
+
+When some nulls are false, true discoveries enter the denominator $R$. A list of 100 true discoveries can absorb several false ones while keeping $V/R$ small, so BH can afford thresholds as large as $kq/m$ for large $k$, while Bonferroni stays at $q/m$ for every test. The weak guarantee (under the global null) is shared; the strong behaviour differs.
+</Solution>
+</Problem>
+
+<Problem level="challenge">
+A GWAS of $n$ cases and controls finds a SNP with $r^2 = 0.5$ to an unobserved causal variant whose own test would give $\chi^2 \approx 40$. Assuming the non-centrality of a 1-df association test scales with $n r^2$, roughly what $\chi^2$ do you expect at the tag SNP, and is it still genome-wide significant? What sample size would you need for the tag SNP to reach $\chi^2 = 40$?
+
+<Hint>The expected $\chi^2$ is about $1 + \text{non-centrality}$; use $29.7$ as the genome-wide threshold.</Hint>
+<Solution>
+The causal SNP has non-centrality about $40 - 1 = 39$. The tag SNP has $0.5 \times 39 = 19.5$, so its expected $\chi^2$ is about $20.5$: below $29.7$, not genome-wide significant on average. To get non-centrality $39$ at the tag you need $n$ multiplied by $1/r^2 = 2$. This is why GWAS arrays and imputation aim for high $r^2$ coverage of common variants, and why a locus can be missed when only weak proxies are genotyped.
+</Solution>
+</Problem>

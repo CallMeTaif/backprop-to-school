@@ -245,6 +245,10 @@ To get **linear** convolution this way, zero-pad both signals to a length $L \ge
 
 In words: the Fourier vectors are eigenvectors of every convolution, and the DFT of the filter lists the eigenvalues. A filter just rescales each frequency by $H_k$ (and rotates its phase).
 
+Build a signal and read off its spectrum, then switch to convolution and watch a smoothing kernel damp the high-frequency sine far more than the slow one.
+
+<Demo name="fourier-builder" />
+
 ### Filters
 
 - **Low-pass (blur).** A moving average $h = \tfrac13(1, 1, 1)$ keeps slow variations and damps fast ones: zero-padded to length 8, its magnitude response is $1$ at $k = 0$, about $0.80$ at $k = 1$ and $1/3$ at $k = 2$. A Gaussian kernel is the smoother choice because its transform is again a Gaussian, with no ripples.

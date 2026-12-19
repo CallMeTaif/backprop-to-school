@@ -1,11 +1,9 @@
 ---
-import MatrixTransform from '../demos/MatrixTransform.astro';
-import GradientDescent from '../demos/GradientDescent.astro';
-import Distributions from '../demos/Distributions.astro';
-import Taylor from '../demos/Taylor.astro';
+// Every demo lives in src/components/demos/<Component>.astro and is listed in src/data/demos.ts.
+import { DEMOS } from '../../data/demos';
+const mods = import.meta.glob<{ default: any }>('../demos/*.astro', { eager: true });
 const { name } = Astro.props;
+const entry = DEMOS.find((d) => d.name === name);
+const C = entry ? mods[`../demos/${entry.component}.astro`]?.default : undefined;
 ---
-{name === 'matrix-transform' && <MatrixTransform />}
-{name === 'gradient-descent' && <GradientDescent />}
-{name === 'distributions' && <Distributions />}
-{name === 'taylor' && <Taylor />}
+{C && <C />}

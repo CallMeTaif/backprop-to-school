@@ -1,0 +1,403 @@
+---
+title: 'Molecules & Graph Neural Networks'
+tier: bio
+area: 'BioAI'
+order: 56
+summary: 'Molecules as graphs: adjacency and the Laplacian, SMILES strings, circular fingerprints and Tanimoto similarity, message passing and the GCN normalization, permutation symmetry, over-smoothing, and what the Weisfeiler-Leman test says about what a GNN can tell apart.'
+minutes: 60
+prerequisites: [graphs-and-spectral-methods, matrices-and-transformations, chain-rule-and-backprop]
+origins:
+  - term: 'The molecular graph'
+    era: '1860s–1870s'
+    name: 'The word *graph* in mathematics comes from chemistry: James Joseph Sylvester used it in 1878 after the chemists'' *graphical notation* for structural formulae.'
+    story: 'Alexander Crum Brown drew structural formulae with atoms in circles joined by lines in the mid-1860s, making valence visible on paper. Arthur Cayley then counted the possible alkanes by counting trees, an early enumeration problem in what became graph theory. Sylvester''s 1878 article in *Nature* drew the analogy between chemical structures and the algebra of invariants and popularized the term.'
+  - term: 'SMILES'
+    era: '1988'
+    name: '*Simplified Molecular-Input Line-Entry System*: a line notation, one molecule per line of text, with a pronounceable acronym.'
+    story: 'David Weininger published SMILES in 1988 while working at a US Environmental Protection Agency laboratory in Duluth, Minnesota. The format writes a depth-first walk over the molecular graph, with digits marking ring closures, and it caught on because a structure could be typed, stored in a database column and emailed as plain text.'
+  - term: 'Tanimoto (Jaccard) similarity'
+    era: '1901; 1958'
+    name: 'The *Jaccard index* is named after Paul Jaccard, a Swiss botanist who introduced it in 1901 to compare the species present in alpine plant communities. Chemists usually call the same ratio the *Tanimoto coefficient*, after Taffee Tanimoto, who used it in an IBM report on classification in 1958.'
+    story: 'Jaccard needed a number for how much two floras overlap and divided the shared species by the total. Half a century later the same ratio was applied to bit vectors, and once molecules were encoded as fingerprint bits in the 1960s and 1970s it became the standard measure of chemical similarity for database searching.'
+  - term: 'Morgan algorithm and ECFP fingerprints'
+    era: '1965; 2010'
+    name: 'Named after Harry Morgan, who described the extended-connectivity numbering at Chemical Abstracts Service. *ECFP* stands for *Extended-Connectivity Fingerprint*; the number in ECFP4 is the diameter of the largest circular atom neighbourhood included, so radius 2.'
+    story: 'Morgan''s 1965 algorithm gave each atom a label, then repeatedly replaced it by a value computed from its neighbours'' labels, to obtain a canonical numbering of a structure. David Rogers and Mathew Hahn turned the same iteration into a fingerprint in 2010: hash each atom''s growing neighbourhood into an integer and fold the integers into a fixed-length bit vector. The iteration is the same one that graph neural networks and the Weisfeiler-Leman test perform.'
+  - term: 'Weisfeiler-Leman test'
+    era: '1968; 2019'
+    name: 'Named after Boris Weisfeiler and Andrei Leman, who published the colour-refinement procedure in a 1968 Russian paper on the canonical form of a graph.'
+    story: 'Their algorithm colours nodes by degree, then repeatedly recolours each node by the multiset of its neighbours'' colours; two graphs with different final colour counts cannot be isomorphic, but some non-isomorphic pairs are never separated. In 2019 Keyulu Xu, Weihua Hu, Jure Leskovec and Stefanie Jegelka, and independently Christopher Morris and colleagues, proved that standard message-passing networks are at most as discriminative as this test, which explains several blind spots of molecular GNNs.'
+realLife:
+  - icon: '🧪'
+    title: 'Isomers: same formula, different graph'
+    text: 'Butane and isobutane are both $\mathrm{C_4H_{10}}$, but one is a chain and the other is branched. The chain boils at about $-0.5\,^\circ$C and the branched one at about $-11.7\,^\circ$C, which is why they behave differently in a lighter or a camping canister.'
+  - icon: '🌡️'
+    title: 'Boiling points from a drawing'
+    text: 'In 1947 Harry Wiener noticed that alkane boiling points track the sum of all distances between atoms in the structural formula. For pentane, isopentane and neopentane that sum is $20$, $18$ and $16$, and their boiling points fall in the same order: about $36$, $28$ and $9.5\,^\circ$C.'
+  - icon: '🌿'
+    title: 'Mint and caraway'
+    text: 'The two mirror forms of carvone have exactly the same molecular graph, yet one smells of spearmint and the other of caraway. Your nose detects handedness, which a plain graph cannot encode, which is why 3D-aware models exist.'
+  - icon: '🧂'
+    title: 'Salt is not a molecule'
+    text: 'Table salt is a lattice of sodium and chloride ions, not a bonded pair, and a salt of a drug is stored as two fragments with no bond between them. A graph with two pieces has two zero eigenvalues of its Laplacian, which is how software notices.'
+flashcards:
+  - front: 'How is a molecule turned into a graph?'
+    back: 'Heavy atoms are nodes with features (element, charge, hybridization, ring membership, number of attached hydrogens), bonds are edges with features (single, double, triple, aromatic). Hydrogens are usually implicit.'
+  - front: 'Degree, adjacency and Laplacian of a molecular graph'
+    back: '$A_{uv} = 1$ if bonded; $d_u = \sum_v A_{uv}$ is the number of heavy-atom neighbours (valence minus hydrogens); $L = D - A$ is positive semidefinite, and its number of zero eigenvalues is the number of disconnected fragments.'
+  - front: 'Tanimoto similarity of two fingerprints'
+    back: '$T(A, B) = \dfrac{\lvert A \cap B \rvert}{\lvert A \cup B \rvert} = \dfrac{a \cdot b}{\lVert a \rVert^2 + \lVert b \rVert^2 - a \cdot b}$ for binary vectors. It is $1$ for identical bit sets and $0$ for disjoint ones.'
+  - front: 'Message passing, one layer'
+    back: '$h_v^{(k+1)} = \phi\big(h_v^{(k)},\ \sum_{u \in N(v)} \psi(h_v^{(k)}, h_u^{(k)}, e_{uv})\big)$: gather messages from bonded neighbours, aggregate with a permutation-invariant function, then update.'
+  - front: 'The GCN propagation matrix'
+    back: '$\hat A = \tilde D^{-1/2}\tilde A \tilde D^{-1/2}$ with $\tilde A = A + I$ and $\tilde D = \operatorname{diag}(\tilde A \mathbf 1)$, so $\hat A_{uv} = 1/\sqrt{\tilde d_u \tilde d_v}$ on edges and self-loops. One layer: $H^{\prime} = \sigma(\hat A H W)$.'
+  - front: 'Permutation invariance versus equivariance'
+    back: 'Node features are **equivariant**: relabelling with a permutation $P$ gives $P H^{\prime}$ from $PH$ and $PAP^\top$. A graph-level readout (sum, mean, max) is **invariant**: the molecule''s prediction does not depend on atom order.'
+  - front: 'Over-smoothing'
+    back: 'Repeated averaging over neighbours is power iteration with $\hat A$, whose top eigenvalue is $1$, so node features converge towards a single direction and atoms become indistinguishable. Hence 3–5 layers, plus residual connections and jumping-knowledge readouts.'
+  - front: 'What limits a message-passing GNN''s expressiveness?'
+    back: 'With injective aggregation it is exactly as strong as the 1-dimensional Weisfeiler-Leman colour refinement, no stronger. Pairs of molecules that WL cannot separate get identical predictions; counting rings or using 3D geometry adds information.'
+  - front: 'Why E(3)-equivariant GNNs for 3D molecules'
+    back: 'A conformer''s energy must not change when the molecule is rotated or moved. Building layers on distances (invariant) and difference vectors (equivariant) guarantees that, rather than hoping augmentation teaches it.'
+quiz:
+  - q: 'Two fingerprints have bits $A = \{1, 3, 5, 7, 8, 11\}$ and $B = \{3, 5, 8, 11, 12\}$ set. What is their Tanimoto similarity?'
+    numeric: 0.5714
+    tol: 0.001
+    explain: 'The intersection is $\{3, 5, 8, 11\}$ (4 bits) and the union has 7 bits, so $T = 4/7 \approx 0.571$. Note it is not $4/5$: bits present in only one molecule count against the similarity.'
+  - q: 'In a GCN layer, an edge joins an atom with $\tilde d_u = 2$ to an atom with $\tilde d_v = 4$ (self-loops included). What is $\hat A_{uv}$?'
+    numeric: 0.35355
+    tol: 0.001
+    explain: '$1/\sqrt{\tilde d_u \tilde d_v} = 1/\sqrt8 \approx 0.354$. The symmetric normalization damps messages from high-degree atoms.'
+  - q: 'A structure file contains a drug and its counter-ion, with no bond between them. How many zero eigenvalues does the Laplacian of that graph have?'
+    numeric: 2
+    explain: 'The multiplicity of the eigenvalue $0$ equals the number of connected components, here two fragments. The constant vector on each fragment is in the null space.'
+  - q: 'Which statement about a message-passing GNN on molecules is correct?'
+    choices: ['The node features are permutation invariant', 'The node features are permutation equivariant, and a sum or mean readout makes the graph-level output invariant', 'Only max pooling gives an invariant output', 'Permutation symmetry requires canonical atom ordering']
+    answer: 1
+    explain: 'Relabelling atoms permutes the node features in the same way (equivariance); any permutation-invariant readout, such as sum, mean or max, then gives a prediction that does not depend on the ordering. That is precisely why no canonical ordering is needed.'
+  - q: 'Why do deep GCN stacks on small molecules usually get worse past a handful of layers?'
+    choices: ['The gradients cannot be computed', 'Molecules have too few atoms for backpropagation', 'Repeated normalized averaging drives all atom features towards one direction, so atoms stop being distinguishable', 'The adjacency matrix becomes singular']
+    answer: 2
+    explain: 'Over-smoothing: $\hat A^k$ converges to a rank-one projection onto $\sqrt{\tilde d}$, so after many layers the features mostly encode degree, not identity. Molecular graphs are small (diameter often under 10), so a few layers already reach the whole molecule.'
+  - q: 'Two non-isomorphic molecular graphs receive the same colour multiset from Weisfeiler-Leman refinement. What does a standard message-passing GNN predict for them?'
+    choices: ['Identical predictions, whatever the training data', 'Different predictions if the network is deep enough', 'Different predictions if trained with more data', 'It cannot process them']
+    answer: 0
+    explain: 'Message passing computes the same kind of neighbourhood multiset, so if WL cannot separate two graphs, no amount of depth, width or data lets this architecture give them different outputs. You need extra features (ring counts, subgraph counts) or 3D information.'
+  - q: 'A sum readout is used for a size-extensive property such as molar mass. What goes wrong if you swap in a mean readout?'
+    choices: ['Nothing; sum and mean differ by a learnable constant', 'The model loses the ability to represent size: a molecule twice as large can no longer give twice the value', 'The output stops being permutation invariant', 'Gradients vanish']
+    answer: 1
+    explain: 'The mean divides out the number of atoms, so a quantity that should double when the molecule doubles is forced to stay the same. Mean is the right choice for intensive, per-atom quantities; sum for extensive ones.'
+exercises:
+  - id: tanimoto
+    title: 'Tanimoto similarity'
+    prompt: 'Write `tanimoto(a, b)` for two boolean NumPy vectors of equal length, returning $\lvert A \cap B \rvert / \lvert A \cup B \rvert$ as a float, and $0.0$ when both vectors are all zeros. Then write `tanimoto_matrix(F)` returning the full similarity matrix of the rows of a boolean matrix `F`.'
+    starter: |
+      import numpy as np
+
+      def tanimoto(a, b):
+          # TODO: intersection over union of the set bits
+          pass
+
+      def tanimoto_matrix(F):
+          # TODO: apply tanimoto to every pair of rows
+          pass
+    solution: |
+      import numpy as np
+
+      def tanimoto(a, b):
+          a = np.asarray(a, dtype=bool)
+          b = np.asarray(b, dtype=bool)
+          inter = np.count_nonzero(a & b)
+          union = np.count_nonzero(a | b)
+          return 0.0 if union == 0 else inter / union
+
+      def tanimoto_matrix(F):
+          F = np.asarray(F, dtype=bool)
+          inter = (F.astype(float) @ F.T.astype(float))
+          counts = F.sum(axis=1)
+          union = counts[:, None] + counts[None, :] - inter
+          out = np.divide(inter, union, out=np.zeros_like(inter), where=union > 0)
+          return out
+    test: |
+      import numpy as np
+      a = np.array([1, 0, 1, 1, 0, 1, 0, 1], dtype=bool)
+      b = np.array([1, 1, 1, 0, 0, 1, 0, 0], dtype=bool)
+      t = tanimoto(a, b)
+      assert t is not None and abs(t - 0.5) < 1e-12, f"expected 3/6 = 0.5, got {t}"
+      assert tanimoto(a, a) == 1.0, "a molecule is identical to itself"
+      assert tanimoto(np.zeros(8, bool), np.zeros(8, bool)) == 0.0, "both empty must give 0.0, not a division by zero"
+      assert tanimoto(np.array([1, 0], bool), np.array([0, 1], bool)) == 0.0, "disjoint bits give 0"
+      F = np.array([a, b, a | b])
+      M = tanimoto_matrix(F)
+      assert M.shape == (3, 3) and np.allclose(np.diag(M), 1.0), "the diagonal must be 1"
+      assert np.allclose(M, M.T), "Tanimoto is symmetric"
+      assert abs(M[0, 1] - 0.5) < 1e-12 and abs(M[0, 2] - 5 / 6) < 1e-12, f"wrong matrix entries: {M}"
+  - id: gcn-layer
+    title: 'One GCN layer on a molecular graph'
+    prompt: 'Write `gcn_layer(A, H, W)` computing $\sigma(\hat A H W)$ with $\hat A = \tilde D^{-1/2}(A + I)\tilde D^{-1/2}$ and $\sigma = \mathrm{ReLU}$, and `readout(H)` returning the column sums (a permutation-invariant graph vector). `A` is a symmetric 0/1 matrix with zero diagonal.'
+    starter: |
+      import numpy as np
+
+      def gcn_layer(A, H, W):
+          # TODO: add self-loops, symmetric normalization, propagate, ReLU
+          pass
+
+      def readout(H):
+          # TODO
+          pass
+    solution: |
+      import numpy as np
+
+      def gcn_layer(A, H, W):
+          A_t = np.asarray(A, dtype=float) + np.eye(len(A))
+          d = A_t.sum(axis=1)
+          A_hat = A_t / np.sqrt(np.outer(d, d))
+          return np.maximum(A_hat @ H @ W, 0.0)
+
+      def readout(H):
+          return np.asarray(H).sum(axis=0)
+    test: |
+      import numpy as np
+      # heavy-atom skeleton of acetic acid: C0-C1, C1-O2, C1-O3
+      A = np.zeros((4, 4))
+      for i, j in [(0, 1), (1, 2), (1, 3)]:
+          A[i, j] = A[j, i] = 1
+      H = np.array([[1.0, 0], [1.0, 0], [0, 1.0], [0, 1.0]])  # one-hot C / O
+      W = np.eye(2)
+      out = gcn_layer(A, H, W)
+      assert out is not None, "return the new node features"
+      expected = np.array([[0.85355, 0.0], [0.60355, 0.70711], [0.35355, 0.5], [0.35355, 0.5]])
+      assert np.allclose(out, expected, atol=1e-4), f"unexpected features:\n{out}"
+      assert np.allclose(readout(out), expected.sum(axis=0), atol=1e-4), "readout should sum over atoms"
+      # permutation equivariance / invariance
+      rng = np.random.default_rng(0)
+      p = rng.permutation(4)
+      P = np.eye(4)[p]
+      out_p = gcn_layer(P @ A @ P.T, P @ H, W)
+      assert np.allclose(out_p, P @ out, atol=1e-10), "node features must be permutation equivariant"
+      assert np.allclose(readout(out_p), readout(out), atol=1e-10), "the readout must be permutation invariant"
+      W2 = rng.normal(size=(2, 3))
+      assert gcn_layer(A, H, W2).shape == (4, 3), "the output width must follow W"
+      assert (gcn_layer(A, H, W2) >= 0).all(), "ReLU outputs are nonnegative"
+---
+
+## The big picture
+
+A molecule is a graph that chemists have been drawing since the 1860s: atoms are nodes, bonds are edges. That representation throws away 3D coordinates and keeps what is usually most predictive, the connectivity, and it means every tool from the graph topic applies directly. Two things then matter for machine learning.
+
+First, **how do you turn a graph into a vector?** The classical answer is a fingerprint: enumerate the circular neighbourhoods around each atom, hash them into bits, and compare molecules by how many bits they share. The learned answer is a **message-passing neural network**, which runs the same neighbourhood iteration but with learned functions instead of a hash, and reads out a vector at the end.
+
+Second, **what symmetry must be respected?** Atom numbering in a file is arbitrary, so the prediction may not depend on it. That single requirement forces the whole architecture: permutation-equivariant layers, a permutation-invariant readout. For conformers in 3D, rotations and translations join the list.
+
+## Recap
+
+### Molecules as graphs
+
+Heavy atoms are nodes with a feature vector (element, formal charge, hybridization, aromaticity, ring membership, number of attached hydrogens), bonds are edges with a type. Hydrogens are usually implicit. The familiar matrices follow: adjacency $A$, degree $D = \operatorname{diag}(A\mathbf 1)$, and the Laplacian $L = D - A$. Molecular graphs are **small and sparse**: 20–60 heavy atoms, maximum degree 4 for carbon, so $\lvert E \rvert \approx \lvert V \rvert$ and the diameter is usually under 10. The number of zero eigenvalues of $L$ counts fragments, which flags salts and solvent molecules.
+
+**SMILES** writes the graph as a string along a depth-first walk: `CCO` is ethanol, `CC(=O)O` acetic acid (branches in parentheses, `=` for a double bond), `c1ccccc1` benzene (lower case for aromatic atoms), `C1CCCCC1` cyclohexane (matching digits close a ring). One molecule has many valid SMILES; canonicalization picks one. The same string is also a sequence, which is why chemistry has both graph models and sequence models for the very same data.
+
+<Pitfall title="A graph is not the whole molecule">
+Plain molecular graphs ignore stereochemistry (the two mirror forms of carvone have identical graphs but different smells), conformation (how the molecule is folded), and tautomers. SMILES has extra syntax for stereocentres, and graph models need explicit chirality features or 3D coordinates. If a property depends on shape or handedness, a 2D graph cannot be enough in principle.
+</Pitfall>
+
+### Fingerprints and Tanimoto similarity
+
+An **ECFP / Morgan fingerprint** of radius $r$ is built by iteration. Start with an integer identifier per atom from its features; then $r$ times, replace each atom's identifier by a hash of its own identifier together with the multiset of (bond type, neighbour identifier) pairs. Collect every identifier produced at every round, hash them into a bit vector of fixed length (often 1024 or 2048 bits), and set those bits. Each bit therefore says "some circular substructure up to radius $r$ is present", with hash collisions as the price of a fixed length.
+
+<KeyIdea title="Tanimoto similarity">
+For fingerprint bit sets $A$ and $B$,
+
+$$
+T(A, B) = \frac{\lvert A \cap B \rvert}{\lvert A \cup B \rvert} = \frac{a \cdot b}{\lVert a \rVert^2 + \lVert b \rVert^2 - a \cdot b} \in [0, 1],
+$$
+
+for binary vectors $a, b$ (where $\lVert a \rVert^2$ is just the number of set bits). It is $1$ only for identical bit sets, and shared *absent* bits do not count as evidence of similarity.
+</KeyIdea>
+
+In virtual screening a Tanimoto above roughly $0.7$ on ECFP4 is often treated as "similar", but the threshold depends on the fingerprint, its length and the molecule sizes, so it is a convention rather than a law. $1 - T$ is a metric (the Jaccard distance).
+
+### Message passing
+
+<KeyIdea title="A message-passing layer">
+$$
+h_v^{(k+1)} = \phi\Big(h_v^{(k)},\ \sum_{u \in N(v)} \psi\big(h_v^{(k)},\, h_u^{(k)},\, e_{uv}\big)\Big),
+$$
+
+with learned $\psi$ (message) and $\phi$ (update), and any permutation-invariant aggregation (sum, mean, max) in place of the sum. After $K$ layers, a **readout** $g(\{h_v^{(K)}\})$, again permutation invariant, produces the molecule vector, which a small MLP maps to the property.
+$K$ layers see a radius-$K$ neighbourhood, exactly like an ECFP of radius $K$, but with learned rather than hashed features.
+</KeyIdea>
+
+The **GCN** is the simplest instance. With self-loops $\tilde A = A + I$ and $\tilde D = \operatorname{diag}(\tilde A \mathbf 1)$,
+
+$$
+\hat A = \tilde D^{-1/2}\tilde A\tilde D^{-1/2}, \qquad \hat A_{uv} = \frac{\tilde A_{uv}}{\sqrt{\tilde d_u \tilde d_v}}, \qquad H^{(k+1)} = \sigma\big(\hat A H^{(k)} W^{(k)}\big).
+$$
+
+Self-loops keep an atom's own features; the symmetric normalization keeps the scale of the features stable and damps messages through high-degree atoms. Row-normalizing instead ($\tilde D^{-1}\tilde A$) averages the neighbourhood; summing without normalization lets features grow with degree, which is sometimes what you want, because sum aggregation is strictly more expressive than mean or max (it can count neighbours, while mean cannot tell one neighbour from two identical ones).
+
+**Symmetry.** Permuting the atoms means $A \mapsto PAP^\top$ and $H \mapsto PH$. Since $\hat A$ is built from $A$ by the same rule, $\hat A \mapsto P\hat A P^\top$ and the layer gives $P H^{(k+1)}$: node features are **equivariant**. A sum, mean or max readout is **invariant**, so the molecule-level prediction is independent of atom order. This is why a GNN needs no canonical numbering and why any permutation of a SMILES string's atoms gives the same prediction.
+
+**Over-smoothing.** $\hat A$ has top eigenvalue $1$ with eigenvector $\sqrt{\tilde d}/\lVert\sqrt{\tilde d}\rVert$, so repeated multiplication is power iteration: features drift towards a multiple of that one vector and atoms become indistinguishable. Molecular GNNs are usually 3–5 layers deep, with residual connections, normalization layers and jumping-knowledge readouts (concatenating the features from all layers) to resist this.
+
+<Demo name="message-passing" />
+
+### Expressiveness: the Weisfeiler-Leman ceiling
+
+Colour refinement (1-WL) colours each node by its degree, then recolours by the multiset of neighbour colours, and repeats. A message-passing layer computes exactly this kind of multiset summary, so with injective aggregation and update functions it matches 1-WL, and never beats it. **If 1-WL cannot distinguish two graphs, no message-passing GNN of this type can.** The classic chemical example is a pair of non-isomorphic ring systems with the same degree sequence, below.
+
+What helps: explicit features that WL cannot derive (ring and cycle counts, subgraph counts, spectral features), higher-order schemes that pass messages between tuples of nodes, random or learned node identifiers, and 3D geometry.
+
+### 3D-aware models
+
+For conformers you have coordinates $x_v \in \mathbb R^3$, and the energy must be invariant under rotations and translations while forces must be equivariant. The cheap recipe: build messages from **distances** $\lVert x_u - x_v \rVert$ (invariant) and update coordinates with multiples of **difference vectors** $(x_u - x_v)$ (equivariant). Richer models add angles and dihedrals, or use spherical harmonics so that features of higher angular degree transform correctly. One caution from the structure-geometry topic: distances alone are invariant to reflections too, so a purely distance-based model cannot tell a molecule from its mirror image unless it is given something chiral, such as a signed dihedral.
+
+**Facts worth memorizing**
+
+| Item | Formula or fact |
+|---|---|
+| GCN propagation | $\hat A = \tilde D^{-1/2}(A + I)\tilde D^{-1/2}$ |
+| Edge weight | $\hat A_{uv} = 1/\sqrt{\tilde d_u \tilde d_v}$ |
+| Message passing | $h_v' = \phi\big(h_v, \sum_{u \in N(v)} \psi(h_v, h_u, e_{uv})\big)$ |
+| Tanimoto | $\lvert A \cap B \rvert / \lvert A \cup B \rvert$ |
+| Zero eigenvalues of $L$ | number of fragments |
+| Receptive field | $K$ layers $\Rightarrow$ radius $K$ |
+| Expressiveness | at most 1-WL |
+| Readout | sum for extensive, mean for intensive properties |
+
+## Worked examples
+
+<Example title="One GCN layer on acetic acid's skeleton">
+Number the heavy atoms of acetic acid $\mathrm{CH_3COOH}$: C$_0$–C$_1$, C$_1$–O$_2$, C$_1$–O$_3$. Then
+
+$$
+A = \begin{bmatrix} 0&1&0&0 \\ 1&0&1&1 \\ 0&1&0&0 \\ 0&1&0&0 \end{bmatrix}, \quad \tilde d = (2, 4, 2, 2), \quad
+\hat A = \begin{bmatrix} 0.5 & 0.354 & 0 & 0 \\ 0.354 & 0.25 & 0.354 & 0.354 \\ 0 & 0.354 & 0.5 & 0 \\ 0 & 0.354 & 0 & 0.5 \end{bmatrix},
+$$
+
+since $1/\sqrt{2 \cdot 4} \approx 0.354$ and $1/\sqrt{2\cdot 2} = 0.5$. The Laplacian eigenvalues are $0, 1, 1, 4$: one fragment, and the high-degree central atom produces the large eigenvalue.
+
+Give each atom a one-hot (carbon, oxygen) feature and take $W = I$, no nonlinearity. Then $\hat A H$ has rows
+
+$$
+(0.854,\ 0), \quad (0.604,\ 0.707), \quad (0.354,\ 0.5), \quad (0.354,\ 0.5).
+$$
+
+Already after one layer the methyl carbon (no oxygen neighbour) and the carboxyl carbon (two) have different features, and the two oxygens are still identical, as they should be: they are symmetric in the graph. A sum readout gives $(2.164, 1.707)$.
+</Example>
+
+<Example title="Tanimoto on small bit vectors">
+With $a = (1,0,1,1,0,1,0,1)$ and $b = (1,1,1,0,0,1,0,0)$: $a \cdot b = 3$ shared bits, $\lVert a \rVert^2 = 5$, $\lVert b \rVert^2 = 4$, so
+
+$$
+T = \frac{3}{5 + 4 - 3} = \frac36 = 0.5 .
+$$
+
+Note what the formula ignores: positions 5 and 7 are $0$ in both, and shared zeros add nothing. Compare $a$ with the union $a \lor b$: $T = 5/6 \approx 0.833$, so a molecule is quite similar to a larger one containing all its substructures, but not identical. On a 2048-bit fingerprint with 50 bits set per molecule, the chance that a specific bit collides with one of them is $1 - (1 - 1/2048)^{50} \approx 2.4\%$, which is why folded fingerprints can overstate similarity a little.
+</Example>
+
+<Example title="Two ring systems that WL cannot tell apart">
+Take the carbon skeletons of decalin (two six-membered rings sharing a bond) and bicyclopentyl (two five-membered rings joined by a single bond). Both have 10 carbons, 11 bonds, and degree sequence $(3, 3, 2, 2, 2, 2, 2, 2, 2, 2)$ with the two degree-3 atoms adjacent.
+
+Run colour refinement. Round 1 gives two colours (degree 2 and degree 3), with the same counts in both. Round 2 splits the degree-2 atoms into "next to a degree-3 atom" (4 of them in each molecule) and "not" (4 in each). Further rounds produce no new split, and the colour multisets stay identical forever: **1-WL fails**, so any plain message-passing GNN assigns both molecules the same embedding.
+
+Yet they are clearly different molecules, and simple graph statistics see it: closed walks of length 5 number $\operatorname{tr}(A^5) = 20$ for bicyclopentyl (it has five-membered rings) and $0$ for decalin, which has no odd cycles at all. Adding ring-size features or cycle counts to the atom features repairs this particular blind spot.
+</Example>
+
+## Where it shows up in BioAI
+
+<MLConnection title="Where this shows up in BioAI">
+- **RDKit** is the standard open-source cheminformatics toolkit: it parses and canonicalizes SMILES, builds molecular graphs, computes Morgan/ECFP fingerprints and Tanimoto similarities, generates 3D conformers and computes descriptors. Nearly every molecular ML pipeline starts with it.
+- **Property prediction.** Chemprop implements a directed message-passing network for molecular properties and is widely used for solubility, toxicity and activity prediction; the MoleculeNet benchmark collection (ESOL solubility, Tox21 toxicity, BBBP blood-brain-barrier penetration, QM9 quantum properties) is the usual yardstick. A fingerprint plus gradient boosting is a strong baseline that graph models do not always beat, especially on small datasets.
+- **Quantum chemistry and force fields.** Message passing was popularized for molecules by neural message-passing work on QM9, and SchNet, DimeNet and E(3)-equivariant architectures such as NequIP and MACE predict energies and forces from 3D conformers, with forces obtained as gradients of a predicted energy so that they are equivariant and conservative by construction.
+- **Interaction and docking models.** Protein-ligand affinity models combine a molecular graph for the ligand with a representation of the pocket; DiffDock treats docking as a diffusion over the ligand's position, orientation and torsion angles, which is a direct use of the geometry in this track.
+- **Generation and retrosynthesis.** Generative models build molecules as graphs (adding atoms and bonds) or as SMILES strings; retrosynthesis models predict which reaction could have made a target. Any generated structure still needs synthesis and experimental testing: a model score is a hypothesis, not a result.
+- **Scaffold splits.** Because fingerprints make near-duplicates easy to find, random train/test splits inflate scores. Benchmarks use scaffold splits (group molecules by their core ring system) so that the test set is genuinely new chemistry.
+</MLConnection>
+
+## Going deeper
+
+<DeepDive title="Why sum aggregation is more expressive than mean or max">
+Think of an atom's neighbourhood as a *multiset* of feature vectors. For a layer to be as strong as WL, the aggregation must be injective on multisets.
+
+- **Mean** loses multiplicity: the multisets $\{h\}$ and $\{h, h\}$ have the same mean, so a mean-aggregating layer cannot tell an atom with one oxygen neighbour from one with two identical oxygen neighbours.
+- **Max** loses everything but the distinct elements: $\{h_1, h_2\}$ and $\{h_1, h_2, h_2\}$ coincide.
+- **Sum** keeps both: for one-hot features the sum is the count vector, which determines the multiset exactly. For general features, if $f$ maps elements to sufficiently separated values then $\sum_{x} f(x)$ is injective on bounded multisets, which is the idea behind the GIN layer $h_v' = \mathrm{MLP}\big((1 + \epsilon)h_v + \sum_{u \in N(v)} h_u\big)$.
+
+Mean and max are not useless: they are more robust when degrees vary a lot and when only the presence of a feature matters. For molecules, degrees are bounded by 4, so sum behaves well.
+</DeepDive>
+
+<DeepDive title="Over-smoothing as power iteration">
+$\hat A = \tilde D^{-1/2}\tilde A\tilde D^{-1/2}$ is symmetric with eigenvalues in $(-1, 1]$, and $\hat A\sqrt{\tilde d} = \tilde D^{-1/2}\tilde A\mathbf 1 = \tilde D^{-1/2}\tilde d = \sqrt{\tilde d}$, so $u = \sqrt{\tilde d}/\lVert\sqrt{\tilde d}\rVert$ is an eigenvector with eigenvalue $1$. On a connected graph with self-loops it is the unique top eigenvalue, hence for any feature column $h$,
+
+$$
+\hat A^k h \longrightarrow (u^\top h)\, u .
+$$
+
+The limit depends on the input only through one number, and on the node only through its degree. Linear GCN layers with weights $W^{(k)}$ cannot prevent this, because the mixing in $\hat A$ and the mixing in $W$ act on different indices. Residual connections effectively use $(I + \hat A)/2$-like operators whose spectrum is pushed towards $1$ more gently; jumping-knowledge readouts keep the earlier, less smoothed layers; and simply using fewer layers works because molecular graphs are small. The same argument appears in the graphs topic for general GCNs.
+</DeepDive>
+
+<DeepDive title="The equivalence with Weisfeiler-Leman, sketched">
+**GNN is no stronger than WL.** By induction on layers: suppose after $k$ layers two nodes with the same WL colour also have the same GNN feature. A layer computes $h_v' = \phi(h_v, \sum_{u \in N(v)}\psi(\dots))$, a function of the node's own feature and the multiset of its neighbours' features. Nodes with equal WL colour at step $k$ have equal neighbour colour multisets by definition of refinement, hence equal GNN features at step $k+1$. So WL colours always refine GNN features, and two graphs WL calls identical get identical readouts.
+
+**GNN can be as strong as WL.** If $\psi$ and $\phi$ are injective (a multiset-injective sum plus an MLP, as in GIN) then distinct colour multisets produce distinct features, so the GNN reproduces the refinement exactly.
+
+The practical reading: expressiveness is a property of the *architecture*, not of the training. Experiments confirm the limit matters mainly for highly symmetric graphs, while for drug-like molecules it tends to be less binding than data size and label noise.
+</DeepDive>
+
+## Practice problems
+
+<Problem level="warm-up">
+Ethanol's heavy-atom graph is C–C–O. Write $A$, $D$ and $L$, and find the eigenvalues of $L$.
+
+<Hint>It is a 3-node path, which appeared in the graphs topic.</Hint>
+<Solution>
+$A$ has ones at the two edges, $D = \operatorname{diag}(1, 2, 1)$ and $L = \begin{bmatrix} 1 & -1 & 0 \\ -1 & 2 & -1 \\ 0 & -1 & 1 \end{bmatrix}$, with eigenvalues $0, 1, 3$. One zero eigenvalue: one connected fragment.
+</Solution>
+</Problem>
+
+<Problem level="warm-up">
+Benzene's carbon skeleton is a 6-cycle. What are $\tilde d$ and the GCN edge weight $\hat A_{uv}$ on each bond? What are the Laplacian eigenvalues?
+
+<Solution>
+Every atom has degree 2, so $\tilde d_u = 3$ everywhere and $\hat A_{uv} = 1/3$ on bonds and self-loops, making a GCN layer a plain average over the atom and its two neighbours. The Laplacian of a cycle $C_n$ has eigenvalues $2 - 2\cos(2\pi k/n)$, which for $n = 6$ gives $0, 1, 1, 3, 3, 4$.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Molecule $A$ has 40 bits set, molecule $B$ has 60, and 30 are shared. Compute the Tanimoto similarity. If you instead divided the shared bits by the bits of $A$ only, what would you get, and why is that a worse measure?
+
+<Solution>
+$T = 30/(40 + 60 - 30) = 30/70 \approx 0.429$. Dividing by $\lvert A \rvert$ gives $30/40 = 0.75$. That one-sided measure says a small molecule is very similar to a big one that merely contains all its substructures, so a fragment would score high against everything containing it, which is useless for ranking a screening library. Tanimoto is symmetric and penalizes bits present in only one of the two.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+A property is predicted with a mean readout and the model is trained on molecules of 10–30 atoms. You apply it to a molecule of 80 atoms to predict molar mass. What goes wrong, and what would you change?
+
+<Hint>Which readout can represent a quantity proportional to size?</Hint>
+<Solution>
+Molar mass is extensive: double the molecule, double the value. A mean readout outputs an average over atoms, so the only way to express growth with size is through per-atom features, and it cannot extrapolate to sizes it has never seen. Use a sum readout for extensive properties (mass, total energy), and keep the mean for intensive ones (density, a per-atom energy, a logarithmic solubility). Even with a sum readout, extrapolating from 30 to 80 atoms is risky.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+How many message-passing layers does a GNN need before the two carbons of propan-1-ol (C–C–C–O) can both "know" that the molecule contains an oxygen? What does this say about choosing depth for drug-like molecules?
+
+<Solution>
+Label the atoms $1, 2, 3, 4$ with the oxygen at position 4. After $K$ layers, atom $v$ has seen everything within $K$ bonds. Atom 1 is 3 bonds from the oxygen, so it needs $K = 3$; atom 2 needs 2. In general $K$ must be at least the graph's eccentricity for every atom to see the whole molecule, and for drug-like molecules the diameter is usually under 10, so about 3–6 layers suffices. Beyond that, over-smoothing costs more than the extra reach gains, which is why practical molecular GNNs are shallow and use a readout over all atoms to combine global information anyway.
+</Solution>
+</Problem>
+
+<Problem level="challenge">
+Show that a GCN layer with no nonlinearity, applied to a graph of two disconnected fragments, never mixes the fragments, and that the limit of $\hat A^k$ restricted to a connected fragment is the rank-one matrix $u u^\top$ with $u = \sqrt{\tilde d}/\lVert \sqrt{\tilde d}\rVert$ (assuming the fragment is not a single isolated atom). What does this mean for the embedding of a salt?
+
+<Hint>Order the atoms so that $A$ is block diagonal, and use the spectral theorem for $\hat A$.</Hint>
+<Solution>
+With the atoms ordered by fragment, $A$, $\tilde A$, $\tilde D$ and therefore $\hat A$ are block diagonal, and products of block-diagonal matrices are block diagonal, so no message ever crosses between fragments: $H^{(k)}$ keeps the block structure for any number of layers.
+
+Within one block, $\hat A$ is symmetric with $\hat A u = u$ (shown in the DeepDive) and, since the self-loops make the block aperiodic and the fragment is connected, $1$ is a simple eigenvalue and every other $\lvert\lambda_i\rvert \lt 1$. Writing $\hat A = \sum_i \lambda_i v_i v_i^\top$ gives $\hat A^k = \sum_i \lambda_i^k v_i v_i^\top \to u u^\top$.
+
+So for a salt, each fragment is smoothed towards its own degree-weighted average, independently. A sum or mean readout then sees essentially a weighted sum of two separate averages: the model cannot represent any interaction between the ion and the drug, which is one reason pipelines usually strip counter-ions and keep the largest fragment before training.
+</Solution>
+</Problem>

@@ -1,0 +1,272 @@
+<div class="demo" data-demo="sir-phase">
+  <div class="demo-title">🦠 Epidemics, predators and switches</div>
+  <div class="muted small" data-hint></div>
+  <canvas></canvas>
+  <div class="controls">
+    <label>Model<select data-mode>
+      <option value="sir">SIR epidemic</option>
+      <option value="lv">Lotka–Volterra predator–prey</option>
+      <option value="toggle">Genetic toggle switch</option>
+    </select></label>
+    <label data-g="sir"><span>Transmission β = <span data-o="beta"></span> per day</span><input type="range" min="0.05" max="1.5" step="0.01" value="0.5" data-beta /></label>
+    <label data-g="sir"><span>Recovery γ = <span data-o="gamma"></span> per day</span><input type="range" min="0.02" max="0.5" step="0.01" value="0.2" data-gamma /></label>
+    <label data-g="sir"><span>Initially infectious I₀ = <span data-o="i0"></span></span><input type="range" min="-5" max="-1" step="0.1" value="-4" data-i0 /></label>
+    <label data-g="lv"><span>Prey growth α = <span data-o="a"></span></span><input type="range" min="0.2" max="2" step="0.05" value="1" data-a /></label>
+    <label data-g="lv"><span>Predation β = <span data-o="b"></span></span><input type="range" min="0.1" max="1" step="0.05" value="0.5" data-b /></label>
+    <label data-g="lv"><span>Predator death γ = <span data-o="c"></span></span><input type="range" min="0.2" max="2" step="0.05" value="0.75" data-c /></label>
+    <label data-g="lv"><span>Conversion δ = <span data-o="d"></span></span><input type="range" min="0.05" max="1" step="0.05" value="0.25" data-d /></label>
+    <label data-g="toggle"><span>Promoter strength α = <span data-o="ta"></span></span><input type="range" min="0.5" max="6" step="0.1" value="3" data-ta /></label>
+    <label data-g="toggle"><span>Hill coefficient n = <span data-o="tn"></span></span><input type="range" min="1" max="4" step="0.1" value="2" data-tn /></label>
+    <label data-g="lv toggle">Trajectories<span class="row"><button type="button" class="btn small" data-clear>Clear</button></span></label>
+  </div>
+  <div class="readout" data-readout></div>
+</div>
+<style>
+  [data-readout] { white-space: pre-wrap; }
+</style>
+<script>
+  import { setupCanvas, view, css, onResize } from '../../scripts/canvas';
+
+  type Vec = number[];
+  type RHS = (y: Vec) => Vec;
+  function rk4(f: RHS, y: Vec, h: number): Vec {
+    const k1 = f(y);
+    const k2 = f(y.map((v, i) => v + (h / 2) * k1[i]));
+    const k3 = f(y.map((v, i) => v + (h / 2) * k2[i]));
+    const k4 = f(y.map((v, i) => v + h * k3[i]));
+    return y.map((v, i) => v + (h / 6) * (k1[i] + 2 * k2[i] + 2 * k3[i] + k4[i]));
+  }
+  const nice = (x: number) => { const p = 10 ** Math.floor(Math.log10(x)); const m = x / p; return (m < 1.5 ? 1 : m < 3.5 ? 2 : m < 7.5 ? 5 : 10) * p; };
+  const tf = (x: number) => String(+x.toFixed(6));
+  const fmt = (x: number) => (Math.abs(x) >= 100 ? x.toFixed(0) : Math.abs(x) >= 10 ? x.toFixed(1) : x.toFixed(2));
+  const HINTS: Record<string, string> = {
+    sir: 'Fractions of a closed population: susceptible S, infectious I, removed R. The dashed line marks S = 1/R₀: infections peak exactly when S falls below it.',
+    lv: 'Prey x on the horizontal axis, predators y on the vertical. Click or tap the plane to start an orbit (RK4). Lines are nullclines; the dot is the coexistence point. Every orbit is a closed loop.',
+    toggle: 'Two genes repress each other: u′ = α/(1 + vⁿ) − u, v′ = α/(1 + uⁿ) − v. Click or tap to release a cell from that state. Filled dots are stable states, the hollow one a saddle; the dashed curve (its stable manifold) separates the two basins.',
+  };
+
+  for (const root of document.querySelectorAll<HTMLElement>('[data-demo="sir-phase"]')) {
+    const c = root.querySelector('canvas')!;
+    const mSel = root.querySelector<HTMLSelectElement>('[data-mode]')!;
+    const num = (k: string) => Number(root.querySelector<HTMLInputElement>(`[data-${k}]`)!.value);
+    const setO = (k: string, s: string) => { root.querySelector(`[data-o="${k}"]`)!.textContent = s; };
+    const out = (lines: string[]) => root.querySelector('[data-readout]')!.replaceChildren(...lines.map((t) => { const d = document.createElement('div'); d.textContent = t; return d; }));
+    const pad = { l: 40, r: 12, t: 12, b: 30 };
+    let starts: Record<string, Vec[]> = { lv: [], toggle: [] };
+    let mapper: { invX: (p: number) => number; invY: (p: number) => number; x1: number; y1: number } | null = null;
+
+    function frame(aspect: number, x0: number, x1: number, y0: number, y1: number, xl: string, yl: string) {
+      const { ctx, w, h } = setupCanvas(c, aspect);
+      ctx.clearRect(0, 0, w, h);
+      const iw = w - pad.l - pad.r, ih = h - pad.t - pad.b;
+      const v = view(iw, ih, x0, x1, y0, y1);
+      const xs = nice((x1 - x0) / 6), ys = nice((y1 - y0) / 5);
+      ctx.strokeStyle = css('--line'); ctx.lineWidth = 1; ctx.beginPath();
+      for (let x = Math.ceil(x0 / xs) * xs; x <= x1 + 1e-9; x += xs) { ctx.moveTo(pad.l + v.X(x), pad.t); ctx.lineTo(pad.l + v.X(x), pad.t + ih); }
+      for (let y = Math.ceil(y0 / ys) * ys; y <= y1 + 1e-9; y += ys) { ctx.moveTo(pad.l, pad.t + v.Y(y)); ctx.lineTo(pad.l + iw, pad.t + v.Y(y)); }
+      ctx.stroke();
+      ctx.strokeStyle = css('--muted'); ctx.beginPath(); ctx.moveTo(pad.l, pad.t); ctx.lineTo(pad.l, pad.t + ih); ctx.lineTo(pad.l + iw, pad.t + ih); ctx.stroke();
+      ctx.fillStyle = css('--muted'); ctx.font = '11px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+      for (let x = Math.ceil(x0 / xs) * xs; x <= x1 + 1e-9; x += xs) ctx.fillText(tf(x), pad.l + v.X(x), pad.t + ih + 4);
+      ctx.fillText(xl, pad.l + iw / 2, pad.t + ih + 16);
+      ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+      for (let y = Math.ceil(y0 / ys) * ys; y <= y1 + 1e-9; y += ys) ctx.fillText(tf(y), pad.l - 5, pad.t + v.Y(y));
+      ctx.save(); ctx.translate(10, pad.t + ih / 2); ctx.rotate(-Math.PI / 2); ctx.textAlign = 'center'; ctx.fillText(yl, 0, 0); ctx.restore();
+      const X = (x: number) => pad.l + v.X(x), Y = (y: number) => pad.t + v.Y(y);
+      mapper = { invX: (px) => v.invX(px - pad.l), invY: (py) => v.invY(py - pad.t), x1, y1 };
+      return { ctx, X, Y, iw, ih };
+    }
+    function field(ctx: CanvasRenderingContext2D, X: (x: number) => number, Y: (y: number) => number, f: RHS, x1: number, y1: number) {
+      ctx.strokeStyle = css('--muted'); ctx.globalAlpha = 0.55; ctx.lineWidth = 1.1;
+      const nx = 18, ny = 13;
+      for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) {
+        const x = ((i + 0.5) / nx) * x1, y = ((j + 0.5) / ny) * y1;
+        const [dx, dy] = f([x, y]);
+        const px = X(x), py = Y(y);
+        const ex = X(x + dx) - px, ey = Y(y + dy) - py, L = Math.hypot(ex, ey);
+        if (L < 1e-9) continue;
+        const ux = ex / L, uy = ey / L, len = 9;
+        ctx.beginPath(); ctx.moveTo(px - ux * len / 2, py - uy * len / 2); ctx.lineTo(px + ux * len / 2, py + uy * len / 2);
+        ctx.lineTo(px + ux * len / 2 - 3.5 * (ux * 0.8 - uy * 0.6), py + uy * len / 2 - 3.5 * (uy * 0.8 + ux * 0.6));
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+    }
+    function path(ctx: CanvasRenderingContext2D, X: (x: number) => number, Y: (y: number) => number, pts: Vec[], col: string, width = 2, dash: number[] = []) {
+      ctx.strokeStyle = col; ctx.lineWidth = width; ctx.setLineDash(dash); ctx.beginPath();
+      pts.forEach((p, i) => (i ? ctx.lineTo(X(p[0]), Y(p[1])) : ctx.moveTo(X(p[0]), Y(p[1]))));
+      ctx.stroke(); ctx.setLineDash([]);
+    }
+
+    function drawSIR() {
+      const beta = num('beta'), gamma = num('gamma'), I0 = 10 ** num('i0');
+      setO('beta', beta.toFixed(2)); setO('gamma', gamma.toFixed(2)); setO('i0', I0 < 1e-3 ? I0.toExponential(0) : I0.toFixed(3));
+      const R0 = beta / gamma;
+      const f: RHS = ([s, i]) => [-beta * s * i, beta * s * i - gamma * i, gamma * i];
+      const h = 0.1;
+      let y: Vec = [1 - I0, I0, 0], t = 0, imax = I0, tpeak = 0;
+      const traj: Vec[] = [[0, ...y]];
+      while (t < 2000) {
+        y = rk4(f, y, h); t += h; traj.push([t, ...y]);
+        if (y[1] > imax) { imax = y[1]; tpeak = t; }
+        if (t > tpeak && y[1] < 1e-4 * imax) break;
+      }
+      const T = t;
+      // final size: 1 - z = s0 e^{-R0 z} has exactly one root in (0, 1) (the left side minus the right is concave, positive at 0, negative at 1)
+      const s0 = 1 - I0; let lo = 0, hi = 1;
+      for (let k = 0; k < 80; k++) { const m = (lo + hi) / 2; if (1 - m - s0 * Math.exp(-R0 * m) > 0) lo = m; else hi = m; }
+      const z = (lo + hi) / 2;
+      const { ctx, X, Y, ih } = frame(0.6, 0, T, 0, 1, 'days', 'fraction of population');
+      const cols = [css('--accent'), css('--bad'), css('--good')];
+      if (R0 > 1) {
+        ctx.strokeStyle = css('--muted'); ctx.setLineDash([6, 5]); ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.moveTo(X(0), Y(1 / R0)); ctx.lineTo(X(T), Y(1 / R0)); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(X(tpeak), Y(0)); ctx.lineTo(X(tpeak), Y(1)); ctx.stroke(); ctx.setLineDash([]);
+        ctx.fillStyle = css('--muted'); ctx.font = '11px system-ui'; ctx.textAlign = 'right'; ctx.textBaseline = 'bottom';
+        ctx.fillText('S = 1/R₀', X(T) - 4, Y(1 / R0) - 2);
+      }
+      for (let k = 0; k < 3; k++) path(ctx, X, Y, traj.map((p) => [p[0], p[k + 1]]), cols[k], 2.5);
+      ctx.font = '12px system-ui'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      const lx = X(T) - 112, ly = Y(0.78);
+      ['S susceptible', 'I infectious', 'R removed'].forEach((s, k) => { ctx.fillStyle = cols[k]; ctx.fillRect(lx, ly + k * 17, 12, 3); ctx.fillStyle = css('--text'); ctx.fillText(s, lx + 17, ly + 1 + k * 17); });
+      void ih;
+      out([
+        `R₀ = β/γ = ${R0.toFixed(2)}   herd immunity threshold 1 − 1/R₀ = ${R0 > 1 ? (100 * (1 - 1 / R0)).toFixed(1) + '%' : 'none needed (R₀ ≤ 1)'}`,
+        `peak I = ${(100 * imax).toFixed(1)}% on day ${tpeak.toFixed(1)}   early growth rate β − γ = ${(beta - gamma).toFixed(2)} per day`,
+        `final size from 1 − z = S₀e^(−R₀z): ${(100 * z).toFixed(1)}%   simulation: ${(100 * y[2]).toFixed(1)}%`,
+      ]);
+    }
+
+    function drawLV() {
+      const a = num('a'), b = num('b'), g = num('c'), d = num('d');
+      setO('a', a.toFixed(2)); setO('b', b.toFixed(2)); setO('c', g.toFixed(2)); setO('d', d.toFixed(2));
+      const xs = g / d, ys = a / b, x1 = 3 * xs, y1 = 3 * ys;
+      const f: RHS = ([x, y]) => [a * x - b * x * y, d * x * y - g * y];
+      const { ctx, X, Y } = frame(0.62, 0, x1, 0, y1, 'prey x', 'predators y');
+      field(ctx, X, Y, f, x1, y1);
+      // nullclines: x' = 0 on x = 0 and y = alpha/beta; y' = 0 on y = 0 and x = gamma/delta
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = css('--t-core'); ctx.beginPath(); ctx.moveTo(X(0), Y(ys)); ctx.lineTo(X(x1), Y(ys)); ctx.stroke();
+      ctx.strokeStyle = css('--warn'); ctx.beginPath(); ctx.moveTo(X(xs), Y(0)); ctx.lineTo(X(xs), Y(y1)); ctx.stroke();
+      ctx.font = '11px system-ui'; ctx.textBaseline = 'bottom'; ctx.textAlign = 'right';
+      ctx.fillStyle = css('--t-core'); ctx.fillText("x′ = 0 (y = α/β)", X(x1) - 4, Y(ys) - 3);
+      ctx.textAlign = 'left'; ctx.fillStyle = css('--warn'); ctx.fillText("y′ = 0 (x = γ/δ)", X(xs) + 4, Y(y1) + 14);
+      const omega = Math.sqrt(a * g), Tlin = (2 * Math.PI) / omega;
+      const Vf = (x: number, y: number) => d * x - g * Math.log(x) + b * y - a * Math.log(y);
+      const pal = [css('--accent'), css('--bad'), css('--good'), css('--t-next'), css('--t-bio'), css('--t-foundations')];
+      let drift = 0, lastV = NaN;
+      starts.lv.forEach((p0, k) => {
+        let y: Vec = p0.slice(); const pts: Vec[] = [y]; let wind = 0, prev = Math.atan2(y[1] - ys, y[0] - xs);
+        const h = Tlin / 400; let vmin = Infinity, vmax = -Infinity;
+        for (let n = 0; n < 40000; n++) {
+          y = rk4(f, y, h); pts.push(y);
+          const V = Vf(y[0], y[1]); vmin = Math.min(vmin, V); vmax = Math.max(vmax, V);
+          const ang = Math.atan2(y[1] - ys, y[0] - xs); let da = ang - prev; if (da > Math.PI) da -= 2 * Math.PI; if (da < -Math.PI) da += 2 * Math.PI; wind += da; prev = ang;
+          if (Math.abs(wind) >= 2 * Math.PI) break;
+        }
+        path(ctx, X, Y, pts, pal[k % pal.length], 2.2);
+        ctx.fillStyle = pal[k % pal.length]; ctx.beginPath(); ctx.arc(X(p0[0]), Y(p0[1]), 4, 0, 7); ctx.fill();
+        drift = vmax - vmin; lastV = Vf(p0[0], p0[1]);
+      });
+      ctx.fillStyle = css('--text'); ctx.beginPath(); ctx.arc(X(xs), Y(ys), 5, 0, 7); ctx.fill();
+      ctx.font = '12px system-ui'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+      ctx.fillText(`λ = ±${omega.toFixed(3)}i`, X(xs) + 7, Y(ys) + 5);
+      out([
+        `coexistence point (γ/δ, α/β) = (${xs.toFixed(2)}, ${ys.toFixed(2)})   Jacobian [[0, ${(-b * xs).toFixed(2)}], [${(d * ys).toFixed(2)}, 0]]`,
+        `eigenvalues ±i√(αγ) = ±${omega.toFixed(3)}i (a linear center)   small-orbit period 2π/√(αγ) = ${Tlin.toFixed(2)}`,
+        starts.lv.length ? `last orbit: V = δx − γ ln x + βy − α ln y = ${lastV.toFixed(4)}, varies by only ${drift.toExponential(1)} along the RK4 orbit` : 'Click the plane to start an orbit.',
+      ]);
+    }
+
+    function drawToggle() {
+      const al = num('ta'), n = num('tn');
+      setO('ta', al.toFixed(1)); setO('tn', n.toFixed(1));
+      const hill = (x: number) => al / (1 + Math.pow(Math.max(x, 0), n));
+      const f: RHS = ([u, v]) => [hill(v) - u, hill(u) - v];
+      const M = al + 0.3;
+      const { ctx, X, Y } = frame(0.62, 0, M, 0, M, 'repressor u', 'repressor v');
+      field(ctx, X, Y, f, M, M);
+      // nullclines
+      const nc1: Vec[] = [], nc2: Vec[] = [];
+      for (let i = 0; i <= 300; i++) { const s = (M * i) / 300; nc1.push([hill(s), s]); nc2.push([s, hill(s)]); }
+      path(ctx, X, Y, nc1, css('--t-core'), 2); path(ctx, X, Y, nc2, css('--warn'), 2);
+      // fixed points: u = hill(hill(u)) on (0, alpha]
+      const F = (u: number) => u - hill(hill(u));
+      const fps: { u: number; v: number; lam: [number, number] }[] = [];
+      const K = 3000; let prevU = 1e-9, prevF = F(prevU);
+      for (let k = 1; k <= K; k++) {
+        const u = (al * k) / K, Fu = F(u);
+        if (Fu === 0 || prevF * Fu < 0) {
+          let lo = prevU, hi = u;
+          for (let it = 0; it < 60; it++) { const m = (lo + hi) / 2; if (F(lo) * F(m) <= 0) hi = m; else lo = m; }
+          const uu = (lo + hi) / 2, vv = hill(uu);
+          const dh = (x: number) => (-al * n * Math.pow(x, n - 1)) / (1 + Math.pow(x, n)) ** 2;
+          const p = dh(vv) * dh(uu); const r = Math.sqrt(Math.max(p, 0));
+          if (!fps.some((q) => Math.abs(q.u - uu) < 1e-6)) fps.push({ u: uu, v: vv, lam: [-1 + r, -1 - r] });
+        }
+        prevU = u; prevF = Fu;
+      }
+      // separatrix: stable manifold of each saddle, traced backwards in time
+      const dh = (x: number) => (-al * n * Math.pow(x, n - 1)) / (1 + Math.pow(x, n)) ** 2;
+      for (const q of fps) {
+        if (q.lam[0] <= 0) continue;
+        const J12 = dh(q.v), r = Math.sqrt(J12 * dh(q.u));
+        let e = [-J12, r]; const L = Math.hypot(e[0], e[1]); e = [e[0] / L, e[1] / L];
+        for (const sgn of [1, -1]) {
+          let y: Vec = [q.u + sgn * 1e-4 * e[0], q.v + sgn * 1e-4 * e[1]]; const pts: Vec[] = [[q.u, q.v], y];
+          for (let k = 0; k < 4000; k++) { y = rk4(f, y, -0.01); pts.push(y); if (y[0] < 0 || y[1] < 0 || y[0] > M || y[1] > M) break; }
+          path(ctx, X, Y, pts, css('--text'), 1.8, [6, 5]);
+        }
+      }
+      const pal = [css('--accent'), css('--bad'), css('--good'), css('--t-next'), css('--t-bio'), css('--t-foundations')];
+      starts.toggle.forEach((p0, k) => {
+        let y: Vec = p0.slice(); const pts: Vec[] = [y];
+        for (let s = 0; s < 3000; s++) { y = rk4(f, y, 0.02); pts.push(y); const dv = f(y); if (Math.hypot(dv[0], dv[1]) < 1e-4) break; }
+        path(ctx, X, Y, pts, pal[k % pal.length], 2.2);
+        ctx.fillStyle = pal[k % pal.length]; ctx.beginPath(); ctx.arc(X(p0[0]), Y(p0[1]), 4, 0, 7); ctx.fill();
+      });
+      for (const q of fps) {
+        const stable = q.lam[0] < 0;
+        ctx.beginPath(); ctx.arc(X(q.u), Y(q.v), 6, 0, 7);
+        if (stable) { ctx.fillStyle = css('--text'); ctx.fill(); } else { ctx.fillStyle = css('--card'); ctx.fill(); ctx.strokeStyle = css('--text'); ctx.lineWidth = 2; ctx.stroke(); }
+      }
+      ctx.font = '11px system-ui'; ctx.textAlign = 'right'; ctx.textBaseline = 'top';
+      ctx.fillStyle = css('--t-core'); ctx.fillText('u′ = 0', X(M) - 4, pad.t + 4);
+      ctx.fillStyle = css('--warn'); ctx.fillText('v′ = 0', X(M) - 4, pad.t + 18);
+      const stableN = fps.filter((q) => q.lam[0] < 0).length;
+      out([
+        `${fps.length} fixed point${fps.length > 1 ? 's' : ''}: ` + fps.map((q) => `(${q.u.toFixed(3)}, ${q.v.toFixed(3)}) ${q.lam[0] < 0 ? 'stable node' : 'saddle'}, λ = ${q.lam[0].toFixed(3)}, ${q.lam[1].toFixed(3)}`).join('; '),
+        stableN >= 2 ? 'Bistable: two stable states separated by the saddle’s stable manifold (dashed).' : `Monostable. ${Math.abs(n - 2) < 1e-9 ? 'For n = 2 bistability needs α > 2 (a pitchfork bifurcation at α = 2).' : 'Raise α or n to get two stable states.'}`,
+      ]);
+    }
+
+    function draw() {
+      const mode = mSel.value;
+      root.querySelectorAll<HTMLElement>('[data-g]').forEach((el) => { el.style.display = el.dataset.g!.split(' ').includes(mode) ? '' : 'none'; });
+      root.querySelector('[data-hint]')!.textContent = HINTS[mode];
+      if (mode === 'sir') drawSIR(); else if (mode === 'lv') drawLV(); else drawToggle();
+    }
+    function defaults() {
+      const xs = num('c') / num('d'), ys = num('a') / num('b');
+      starts.lv = [[0.5 * xs, ys]];
+      const al = num('ta');
+      starts.toggle = [[0.55 * al, 0.45 * al], [0.2 * al, 0.9 * al]];
+    }
+    c.addEventListener('pointerdown', (e) => {
+      const mode = mSel.value; if (mode === 'sir' || !mapper) return;
+      const r = c.getBoundingClientRect();
+      const x = mapper.invX(e.clientX - r.left), y = mapper.invY(e.clientY - r.top);
+      if (x <= 0 || y <= 0 || x > mapper.x1 || y > mapper.y1) return;
+      starts[mode].push([x, y]); if (starts[mode].length > 6) starts[mode].shift();
+      draw();
+    });
+    root.querySelector('[data-clear]')!.addEventListener('click', () => { starts[mSel.value] = []; draw(); });
+    mSel.addEventListener('input', draw);
+    for (const k of ['beta', 'gamma', 'i0']) root.querySelector(`[data-${k}]`)!.addEventListener('input', draw);
+    // Lotka-Volterra orbits depend on the parameters, and the window rescales with them: restart from a default orbit.
+    for (const k of ['a', 'b', 'c', 'd']) root.querySelector(`[data-${k}]`)!.addEventListener('input', () => { const xs = num('c') / num('d'), ys = num('a') / num('b'); starts.lv = [[0.5 * xs, ys]]; draw(); });
+    for (const k of ['ta', 'tn']) root.querySelector(`[data-${k}]`)!.addEventListener('input', () => { const al = num('ta'); starts.toggle = [[0.55 * al, 0.45 * al], [0.2 * al, 0.9 * al]]; draw(); });
+    defaults();
+    onResize(c, draw);
+  }
+</script>

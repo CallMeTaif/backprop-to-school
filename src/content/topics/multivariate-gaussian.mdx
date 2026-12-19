@@ -220,6 +220,8 @@ $$
 
 Two things to notice about the conditional. The mean shifts **linearly** in the observed $x_2$ (this is linear regression of $x_1$ on $x_2$). And the covariance **does not depend on the observed value**: it always shrinks by the same amount (a PSD matrix is subtracted).
 
+<Demo name="gaussian-ellipse" />
+
 **Uncorrelated means independent, for jointly Gaussian vectors.** If $\Sigma_{12} = 0$ the density factorizes into a $x_1$ part times a $x_2$ part. This is special to the Gaussian; in general zero covariance does not imply independence.
 
 **Sampling.** Factor $\Sigma = L L^\top$ with the Cholesky decomposition ($L$ lower triangular), draw $z \sim \mathcal N(0, I)$ and set

@@ -19,7 +19,7 @@ const topics = defineCollection({
   loader: glob({ pattern: '**/*.mdx', base: './src/content/topics' }),
   schema: z.object({
     title: z.string(),
-    tier: z.enum(['foundations', 'core', 'next']),
+    tier: z.enum(['foundations', 'core', 'next', 'bio']),
     area: z.string(),
     order: z.number(),
     summary: z.string(),

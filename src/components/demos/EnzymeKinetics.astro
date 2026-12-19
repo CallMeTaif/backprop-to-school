@@ -1,0 +1,156 @@
+<div class="demo" data-demo="enzyme-kinetics">
+  <div class="demo-title">⚗️ Michaelis–Menten and Hill curves</div>
+  <div class="muted small">Shape the rate curve with V<sub>max</sub>, K<sub>m</sub> and the Hill coefficient n, then add an inhibitor. The faint curve is the enzyme without inhibitor. Below, the Lineweaver–Burk plot shows lines for [I] = 0, [I]/2 and [I], so each inhibition type shows its classic pattern.</div>
+  <canvas data-c="mm"></canvas>
+  <canvas data-c="lb" class="ek-lb"></canvas>
+  <div class="controls">
+    <label><span>V<sub>max</sub> = <span data-o="V"></span></span><input type="range" min="10" max="200" step="1" value="100" data-v /></label>
+    <label><span>K<sub>m</sub> (or K<sub>0.5</sub>) = <span data-o="K"></span></span><input type="range" min="0.5" max="50" step="0.5" value="5" data-k /></label>
+    <label><span>Hill coefficient n = <span data-o="n"></span></span><input type="range" min="0.5" max="4" step="0.1" value="1" data-n /></label>
+    <label>Inhibitor<select data-type>
+      <option value="none">None</option>
+      <option value="comp">Competitive (binds E)</option>
+      <option value="uncomp">Uncompetitive (binds ES)</option>
+      <option value="noncomp">Noncompetitive (binds E and ES equally)</option>
+      <option value="mixed">Mixed (binds E and ES unequally)</option>
+    </select></label>
+    <label data-wrap="i"><span>[I] = <span data-o="I"></span></span><input type="range" min="0" max="50" step="0.5" value="4" data-i /></label>
+    <label data-wrap="ki"><span><span data-o="kilabel">K<sub>i</sub></span> = <span data-o="Ki"></span></span><input type="range" min="0.5" max="50" step="0.5" value="2" data-ki /></label>
+    <label data-wrap="ki2"><span>K<sub>i</sub>′ (for ES) = <span data-o="Ki2"></span></span><input type="range" min="0.5" max="50" step="0.5" value="8" data-ki2 /></label>
+  </div>
+  <div class="readout" data-readout></div>
+</div>
+<style>
+  [data-readout] { white-space: pre-wrap; }
+  .ek-lb { margin-top: 0.5rem; }
+</style>
+<script>
+  import { setupCanvas, view, axes, css, onResize } from '../../scripts/canvas';
+
+  // General rate law: v = Vmax S^n / (alpha K^n + alpha' S^n), alpha = 1 + [I]/Ki (binding E), alpha' = 1 + [I]/Ki' (binding ES).
+  // With n = 1 this is the textbook mixed-inhibition law; with n != 1 it is the usual empirical Hill extension.
+  function factors(type: string, I: number, Ki: number, Ki2: number): [number, number] {
+    switch (type) {
+      case 'comp': return [1 + I / Ki, 1];
+      case 'uncomp': return [1, 1 + I / Ki];
+      case 'noncomp': return [1 + I / Ki, 1 + I / Ki];
+      case 'mixed': return [1 + I / Ki, 1 + I / Ki2];
+      default: return [1, 1];
+    }
+  }
+  const rate = (S: number, V: number, K: number, n: number, a: number, a2: number) => (V * S ** n) / (a * K ** n + a2 * S ** n);
+  const nice = (x: number) => { const p = 10 ** Math.floor(Math.log10(x)); const m = x / p; return (m < 1.5 ? 1 : m < 3.5 ? 2 : m < 7.5 ? 5 : 10) * p; };
+  const tf = (x: number) => String(+x.toFixed(6));
+  const fmt = (x: number) => (Math.abs(x) >= 100 ? x.toFixed(0) : Math.abs(x) >= 10 ? x.toFixed(1) : Math.abs(x) >= 1 ? x.toFixed(2) : x.toPrecision(2));
+
+  for (const root of document.querySelectorAll<HTMLElement>('[data-demo="enzyme-kinetics"]')) {
+    const cMM = root.querySelector<HTMLCanvasElement>('[data-c="mm"]')!;
+    const cLB = root.querySelector<HTMLCanvasElement>('[data-c="lb"]')!;
+    const num = (k: string) => Number(root.querySelector<HTMLInputElement>(`[data-${k}]`)!.value);
+    const tSel = root.querySelector<HTMLSelectElement>('[data-type]')!;
+    const show = (k: string, on: boolean) => { root.querySelector<HTMLElement>(`[data-wrap="${k}"]`)!.style.display = on ? '' : 'none'; };
+    const setO = (k: string, s: string) => { root.querySelector(`[data-o="${k}"]`)!.textContent = s; };
+
+    function draw() {
+      const V = num('v'), K = num('k'), n = num('n'), I = num('i'), Ki = num('ki'), Ki2 = num('ki2');
+      const type = tSel.value;
+      show('i', type !== 'none'); show('ki', type !== 'none'); show('ki2', type === 'mixed');
+      root.querySelector('[data-o="kilabel"]')!.innerHTML = type === 'uncomp' ? 'K<sub>i</sub>′ (for ES)' : 'K<sub>i</sub>';
+      setO('V', String(V)); setO('K', K.toFixed(1)); setO('n', n.toFixed(1)); setO('I', I.toFixed(1)); setO('Ki', Ki.toFixed(1)); setO('Ki2', Ki2.toFixed(1));
+      const [a, a2] = factors(type, I, Ki, Ki2);
+      const Vapp = V / a2, Kapp = K * (a / a2) ** (1 / n);
+      const accent = css('--accent'), bad = css('--bad'), muted = css('--muted'), text = css('--text'), warn = css('--warn'), good = css('--good');
+      const inhib = type !== 'none' && I > 0;
+      const pad = { l: 44, r: 12, t: 12, b: 28 };
+
+      // v vs [S]
+      {
+        const narrow = (cMM.clientWidth || 600) < 520;
+        const { ctx, w, h } = setupCanvas(cMM, narrow ? 0.66 : 0.5);
+        ctx.clearRect(0, 0, w, h);
+        const iw = w - pad.l - pad.r, ih = h - pad.t - pad.b;
+        const Smax = 10 * K, Vtop = 1.15 * V;
+        const v = view(iw, ih, 0, Smax, 0, Vtop);
+        const xs = nice(Smax / 5), ys = nice(Vtop / 5);
+        ctx.save(); ctx.translate(pad.l, pad.t);
+        axes(ctx, v, iw, ih, 0, Smax, 0, Vtop, Infinity);
+        ctx.strokeStyle = css('--line'); ctx.lineWidth = 1; ctx.beginPath();
+        for (let x = xs; x <= Smax; x += xs) { ctx.moveTo(v.X(x), 0); ctx.lineTo(v.X(x), ih); }
+        for (let y = ys; y <= Vtop; y += ys) { ctx.moveTo(0, v.Y(y)); ctx.lineTo(iw, v.Y(y)); }
+        ctx.stroke();
+        const curve = (g: (S: number) => number, col: string, alpha: number, width: number) => {
+          ctx.globalAlpha = alpha; ctx.strokeStyle = col; ctx.lineWidth = width; ctx.beginPath();
+          for (let i = 0; i <= 400; i++) { const S = (Smax * i) / 400; const y = g(S); i ? ctx.lineTo(v.X(S), v.Y(y)) : ctx.moveTo(v.X(S), v.Y(y)); }
+          ctx.stroke(); ctx.globalAlpha = 1;
+        };
+        const hline = (y: number, col: string, label: string, left = false) => {
+          ctx.strokeStyle = col; ctx.setLineDash([6, 5]); ctx.lineWidth = 1.3; ctx.beginPath(); ctx.moveTo(0, v.Y(y)); ctx.lineTo(iw, v.Y(y)); ctx.stroke(); ctx.setLineDash([]);
+          ctx.fillStyle = col; ctx.font = '11px system-ui'; ctx.textAlign = left ? 'left' : 'right'; ctx.textBaseline = 'bottom'; ctx.fillText(label, left ? iw * 0.45 : iw - 4, v.Y(y) - 2);
+        };
+        if (inhib) { curve((S) => rate(S, V, K, n, 1, 1), muted, 0.45, 2); hline(V, muted, 'Vmax (no inhibitor)', true); }
+        hline(Vapp, warn, inhib ? 'apparent Vmax' : 'Vmax');
+        hline(Vapp / 2, warn, inhib ? 'apparent Vmax / 2' : 'Vmax / 2');
+        if (Kapp <= Smax) {
+          ctx.strokeStyle = good; ctx.setLineDash([6, 5]); ctx.lineWidth = 1.3; ctx.beginPath(); ctx.moveTo(v.X(Kapp), ih); ctx.lineTo(v.X(Kapp), v.Y(Vapp / 2)); ctx.stroke(); ctx.setLineDash([]);
+          ctx.fillStyle = good; ctx.font = '11px system-ui'; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
+          ctx.fillText((n === 1 ? 'Km' : 'K0.5') + (inhib ? ' (apparent)' : ''), v.X(Kapp) + 4, ih - 4);
+        }
+        curve((S) => rate(S, V, K, n, a, a2), accent, 1, 2.6);
+        ctx.fillStyle = accent; ctx.beginPath(); ctx.arc(v.X(Kapp), v.Y(Vapp / 2), 4.5, 0, 7); if (Kapp <= Smax) ctx.fill();
+        ctx.restore();
+        ctx.fillStyle = muted; ctx.font = '11px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+        for (let x = 0; x <= Smax + 1e-9; x += xs) ctx.fillText(tf(x), pad.l + v.X(x), pad.t + ih + 4);
+        ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+        for (let y = 0; y <= Vtop + 1e-9; y += ys) ctx.fillText(tf(y), pad.l - 5, pad.t + v.Y(y));
+        ctx.fillStyle = text; ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillText('rate v against substrate [S]', pad.l + 6, pad.t + 4);
+      }
+
+      // Lineweaver-Burk
+      {
+        const narrow = (cLB.clientWidth || 600) < 520;
+        const { ctx, w, h } = setupCanvas(cLB, narrow ? 0.66 : 0.42);
+        ctx.clearRect(0, 0, w, h);
+        const iw = w - pad.l - pad.r, ih = h - pad.t - pad.b;
+        const levels = inhib ? [0, I / 2, I] : [0];
+        const lines = levels.map((Ii) => { const [b, b2] = factors(type, Ii, Ki, Ki2); return { V: V / b2, K: K * (b / b2) ** (1 / n), b, b2 }; });
+        const x0 = -1.6 / K, x1 = 4 / K;
+        const inv = (x: number, L: { b: number; b2: number }) => (n === 1 ? ((L.b * K) / V) * x + L.b2 / V : x > 0 ? (L.b * K ** n * x ** n + L.b2) / V : NaN);
+        const ytop = 1.1 * Math.max(...lines.map((L) => inv(x1, L)));
+        const y0 = -0.3 * ytop;
+        const v = view(iw, ih, x0, x1, y0, ytop);
+        ctx.save(); ctx.translate(pad.l, pad.t);
+        axes(ctx, v, iw, ih, x0, x1, y0, ytop, Infinity);
+        const cols = [muted, warn, accent];
+        lines.forEach((L, idx) => {
+          const col = inhib ? cols[idx] : accent;
+          ctx.strokeStyle = col; ctx.lineWidth = idx === lines.length - 1 ? 2.5 : 1.8; ctx.beginPath(); let pen = false;
+          for (let i = 0; i <= 300; i++) { const x = x0 + ((x1 - x0) * i) / 300; const y = inv(x, L); if (!isFinite(y)) { pen = false; continue; } pen ? ctx.lineTo(v.X(x), v.Y(y)) : ctx.moveTo(v.X(x), v.Y(y)); pen = true; }
+          ctx.stroke();
+          ctx.fillStyle = col;
+          for (const m of [0.5, 1, 2, 4]) { const x = m / K; if (x <= x1) { ctx.beginPath(); ctx.arc(v.X(x), v.Y(inv(x, L)), 3.2, 0, 7); ctx.fill(); } }
+        });
+        ctx.restore();
+        ctx.font = '11px system-ui'; ctx.textBaseline = 'top'; ctx.textAlign = 'left';
+        ctx.fillStyle = text; ctx.fillText(n === 1 ? 'Lineweaver–Burk: 1/v against 1/[S]' : 'Lineweaver–Burk (curved, because n ≠ 1)', pad.l + 6, pad.t + 4);
+        if (inhib) {
+          ['[I] = 0', '[I]/2', '[I]'].forEach((s, i) => { ctx.fillStyle = cols[i]; ctx.fillText(s, pad.l + 6 + i * 58, pad.t + 20); });
+        }
+        ctx.fillStyle = muted; ctx.textAlign = 'center';
+        ctx.fillText('0', pad.l + v.X(0), pad.t + ih + 4);
+        ctx.fillText('1/Km = ' + fmt(1 / K), pad.l + v.X(1 / K), pad.t + ih + 4);
+        ctx.fillText('−1/Km', pad.l + v.X(-1 / K), pad.t + ih + 4);
+        ctx.strokeStyle = muted; ctx.beginPath();
+        for (const x of [-1 / K, 1 / K]) { ctx.moveTo(pad.l + v.X(x), pad.t + ih - 4); ctx.lineTo(pad.l + v.X(x), pad.t + ih); }
+        ctx.stroke();
+      }
+
+      const out = [
+        `apparent Vmax = ${fmt(Vapp)}   apparent ${n === 1 ? 'Km' : 'K0.5'} = ${fmt(Kapp)}   (α = ${a.toFixed(2)}, α′ = ${a2.toFixed(2)})`,
+        `v at [S] = ${fmt(K)} (the uninhibited K): ${fmt(rate(K, V, K, n, a, a2))}  vs  ${fmt(V / 2)} without inhibitor`,
+      ];
+      root.querySelector('[data-readout]')!.replaceChildren(...out.map((t) => { const d = document.createElement('div'); d.textContent = t; return d; }));
+    }
+    root.querySelectorAll('input, select').forEach((el) => el.addEventListener('input', draw));
+    onResize(cMM, draw);
+  }
+</script>

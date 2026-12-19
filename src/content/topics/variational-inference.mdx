@@ -214,6 +214,10 @@ and cycling through these updates (coordinate ascent VI, CAVI) increases the ELB
 
 **Reverse KL is mode-seeking.** $\operatorname{KL}(q \Vert p) = \mathbb{E}_q[\log q - \log p]$ is an expectation under $q$: putting mass where $p$ is near zero is heavily penalized, while ignoring a region where $p$ has mass costs little. So VI approximations tend to be too narrow and may pick a single mode.
 
+Compare the two directions of KL on a two-mode target below.
+
+<Demo name="vi-kl" />
+
 ### Optimizing with gradients: the reparameterization trick
 
 With a flexible family $q_\phi$ we do stochastic gradient ascent on $\mathcal L(\phi)$. The difficulty is that $\phi$ appears in the *distribution* we take the expectation over. For a Gaussian, move the randomness into a fixed noise variable:

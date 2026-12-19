@@ -1,0 +1,131 @@
+<div class="demo" data-demo="attention-heatmap">
+  <div class="demo-title">🔦 Attention weights</div>
+  <div class="muted small">Each token has a 2-D key (dots) and a query. Move the chosen token's query q (drag on the plane or use the sliders) and watch the scores q·k/√d, the softmax weights, and the full attention matrix below respond. Here the values equal the keys, so the output ◆ is the weighted average of the key dots.</div>
+  <canvas data-main></canvas>
+  <canvas data-heat class="ah-heat"></canvas>
+  <div class="controls">
+    <label><span class="lbl">Query token</span><select data-qi></select></label>
+    <label><span class="lbl">q₁ = <span data-o="qx"></span></span><input type="range" min="-3" max="3" step="0.05" data-qx /></label>
+    <label><span class="lbl">q₂ = <span data-o="qy"></span></span><input type="range" min="-3" max="3" step="0.05" data-qy /></label>
+    <label><span class="lbl">Temperature T = <span data-o="t"></span></span><input type="range" min="-1" max="1" step="0.02" value="0" data-t /></label>
+    <label><span class="lbl">Mask</span><span class="row"><input type="checkbox" data-causal /> causal</span></label>
+  </div>
+  <div class="readout" data-readout></div>
+</div>
+<style>
+  .ah-heat { margin-top: 0.5rem; }
+</style>
+<script>
+  import { setupCanvas, view, css, onResize } from '../../scripts/canvas';
+  const TOK = ['the', 'cat', 'sat', 'on', 'the', 'mat'];
+  const KEYS: [number, number][] = [[-0.2, -1.5], [1.7, 1.1], [-0.6, 1.7], [-1.6, -0.2], [1.1, -0.8], [1.6, 0.1]];
+  const Q0: [number, number][] = [[0.2, -1], [-0.4, 1.4], [1.6, 0.6], [0.4, -1.2], [1.2, 0.5], [-0.6, 1.2]];
+  const D = 2;
+  function weights(q: [number, number], i: number, T: number, causal: boolean) {
+    const s = KEYS.map((k) => (q[0] * k[0] + q[1] * k[1]) / Math.sqrt(D));
+    const z = s.map((v, j) => (causal && j > i ? -Infinity : v / T));
+    const m = Math.max(...z); const e = z.map((v) => Math.exp(v - m)); const S = e.reduce((a, b) => a + b, 0);
+    return { s, w: e.map((v) => v / S) };
+  }
+  for (const root of document.querySelectorAll<HTMLElement>('[data-demo="attention-heatmap"]')) {
+    const c = root.querySelector<HTMLCanvasElement>('[data-main]')!, ch = root.querySelector<HTMLCanvasElement>('[data-heat]')!;
+    const qiIn = root.querySelector<HTMLSelectElement>('[data-qi]')!, qx = root.querySelector<HTMLInputElement>('[data-qx]')!, qy = root.querySelector<HTMLInputElement>('[data-qy]')!;
+    const tIn = root.querySelector<HTMLInputElement>('[data-t]')!, cIn = root.querySelector<HTMLInputElement>('[data-causal]')!;
+    TOK.forEach((t, i) => { const o = document.createElement('option'); o.value = String(i); o.textContent = `${i + 1}: "${t}"`; qiIn.appendChild(o); });
+    qiIn.value = '1';
+    const Q = Q0.map((q) => [...q] as [number, number]);
+    let plane = { x: 0, y: 0, s: 1 }; let dragging = false;
+    const syncSliders = () => { const i = Number(qiIn.value); qx.value = String(Q[i][0]); qy.value = String(Q[i][1]); };
+    function draw() {
+      const i = Number(qiIn.value), T = 10 ** Number(tIn.value), causal = cIn.checked;
+      root.querySelector('[data-o="qx"]')!.textContent = Q[i][0].toFixed(2);
+      root.querySelector('[data-o="qy"]')!.textContent = Q[i][1].toFixed(2);
+      root.querySelector('[data-o="t"]')!.textContent = T.toFixed(2);
+      const { s, w } = weights(Q[i], i, T, causal);
+      const narrow = (c.clientWidth || 600) < 560;
+      let { ctx, w: W, h: H } = setupCanvas(c, narrow ? 1.45 : 0.5);
+      ctx.clearRect(0, 0, W, H);
+      const cols = [css('--t-core'), css('--t-next'), css('--t-foundations'), css('--t-bio'), css('--warn'), css('--accent')];
+      // plane
+      const ps = narrow ? Math.min(W, H * 0.55) - 10 : Math.min(W * 0.48, H) - 10;
+      plane = { x: narrow ? (W - ps) / 2 : 5, y: 5, s: ps };
+      const v = view(ps, ps, -3.2, 3.2, -3.2, 3.2);
+      const PX = (x: number) => plane.x + v.X(x), PY = (y: number) => plane.y + v.Y(y);
+      ctx.strokeStyle = css('--line'); ctx.lineWidth = 1; ctx.beginPath();
+      for (let t = -3; t <= 3; t++) { ctx.moveTo(PX(t), PY(-3.2)); ctx.lineTo(PX(t), PY(3.2)); ctx.moveTo(PX(-3.2), PY(t)); ctx.lineTo(PX(3.2), PY(t)); }
+      ctx.stroke(); ctx.strokeStyle = css('--muted'); ctx.beginPath(); ctx.moveTo(PX(-3.2), PY(0)); ctx.lineTo(PX(3.2), PY(0)); ctx.moveTo(PX(0), PY(-3.2)); ctx.lineTo(PX(0), PY(3.2)); ctx.stroke();
+      KEYS.forEach((k, j) => {
+        const masked = causal && j > i;
+        ctx.globalAlpha = masked ? 0.25 : 1;
+        ctx.fillStyle = cols[j]; ctx.beginPath(); ctx.arc(PX(k[0]), PY(k[1]), 5 + 14 * Math.sqrt(w[j]), 0, 7); ctx.fill();
+        ctx.fillStyle = css('--text'); ctx.font = '12px system-ui'; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
+        ctx.fillText(`k${j + 1} "${TOK[j]}"`, PX(k[0]) + 9, PY(k[1]) - 6); ctx.globalAlpha = 1;
+      });
+      const out = KEYS.reduce((acc, k, j) => [acc[0] + w[j] * k[0], acc[1] + w[j] * k[1]], [0, 0]);
+      ctx.fillStyle = css('--text'); ctx.save(); ctx.translate(PX(out[0]), PY(out[1])); ctx.rotate(Math.PI / 4); ctx.fillRect(-5, -5, 10, 10); ctx.restore();
+      // query arrow
+      const [qa, qb] = Q[i]; ctx.strokeStyle = css('--bad'); ctx.fillStyle = css('--bad'); ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(PX(0), PY(0)); ctx.lineTo(PX(qa), PY(qb)); ctx.stroke();
+      const ang = Math.atan2(PY(qb) - PY(0), PX(qa) - PX(0));
+      ctx.beginPath(); ctx.moveTo(PX(qa), PY(qb)); ctx.lineTo(PX(qa) - 11 * Math.cos(ang - 0.4), PY(qb) - 11 * Math.sin(ang - 0.4)); ctx.lineTo(PX(qa) - 11 * Math.cos(ang + 0.4), PY(qb) - 11 * Math.sin(ang + 0.4)); ctx.fill();
+      ctx.font = 'bold 13px system-ui'; ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillText(`q${i + 1}`, PX(qa) + 6, PY(qb) + 4);
+      // bars for the chosen query
+      const bx = narrow ? 34 : plane.x + ps + 46, by = narrow ? plane.y + ps + 44 : 44, bw = narrow ? W - 44 : W - bx - 10, bh = narrow ? H - by - 40 : H - 80;
+      ctx.fillStyle = css('--text'); ctx.font = '12px system-ui'; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
+      ctx.fillText(`weights for query ${i + 1} ("${TOK[i]}") = softmax(q·k/(√${D}·T))`, bx - 24, by - 8);
+      const base = by + bh, gw = bw / TOK.length;
+      ctx.strokeStyle = css('--line'); ctx.lineWidth = 1; ctx.beginPath();
+      for (const t of [0, 0.5, 1]) { ctx.moveTo(bx, base - t * bh); ctx.lineTo(bx + bw, base - t * bh); } ctx.stroke();
+      ctx.fillStyle = css('--muted'); ctx.font = '10px system-ui'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+      for (const t of [0, 0.5, 1]) ctx.fillText(String(t), bx - 4, base - t * bh);
+      TOK.forEach((tok, j) => {
+        const x0 = bx + j * gw + gw * 0.15, bwi = gw * 0.7; const masked = causal && j > i;
+        ctx.textAlign = 'center';
+        if (masked) { ctx.strokeStyle = css('--muted'); ctx.setLineDash([3, 3]); ctx.strokeRect(x0, base - bh * 0.15, bwi, bh * 0.15); ctx.setLineDash([]); ctx.fillStyle = css('--muted'); ctx.font = '10px system-ui'; ctx.textBaseline = 'bottom'; ctx.fillText('masked', x0 + bwi / 2, base - bh * 0.15 - 2); }
+        else { ctx.fillStyle = cols[j]; ctx.fillRect(x0, base - w[j] * bh, bwi, w[j] * bh); ctx.fillStyle = css('--text'); ctx.font = '11px system-ui'; ctx.textBaseline = 'bottom'; ctx.fillText(w[j].toFixed(2), x0 + bwi / 2, base - w[j] * bh - 2); }
+        ctx.fillStyle = css('--text'); ctx.font = '11px system-ui'; ctx.textBaseline = 'top'; ctx.fillText(tok, x0 + bwi / 2, base + 4);
+        ctx.fillStyle = css('--muted'); ctx.font = '10px system-ui'; ctx.fillText(masked ? '−∞' : s[j].toFixed(2), x0 + bwi / 2, base + 18);
+      });
+      // heatmap of the full attention matrix
+      ({ ctx, w: W, h: H } = setupCanvas(ch, narrow ? 0.62 : 0.3));
+      ctx.clearRect(0, 0, W, H);
+      const lab = 44, top = 34, cell = Math.min((W - lab - 10) / TOK.length, (H - top - 8) / TOK.length), hx = lab + (W - lab - 10 - cell * TOK.length) / 2;
+      ctx.fillStyle = css('--text'); ctx.font = '12px system-ui'; ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillText('attention matrix A (row = query, column = key)', 6, 4);
+      const acc = css('--accent');
+      for (let r = 0; r < TOK.length; r++) {
+        const wr = weights(Q[r], r, T, causal).w;
+        for (let cc = 0; cc < TOK.length; cc++) {
+          const x = hx + cc * cell, y = top + r * cell;
+          ctx.fillStyle = css('--card'); ctx.fillRect(x, y, cell - 1, cell - 1);
+          ctx.fillStyle = acc; ctx.globalAlpha = wr[cc]; ctx.fillRect(x, y, cell - 1, cell - 1); ctx.globalAlpha = 1;
+          if (cell > 26) { ctx.fillStyle = wr[cc] > 0.55 ? css('--card') : css('--text'); ctx.font = '10px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(causal && cc > r ? '·' : wr[cc].toFixed(2), x + cell / 2, y + cell / 2); }
+        }
+        ctx.fillStyle = r === i ? css('--bad') : css('--muted'); ctx.font = r === i ? 'bold 11px system-ui' : '11px system-ui'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.fillText(TOK[r], hx - 6, top + r * cell + cell / 2);
+      }
+      ctx.strokeStyle = css('--bad'); ctx.lineWidth = 2; ctx.strokeRect(hx - 1, top + i * cell - 1, cell * TOK.length + 1, cell + 1);
+      const H_ = -w.reduce((a, p) => a + (p > 0 ? p * Math.log(p) : 0), 0);
+      root.querySelector('[data-readout]')!.innerHTML = [
+        `scores q·k/√d = [${s.map((x, j) => (causal && j > i ? '−∞' : x.toFixed(2))).join(', ')}]`,
+        `weights = [${w.map((x) => x.toFixed(3)).join(', ')}]  ·  sum = ${w.reduce((a, b) => a + b, 0).toFixed(3)}  ·  entropy = ${H_.toFixed(2)} nats (max ln ${causal ? i + 1 : TOK.length} = ${Math.log(causal ? i + 1 : TOK.length).toFixed(2)})`,
+        `output = Σⱼ wⱼ vⱼ = (${out[0].toFixed(2)}, ${out[1].toFixed(2)})`,
+      ].map((x) => `<div>${x}</div>`).join('');
+    }
+    const fromPointer = (e: PointerEvent) => {
+      const r = c.getBoundingClientRect(); const px = e.clientX - r.left - plane.x, py = e.clientY - r.top - plane.y;
+      const v = view(plane.s, plane.s, -3.2, 3.2, -3.2, 3.2);
+      return [Math.max(-3, Math.min(3, v.invX(px))), Math.max(-3, Math.min(3, v.invY(py)))] as [number, number];
+    };
+    c.addEventListener('pointerdown', (e) => {
+      const r = c.getBoundingClientRect(); const px = e.clientX - r.left - plane.x, py = e.clientY - r.top - plane.y;
+      if (px < 0 || py < 0 || px > plane.s || py > plane.s) return;
+      dragging = true; c.setPointerCapture(e.pointerId); Q[Number(qiIn.value)] = fromPointer(e); syncSliders(); draw();
+    });
+    c.addEventListener('pointermove', (e) => { if (!dragging) return; Q[Number(qiIn.value)] = fromPointer(e); syncSliders(); draw(); });
+    const up = () => (dragging = false); c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
+    [qx, qy].forEach((el) => el.addEventListener('input', () => { Q[Number(qiIn.value)] = [Number(qx.value), Number(qy.value)]; draw(); }));
+    qiIn.addEventListener('change', () => { syncSliders(); draw(); });
+    tIn.addEventListener('input', draw); cIn.addEventListener('change', draw);
+    syncSliders();
+    onResize(c, draw);
+  }
+</script>

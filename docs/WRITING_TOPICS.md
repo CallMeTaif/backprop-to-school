@@ -26,7 +26,7 @@ It must report **0 errors**. Aim for 0 warnings.
 ```yaml
 ---
 title: 'Human Title'                 # no LaTeX in titles
-tier: foundations | core | next
+tier: foundations | core | next | bio
 area: 'Linear Algebra'               # see the area list below
 order: 14                            # 1-based index in TOPIC_SLUGS
 summary: 'One sentence, shown under the title and on cards.'
@@ -83,6 +83,9 @@ exercises:                           # 1–2 Python/NumPy exercises
 Foundations: `Algebra`, `Trigonometry`, `Sequences & Series`, `Discrete Math`, `Calculus`.
 Core: `Linear Algebra`, `Multivariable Calculus`, `Probability`, `Statistics`, `Optimization`, `Information Theory`.
 Next: `Linear Algebra`, `Multivariable Calculus`, `Numerical Methods`, `Signal Processing`, `Machine Learning Theory`, `Graphs & Networks`, `Probability`, `Reinforcement Learning`, `Deep Learning`.
+Bio & BioAI: `Sequence Analysis`, `Evolution & Genetics`, `Systems Biology`, `Biostatistics`, `BioAI`.
+
+In Bio & BioAI topics, name section 4 `## Where it shows up in BioAI`. It uses `<MLConnection title="Where this shows up in BioAI">` and covers real bioinformatics tools and BioAI models.
 
 ### Code exercise rules
 

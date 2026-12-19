@@ -1,0 +1,501 @@
+---
+title: 'Phylogenetics & Molecular Evolution'
+tier: bio
+area: 'Evolution & Genetics'
+order: 47
+summary: 'Substitution models as continuous-time Markov chains, evolutionary distances, and how trees are built from sequences by distance methods and by maximum likelihood with Felsenstein''s pruning algorithm.'
+minutes: 55
+prerequisites: [eigenvalues-and-eigenvectors, markov-chains-and-sampling, mle-and-map]
+origins:
+  - term: 'Phylogeny'
+    era: '1866'
+    name: 'Coined as *Phylogenie* by the German zoologist Ernst Haeckel (1834–1919), from the Greek *phylon*, "tribe" or "race", and *genesis* or *-geneia*, "origin": the origin and branching history of a group of organisms.'
+    story: 'Haeckel introduced the word in his *Generelle Morphologie der Organismen* (1866), a few years after Darwin''s *On the Origin of Species* (1859), whose only figure is a branching diagram of descent. Haeckel went on to draw many elaborate "trees of life". For a century such trees were built from anatomy and fossils; using molecular sequences for the same job is what this page is about.'
+  - term: 'Molecular clock'
+    era: '1962–1965'
+    name: 'A metaphor: if substitutions accumulate at a roughly steady rate, the number of differences between two sequences ticks like a clock since their common ancestor.'
+    story: 'Emile Zuckerkandl and Linus Pauling compared hemoglobin protein sequences across species in the early 1960s and noticed that the number of amino acid differences grew roughly in proportion to the time since the species split, as estimated from fossils. They used the phrase "molecular evolutionary clock" in a 1965 paper. Strict clocks are now known to be violated often, which is why modern software fits "relaxed" clocks whose rate varies across branches.'
+  - term: 'Jukes–Cantor model'
+    era: '1969'
+    name: 'Named after the American biochemist Thomas H. Jukes (1906–1999) and the molecular biologist Charles R. Cantor (born 1942).'
+    story: 'In a 1969 book chapter on the evolution of protein molecules, Jukes and Cantor used the simplest possible model of DNA change: every base is replaced by each of the other three at the same rate. Its correction formula $d = -\tfrac34 \ln(1 - \tfrac43 p)$, which turns an observed proportion of differences into an estimated number of substitutions, is still the first distance correction everyone learns.'
+  - term: 'Felsenstein''s pruning algorithm'
+    era: '1973; 1981'
+    name: 'Named after the American geneticist Joseph Felsenstein (born 1942). "Pruning" describes how the computation works its way up from the leaves, folding each finished subtree into a single vector at its parent.'
+    story: 'Felsenstein described the recursion for likelihoods on trees in the early 1970s, and his 1981 paper "Evolutionary trees from DNA sequences: a maximum likelihood approach" made maximum likelihood inference from DNA practical. It is an instance of dynamic programming, and in modern language the sum-product algorithm on a tree-shaped graphical model.'
+  - term: 'Neighbor-joining'
+    era: '1987'
+    name: 'Named for what it does: at each step it joins a pair of taxa that are "neighbors", meaning they form a cherry (two leaves attached to the same internal node) in the tree.'
+    story: 'Naruya Saitou and Masatoshi Nei published the method in 1987. It needs only a distance matrix, runs in polynomial time, and, unlike the older UPGMA clustering of Sokal and Michener (1958), does not assume that all lineages evolve at the same rate. It is still the default quick tree in many tools and a common starting tree for likelihood searches.'
+realLife:
+  - icon: '🦠'
+    title: 'Tracking flu and COVID variants'
+    text: 'Public health labs sequence virus genomes from patients and place them on a phylogenetic tree, so new lineages show up as fresh branches within weeks. Influenza vaccine strain choices are informed by trees of the hemagglutinin gene, and the Nextstrain project published continuously updated SARS-CoV-2 trees throughout the pandemic.'
+  - icon: '🐟'
+    title: 'Is that really red snapper?'
+    text: 'DNA barcoding identifies a species from a short gene fragment, about 650 bases of the mitochondrial COI gene in animals. Surveys of fish sold in shops and restaurants have repeatedly found mislabeled species; the barcoding tradition compares sequences using Kimura 2-parameter distances, the model on this page.'
+  - icon: '⚖️'
+    title: 'Evidence in court'
+    text: 'When the source of an HIV infection is disputed, investigators can sequence the virus from the people involved and ask whether their viruses form a tight cluster on a tree built together with unrelated local samples. Such analyses have been presented as evidence in criminal cases since the late 1990s, with the caveat that a tree can show close relatedness but cannot by itself prove who infected whom.'
+  - icon: '🥗'
+    title: 'Linking a food poisoning outbreak to its source'
+    text: 'Agencies sequence the genomes of *Salmonella* or *Listeria* from sick patients and from food factories. Isolates that differ at only a handful of positions and sit together on the tree point to a common source, which lets investigators recall the right product.'
+flashcards:
+  - front: 'Rate matrix $Q$ of a continuous-time Markov chain'
+    back: 'Off-diagonal $Q_{ij} \ge 0$ is the rate of jumping $i \to j$; each row sums to $0$, so $Q_{ii} = -\sum_{j \ne i} Q_{ij}$. Transition probabilities over time $t$ are $P(t) = e^{Qt}$.'
+  - front: 'How to compute $e^{Qt}$'
+    back: 'Diagonalize: $Q = U \Lambda U^{-1}$ gives $e^{Qt} = U e^{\Lambda t} U^{-1}$, with $e^{\Lambda t} = \operatorname{diag}(e^{\lambda_i t})$. One eigenvalue is $0$ (the stationary part), the rest are negative.'
+  - front: 'Jukes–Cantor $P_{\text{same}}(t)$, with rate $\alpha$ to each other base'
+    back: '$P_{\text{same}}(t) = \tfrac14 + \tfrac34 e^{-4\alpha t}$. The expected number of substitutions per site is $d = 3\alpha t$.'
+  - front: 'Jukes–Cantor distance from the proportion $p$ of differing sites'
+    back: '$d = -\tfrac34 \ln\!\big(1 - \tfrac43 p\big)$. Always at least $p$; undefined once $p \ge \tfrac34$ (saturation).'
+  - front: 'Kimura 2-parameter distance'
+    back: '$d = -\tfrac12 \ln(1 - 2P - Q) - \tfrac14 \ln(1 - 2Q)$, where $P$ is the proportion of transition differences and $Q$ of transversion differences.'
+  - front: 'Number of unrooted binary trees on $n$ labeled leaves'
+    back: '$(2n-5)!! = 1 \cdot 3 \cdot 5 \cdots (2n-5)$. Rooted: $(2n-3)!!$. Already $2{,}027{,}025$ unrooted trees for $n = 10$.'
+  - front: 'Felsenstein''s pruning recursion'
+    back: '$L_k(x) = \prod_{c} \sum_y P_{xy}(t_c)\, L_c(y)$ over the children $c$ of node $k$; site likelihood $= \sum_x \pi_x L_{\text{root}}(x)$. Cost $O(n s^2)$ per site.'
+  - front: 'UPGMA versus neighbor-joining'
+    back: 'UPGMA always merges the closest pair and assumes a molecular clock (an ultrametric tree). Neighbor-joining corrects for each taxon''s total distance, so it recovers any additive tree even when rates differ between lineages.'
+  - front: 'Bootstrap support of a clade'
+    back: 'Resample alignment columns with replacement, rebuild the tree many times, and report the percentage of trees containing the clade. It measures stability under resampling, not the probability that the clade is true.'
+quiz:
+  - q: 'Under the Jukes–Cantor model, what does the probability that two sequences differ at a site approach as the divergence time grows without bound?'
+    choices: ['$1/2$', '$3/4$', '$1$', '$1/4$']
+    answer: 1
+    explain: 'Both sequences forget their ancestor and become independent uniform draws from four bases, so they match with probability $1/4$ and differ with probability $3/4$. That is why $p$ near $3/4$ carries almost no information about distance.'
+  - q: 'Two aligned sequences differ at 30% of their sites. What is the Jukes–Cantor distance in expected substitutions per site? (3 decimals)'
+    numeric: 0.383
+    tol: 0.001
+    explain: '$d = -\tfrac34 \ln(1 - \tfrac43 \cdot 0.3) = -\tfrac34 \ln(0.6) \approx 0.383$. The correction adds about $0.083$ substitutions per site that were hidden by multiple hits.'
+  - q: 'How many distinct unrooted binary trees are there for 6 labeled taxa?'
+    numeric: 105
+    explain: '$(2 \cdot 6 - 5)!! = 7!! = 1 \cdot 3 \cdot 5 \cdot 7 = 105$. Each added leaf can attach to any of the $2n - 3$ edges of the current tree.'
+  - q: 'Which tree-building method assumes a strict molecular clock?'
+    choices: ['Neighbor-joining', 'Maximum likelihood with a GTR model', 'Bayesian MCMC with a relaxed clock', 'UPGMA']
+    answer: 3
+    explain: 'UPGMA always produces an ultrametric tree (every leaf equally far from the root), which is only correct when all lineages evolve at the same rate. Neighbor-joining and unconstrained likelihood fit each branch length separately.'
+  - q: 'Under Jukes–Cantor with $\alpha t = 0.25$, what is $P_{\text{same}}(t)$? (3 decimals)'
+    numeric: 0.526
+    tol: 0.001
+    explain: '$\tfrac14 + \tfrac34 e^{-4 \cdot 0.25} = 0.25 + 0.75 e^{-1} \approx 0.526$. This corresponds to $d = 3\alpha t = 0.75$ expected substitutions per site.'
+  - q: 'For $n$ taxa and $s$ character states, what does Felsenstein''s pruning algorithm cost per site on a fixed tree?'
+    choices: ['$O(n s^2)$', '$O(s^n)$', '$O(n^2 s)$', '$O((2n-5)!!)$']
+    answer: 0
+    explain: 'Each of the $O(n)$ nodes needs one matrix–vector product $P(t)\,L_c$ per child, which costs $s^2$. Summing over all internal-state assignments by brute force would cost $O(s^{n-1})$ instead; the number of trees only matters when you search over trees.'
+  - q: 'A clade has 90% bootstrap support. What does that mean?'
+    choices: ['There is a 90% probability that the clade is real', '90% of the alignment columns support the clade', 'The clade appeared in 90% of the trees built from resampled alignments', 'The clade''s branches are 90% of the tree length']
+    answer: 2
+    explain: 'Bootstrap support is a frequency under resampling of columns. It is related to, but not the same as, the posterior probability of a clade reported by Bayesian programs like MrBayes.'
+exercises:
+  - id: jukes-cantor
+    title: 'The Jukes–Cantor model from its rate matrix'
+    prompt: 'Write `jc_rate_matrix(alpha)` returning the $4 \times 4$ Jukes–Cantor rate matrix (off-diagonals $\alpha$, rows summing to $0$), `transition_matrix(Q, t)` computing $e^{Qt}$ by eigendecomposition (`np.linalg.eig`, return a real array), and `jc_distance(s1, s2)` returning $-\tfrac34 \ln(1 - \tfrac43 p)$ for two equal-length strings, or `np.inf` if $p \ge 3/4$.'
+    starter: |
+      import numpy as np
+
+      def jc_rate_matrix(alpha):
+          # TODO: alpha off the diagonal, -3 alpha on it
+          pass
+
+      def transition_matrix(Q, t):
+          # TODO: Q = U diag(lam) U^-1  =>  e^{Qt} = U diag(e^{lam t}) U^-1
+          pass
+
+      def jc_distance(s1, s2):
+          # TODO: p = fraction of differing sites, then the JC correction
+          pass
+    solution: |
+      import numpy as np
+
+      def jc_rate_matrix(alpha):
+          return alpha * (np.ones((4, 4)) - 4 * np.eye(4))
+
+      def transition_matrix(Q, t):
+          lam, U = np.linalg.eig(Q)
+          P = U @ np.diag(np.exp(lam * t)) @ np.linalg.inv(U)
+          return np.real(P)
+
+      def jc_distance(s1, s2):
+          p = np.mean([a != b for a, b in zip(s1, s2)])
+          if p >= 0.75:
+              return np.inf
+          return -0.75 * np.log(1 - 4 * p / 3)
+    test: |
+      import numpy as np
+      Q = jc_rate_matrix(1.0)
+      assert Q.shape == (4, 4) and np.allclose(Q.sum(axis=1), 0), "rows of a rate matrix must sum to 0"
+      assert np.isclose(Q[0, 1], 1.0) and np.isclose(Q[0, 0], -3.0), "off-diagonals alpha, diagonal -3 alpha"
+      for t in [0.05, 0.25, 1.0]:
+          P = transition_matrix(Q, t)
+          assert np.allclose(P.sum(axis=1), 1), "rows of P(t) must sum to 1"
+          assert np.isclose(P[2, 2], 0.25 + 0.75 * np.exp(-4 * t)), f"P_same is wrong at t={t}"
+          assert np.isclose(P[0, 3], 0.25 - 0.25 * np.exp(-4 * t)), f"P_diff is wrong at t={t}"
+      P1 = transition_matrix(Q, 0.1)
+      assert np.allclose(P1 @ P1, transition_matrix(Q, 0.2)), "P(s)P(t) should equal P(s+t)"
+      s1 = "ACGTACGTAC" * 10
+      s2 = "ACGTACGTAA" * 5 + "ACGTACGTTT" * 5
+      assert abs(jc_distance(s1, s2) - (-0.75 * np.log(1 - 4 * 0.15 / 3))) < 1e-9, "jc_distance is wrong for p = 0.15"
+      assert jc_distance("ACGT", "ACGT") == 0, "identical sequences have distance 0"
+      assert jc_distance("AAAA", "CCCG") == np.inf, "p >= 3/4 should give inf"
+  - id: felsenstein-pruning
+    title: 'Felsenstein''s pruning algorithm'
+    prompt: 'Implement `site_likelihood(tree, site)` for one alignment column under Jukes–Cantor with a uniform root distribution. A leaf is a taxon name (a string); an internal node is a tuple of `(child, branch_length)` pairs, with branch lengths in expected substitutions per site. `site` maps taxon names to bases. Use the provided `jc_P(d)` and `leaf_vector(base)`, and recurse: a node''s partial likelihood is the elementwise product over its children of `jc_P(t) @ child_partial`.'
+    starter: |
+      import numpy as np
+
+      BASES = "ACGT"
+
+      def jc_P(d):
+          e = np.exp(-4 * d / 3)
+          P = np.full((4, 4), 0.25 - 0.25 * e)
+          np.fill_diagonal(P, 0.25 + 0.75 * e)
+          return P
+
+      def leaf_vector(base):
+          v = np.zeros(4)
+          v[BASES.index(base)] = 1.0
+          return v
+
+      def site_likelihood(tree, site):
+          # TODO: write a recursive partial(node) returning a length-4 vector,
+          # then return 0.25 * partial(tree).sum()
+          pass
+    solution: |
+      import numpy as np
+
+      BASES = "ACGT"
+
+      def jc_P(d):
+          e = np.exp(-4 * d / 3)
+          P = np.full((4, 4), 0.25 - 0.25 * e)
+          np.fill_diagonal(P, 0.25 + 0.75 * e)
+          return P
+
+      def leaf_vector(base):
+          v = np.zeros(4)
+          v[BASES.index(base)] = 1.0
+          return v
+
+      def site_likelihood(tree, site):
+          def partial(node):
+              if isinstance(node, str):
+                  return leaf_vector(site[node])
+              L = np.ones(4)
+              for child, t in node:
+                  L = L * (jc_P(t) @ partial(child))
+              return L
+          return 0.25 * partial(tree).sum()
+    test: |
+      import numpy as np, itertools
+      example = (((("A", 0.1), ("B", 0.1)), 0.1), ("C", 0.2))
+      L = site_likelihood(example, {"A": "A", "B": "A", "C": "G"})
+      assert abs(L - 0.0171509) < 1e-6, f"the worked example gives 0.0171509, got {L}"
+      tree = (((("A", 0.1), ("B", 0.2)), 0.05), ((("C", 0.3), ("D", 0.1)), 0.05))
+      site = {"A": "A", "B": "G", "C": "G", "D": "T"}
+      x = [BASES.index(site[k]) for k in "ABCD"]
+      brute = 0.0
+      for r, u, v in itertools.product(range(4), repeat=3):
+          brute += (0.25 * jc_P(0.05)[r, u] * jc_P(0.05)[r, v]
+                    * jc_P(0.1)[u, x[0]] * jc_P(0.2)[u, x[1]]
+                    * jc_P(0.3)[v, x[2]] * jc_P(0.1)[v, x[3]])
+      got = site_likelihood(tree, site)
+      assert abs(got - brute) < 1e-12, f"pruning should match the brute-force sum {brute}, got {got}"
+      rerooted = (("A", 0.1), ("B", 0.2), (((("C", 0.3), ("D", 0.1))), 0.1))
+      assert abs(site_likelihood(rerooted, site) - brute) < 1e-12, "a reversible model gives the same likelihood wherever you root (pulley principle)"
+---
+
+## The big picture
+
+Every living thing is related, and the record of those relationships is written in DNA. Two sequences that shared an ancestor recently differ at few positions; sequences whose lineages split long ago differ at many. **Phylogenetics** turns those differences into a tree: who is closest to whom, and how long each branch is.
+
+Two pieces of math do the heavy lifting. First, the way a single DNA position changes over time is modeled as a **continuous-time Markov chain** on the four bases, and its transition probabilities come from a matrix exponential, which you compute with an eigendecomposition. Second, scoring a tree means summing over every possible history at the ancestral nodes, which looks exponential but collapses to a tidy **dynamic program**. Everything else, from bootstrap support to dating the split between humans and chimpanzees, is built on these two ideas.
+
+## Recap
+
+### Substitution models are continuous-time Markov chains
+
+The discrete chains of the Markov chain topic jump once per step. DNA changes in continuous time, so instead of a transition matrix we specify **rates**. A rate matrix $Q$ has $Q_{ij} \ge 0$ for $i \ne j$ (the rate of substitutions $i \to j$) and rows summing to zero. The transition probabilities over a branch of duration $t$ satisfy $P'(t) = P(t)\,Q$ with $P(0) = I$, so
+
+$$
+P(t) = e^{Qt} = \sum_{k=0}^{\infty} \frac{(Qt)^k}{k!} .
+$$
+
+<KeyIdea title="Compute the matrix exponential with eigenvalues">
+If $Q = U \Lambda U^{-1}$, then
+
+$$
+P(t) = U\, \operatorname{diag}\!\big(e^{\lambda_1 t}, \dots, e^{\lambda_4 t}\big)\, U^{-1}.
+$$
+
+A rate matrix always has eigenvalue $0$, whose left eigenvector is the stationary distribution $\pi$; for an irreducible chain the other eigenvalues have negative real part, so $P(t) \to \mathbf{1}\pi$ as $t \to \infty$. The **Chapman–Kolmogorov** identity $P(s)\,P(t) = P(s + t)$ is just $e^{Qs}e^{Qt} = e^{Q(s+t)}$.
+</KeyIdea>
+
+Time and rate always appear together as $Qt$, so they cannot be estimated separately from sequences alone. Software therefore scales $Q$ so that the expected substitution rate $-\sum_i \pi_i Q_{ii}$ equals $1$, and branch lengths are measured in **expected substitutions per site**.
+
+Most models used in practice are **time-reversible**: $\pi_i Q_{ij} = \pi_j Q_{ji}$, which is detailed balance in continuous time. Then $\Pi^{1/2} Q\, \Pi^{-1/2}$ (with $\Pi = \operatorname{diag}(\pi)$) is symmetric, so the eigenvalues are real and a stable symmetric eigensolver can be used.
+
+### The Jukes–Cantor model
+
+**Convention for this page:** each base is replaced by each specific other base at rate $\alpha$, so the total rate of leaving a base is $3\alpha$, and a branch of duration $t$ carries $d = 3\alpha t$ expected substitutions per site. In the order A, C, G, T,
+
+$$
+Q = \begin{bmatrix} -3\alpha & \alpha & \alpha & \alpha \\ \alpha & -3\alpha & \alpha & \alpha \\ \alpha & \alpha & -3\alpha & \alpha \\ \alpha & \alpha & \alpha & -3\alpha \end{bmatrix} = \alpha\,(J - 4I),
+$$
+
+where $J$ is the all-ones matrix. The eigenvalues are $0$ (eigenvector $\mathbf 1$) and $-4\alpha$ three times, which gives
+
+$$
+P_{\text{same}}(t) = \tfrac14 + \tfrac34 e^{-4\alpha t}, \qquad P_{\text{diff}}(t) = \tfrac14 - \tfrac14 e^{-4\alpha t} \text{ for each of the 3 other bases.}
+$$
+
+Some books write the total rate as $\mu$ (so $\alpha = \mu/3$) and get $e^{-4\mu t/3}$ instead; the curve is the same, only the label of the rate differs. Written in terms of $d$, $P_{\text{same}} = \tfrac14 + \tfrac34 e^{-4d/3}$ for every convention.
+
+### From differences to distances
+
+The observed proportion of differing sites, the **p-distance**, underestimates how much change happened, because a site can change twice (A to G to A looks like no change) or change in both lineages. Two sequences separated by total branch length $d$ differ with probability $p = \tfrac34\big(1 - e^{-4d/3}\big)$. Solving for $d$:
+
+<KeyIdea title="Jukes–Cantor distance">
+$$
+d = -\frac34 \ln\!\Big(1 - \frac43\, p\Big).
+$$
+
+For small $p$, $d \approx p$; the correction grows quickly as $p$ approaches $3/4$, where $d \to \infty$ and the sequences are **saturated**: they carry no information about how far apart they are.
+</KeyIdea>
+
+Slide the branch length below and watch the observed p-distance fall further and further behind the true $d$; switch to K80 to see transitions saturate first.
+
+<Demo name="jukes-cantor" />
+
+Real DNA has far more **transitions** (A and G swapping, or C and T: purine to purine, pyrimidine to pyrimidine) than **transversions** (purine to pyrimidine and back). Motoo Kimura's **2-parameter model** (1980) gives transitions rate $a$ and each of the two possible transversions rate $b$. With $P$ and $Q$ the observed proportions of transition and transversion differences,
+
+$$
+d_{\text{K2P}} = -\tfrac12 \ln(1 - 2P - Q) - \tfrac14 \ln(1 - 2Q).
+$$
+
+Richer models add unequal base frequencies (HKY), six exchange rates (GTR, the general time-reversible model), and rate variation across sites, usually a gamma distribution ("+G"). The machinery is identical: a bigger $Q$, the same $e^{Qt}$.
+
+### Building trees from distances
+
+**UPGMA** (average-linkage clustering) repeatedly merges the closest pair and places the merge at half their distance. It produces an **ultrametric** tree, so it is only right when a molecular clock holds.
+
+**Neighbor-joining** (NJ) works with an $n \times n$ distance matrix $D$. With $R_i = \sum_k D_{ik}$, it joins the pair minimizing
+
+$$
+Q_{ij} = (n - 2)\,D_{ij} - R_i - R_j ,
+$$
+
+gives the new node $u$ branch lengths $\delta_{iu} = \tfrac12 D_{ij} + \frac{R_i - R_j}{2(n-2)}$ and $\delta_{ju} = D_{ij} - \delta_{iu}$, replaces $i, j$ by $u$ with $D_{uk} = \tfrac12 (D_{ik} + D_{jk} - D_{ij})$, and repeats. Subtracting $R_i + R_j$ stops a taxon on a long branch, which is far from everyone, from being joined last by default. If $D$ is exactly additive (the path lengths of some tree), NJ recovers that tree.
+
+### Likelihood on a tree
+
+Given a tree with branch lengths and a substitution model, the probability of one alignment column sums over all unobserved bases at the internal nodes. Assuming sites evolve independently, the log-likelihood of an alignment is the sum over its columns. **Felsenstein's pruning algorithm** computes each column bottom-up. For a leaf with observed base $b$, set $L(x) = 1$ if $x = b$ and $0$ otherwise (an ambiguous base gets $1$ for every compatible state). For an internal node $k$ with children $c$ on branches of length $t_c$,
+
+$$
+L_k(x) = \prod_{c \in \text{children}(k)} \Big( \sum_{y} P_{xy}(t_c)\, L_c(y) \Big), \qquad L_{\text{site}} = \sum_x \pi_x\, L_{\text{root}}(x).
+$$
+
+$L_k(x)$ is the probability of the data below $k$ given that $k$ is in state $x$. Maximum likelihood then optimizes branch lengths and model parameters for each candidate tree and searches over trees.
+
+### How many trees?
+
+Adding a leaf to an unrooted binary tree with $n$ leaves means attaching it to one of its $2n - 3$ edges, so the counts multiply: $1, 3, 15, 105, 945, \dots$
+
+$$
+\#\text{unrooted binary trees} = (2n - 5)!!, \qquad \#\text{rooted} = (2n - 3)!! .
+$$
+
+For $n = 10$ there are $2{,}027{,}025$ unrooted trees; for $n = 20$ about $2.2 \times 10^{20}$; for $n = 50$ about $2.8 \times 10^{74}$. Exhaustive search is hopeless beyond about a dozen taxa, so programs use heuristic moves such as nearest-neighbor interchange (NNI) and subtree pruning and regrafting (SPR), or sample trees with MCMC.
+
+### Support and time
+
+**Bootstrap support** (Felsenstein, 1985): resample the alignment columns with replacement to make a pseudo-alignment of the same length, rebuild the tree, repeat a few hundred times, and label each clade with the percentage of replicate trees that contain it. **Bayesian** programs instead report the posterior probability of each clade from an MCMC sample of trees. Support measures robustness to sampling noise in the sites; a systematic error, such as a badly misspecified model, can be reproduced in every replicate and still earn 100%.
+
+Under a **molecular clock** with rate $r$ substitutions per site per year, two species that split $T$ years ago are separated by $d = 2rT$, since **both** lineages accumulate changes. Fossil or sampling-date calibrations fix $r$, and relaxed-clock models let it vary between branches.
+
+**Facts worth memorizing**
+
+| Fact | Formula |
+|---|---|
+| Transition probabilities | $P(t) = e^{Qt} = U e^{\Lambda t} U^{-1}$ |
+| JC, same base (rate $\alpha$ per other base) | $\tfrac14 + \tfrac34 e^{-4\alpha t}$, with $d = 3\alpha t$ |
+| JC distance | $d = -\tfrac34 \ln(1 - \tfrac43 p)$ |
+| K2P distance | $-\tfrac12 \ln(1 - 2P - Q) - \tfrac14 \ln(1 - 2Q)$ |
+| NJ criterion | minimize $(n-2)D_{ij} - R_i - R_j$ |
+| Pruning cost | $O(n s^2)$ per site |
+| Unrooted / rooted trees | $(2n-5)!!$ / $(2n-3)!!$ |
+| Clock | $d = 2rT$ between two species |
+
+<Pitfall title="Phylogenetics traps">
+- **Mixing up rate conventions.** $e^{-4\alpha t}$ with $\alpha$ per other base and $e^{-4\mu t/3}$ with total rate $\mu$ are the same model. Always convert to $d$, expected substitutions per site, before comparing numbers.
+- **Forgetting the factor 2 in dating.** A distance between two living species is the sum of two branches. Dividing $d$ by $r$ instead of $2r$ doubles the age.
+- **Trusting saturated distances.** Near $p = 3/4$ a tiny change in $p$ moves $d$ enormously, so distances between very divergent sequences are mostly noise.
+- **Long-branch attraction.** Two unrelated taxa on long branches collect many parallel changes and can be wrongly grouped, especially by parsimony and by poorly fitting models. Better models and denser taxon sampling are the cure.
+</Pitfall>
+
+## Worked examples
+
+<Example title="Correcting a p-distance">
+Two aligned 100-base sequences differ at 20 sites, so $p = 0.2$. The Jukes–Cantor distance is
+
+$$
+d = -\tfrac34 \ln\!\big(1 - \tfrac43 \cdot 0.2\big) = -\tfrac34 \ln(0.7333) \approx 0.2326 .
+$$
+
+So about $23.3$ substitutions per 100 sites happened, of which about $3.3$ are invisible because they hit a site that had already changed. Check: $e^{-4d/3} = e^{-0.3102} = 0.7333$ and $\tfrac34(1 - 0.7333) = 0.2$ ✓.
+
+Now suppose 14 of the 20 differences are transitions and 6 are transversions, so $P = 0.14$ and $Q = 0.06$. Then
+
+$$
+d_{\text{K2P}} = -\tfrac12 \ln(1 - 0.28 - 0.06) - \tfrac14 \ln(1 - 0.12) = -\tfrac12 \ln 0.66 - \tfrac14 \ln 0.88 \approx 0.2397 ,
+$$
+
+slightly larger than the JC value: transitions saturate faster, so a transition-heavy pattern hides more change.
+</Example>
+
+<Example title="Neighbor-joining succeeds where UPGMA fails">
+The true unrooted tree pairs A with B and C with D; A and C have short branches of length $1$, B and D long branches of length $4$, and the internal edge has length $1$. Path lengths give
+
+| | A | B | C | D |
+|---|---|---|---|---|
+| A | 0 | 5 | 3 | 6 |
+| B | 5 | 0 | 6 | 9 |
+| C | 3 | 6 | 0 | 5 |
+| D | 6 | 9 | 5 | 0 |
+
+**UPGMA** merges the closest pair, A and C at distance $3$, which is wrong: the two slowly evolving taxa look similar simply because neither has changed much.
+
+**Neighbor-joining.** Row sums: $R = (14, 20, 14, 20)$, and $n - 2 = 2$. Then
+
+$$
+Q_{AB} = 2 \cdot 5 - 14 - 20 = -24, \quad Q_{AC} = 6 - 28 = -22, \quad Q_{AD} = 12 - 34 = -22,
+$$
+
+and similarly $Q_{BC} = Q_{BD} = -22$, $Q_{CD} = -24$. The minimum, $-24$, picks the true cherries. Joining A and B into $u$:
+
+$$
+\delta_{Au} = \tfrac52 + \tfrac{14 - 20}{4} = 1, \qquad \delta_{Bu} = 5 - 1 = 4,
+$$
+
+exactly the true branch lengths. The new distances are $D_{uC} = \tfrac12(3 + 6 - 5) = 2$ and $D_{uD} = \tfrac12(6 + 9 - 5) = 5$, and the remaining three-taxon star recovers C at $1$, D at $4$ and the internal edge at $1$.
+</Example>
+
+<Example title="Pruning one column by hand">
+Root $r$ has two children: an internal node $u$ (branch $0.1$) and leaf C (branch $0.2$); $u$ has leaves A and B (branches $0.1$ each). Lengths are in expected substitutions per site, the model is Jukes–Cantor, and the column shows A = `A`, B = `A`, C = `G`.
+
+With $P_{\text{same}}(d) = \tfrac14 + \tfrac34 e^{-4d/3}$: $P(0.1)$ has $0.9064$ on the diagonal and $0.0312$ off it; $P(0.2)$ has $0.8244$ and $0.0585$.
+
+1. **Node $u$:** $L_u(x) = P_{x,\mathtt A}(0.1)^2$, so $L_u = (0.8215,\ 0.00097,\ 0.00097,\ 0.00097)$ for (A, C, G, T).
+2. **Message from $u$ to $r$:** $P(0.1)\,L_u = (0.7447,\ 0.0266,\ 0.0266,\ 0.0266)$.
+3. **Message from C to $r$:** $P(0.2)\,e_{\mathtt G} = (0.0585,\ 0.0585,\ 0.8244,\ 0.0585)$.
+4. **Root:** elementwise product $L_r = (0.04358,\ 0.00156,\ 0.02191,\ 0.00156)$.
+5. **Site likelihood:** $\tfrac14 \sum_x L_r(x) \approx 0.01715$, a log-likelihood of $-4.066$.
+
+Brute force over the $4 \times 4 = 16$ joint states of $r$ and $u$ gives the same number. Two competing explanations dominate: the root was A and C changed (the $0.0436$ term), or the root was G and the AB lineage changed ($0.0219$). With three taxa, the alternative tree ((A,C),B) explains this column worse: its likelihood is $0.0059$.
+</Example>
+
+## Where it shows up in BioAI
+
+<MLConnection title="Where this shows up in BioAI">
+- **Maximum likelihood tree inference.** RAxML (now RAxML-NG) and IQ-TREE compute pruning likelihoods across millions of alignment columns and search tree space with NNI and SPR moves. IQ-TREE's ModelFinder picks the substitution model by AIC or BIC, a model-selection step any ML practitioner will recognize, and its ultrafast bootstrap (UFBoot) approximates bootstrap support cheaply. FastTree trades some accuracy for speed on very large alignments.
+- **Bayesian phylogenetics.** MrBayes samples trees, branch lengths and model parameters from the posterior with MCMC, and BEAST and BEAST 2 add molecular clocks and population models to produce **time-scaled** trees. These are the tools behind estimates of when a virus emerged and how fast it spread.
+- **Pruning is message passing.** The recursion is exactly the sum-product (belief propagation) algorithm on a tree-structured graphical model, with $P(t)$ as the edge potentials. Running it with automatic differentiation gives gradients with respect to branch lengths, which is how variational approaches such as variational Bayesian phylogenetic inference (VBPI) train distributions over trees.
+- **Pandemic-scale trees.** Nextstrain builds and visualizes trees of pathogen genomes for public health, and UShER places new SARS-CoV-2 genomes onto an existing tree of millions of sequences in seconds, because rebuilding from scratch is impossible at that size.
+- **Evolution as a training signal.** Protein models such as AlphaFold 2 take multiple sequence alignments of evolutionarily related proteins as input, and protein language models learn from the same evolutionary variation without explicit trees. Phylogenetic relatedness also matters for evaluation: close homologs split across train and test sets leak information, so BioAI benchmarks cluster or split sequences by similarity.
+</MLConnection>
+
+## Going deeper
+
+<DeepDive title="Deriving Jukes–Cantor from the eigendecomposition">
+Write $Q = \alpha(J - 4I)$ with $J = \mathbf 1 \mathbf 1^\top$. Because $J^2 = 4J$, the matrix $\tfrac14 J$ is the orthogonal projection onto $\mathbf 1$, with eigenvalue $1$ on $\mathbf 1$ and $0$ on the 3-dimensional complement. So $Q$ has eigenvalue $\alpha(4 - 4) = 0$ on $\mathbf 1$ and $\alpha(0 - 4) = -4\alpha$ on the complement, and
+
+$$
+Q = 0 \cdot \tfrac14 J + (-4\alpha)\big(I - \tfrac14 J\big).
+$$
+
+Applying $e^{\lambda t}$ to each eigenvalue (this is what $U e^{\Lambda t} U^{-1}$ does) gives
+
+$$
+P(t) = \tfrac14 J + e^{-4\alpha t}\big(I - \tfrac14 J\big).
+$$
+
+On the diagonal that is $\tfrac14 + \tfrac34 e^{-4\alpha t}$, off it $\tfrac14 - \tfrac14 e^{-4\alpha t}$. As $t \to \infty$ every row tends to $(\tfrac14, \tfrac14, \tfrac14, \tfrac14)$, the stationary distribution.
+
+For the distance, note that two sequences descending from a common ancestor along branches $t_1$ and $t_2$ match with probability $\sum_{x,y} \pi_x P_{xy}(t_1) P_{xy}(t_2)$. By reversibility and Chapman–Kolmogorov this equals $P_{\text{same}}(t_1 + t_2)$: the two branches act like a single branch of the total length. Setting $1 - p = \tfrac14 + \tfrac34 e^{-4d/3}$ and solving for $d$ gives the JC distance.
+</DeepDive>
+
+<DeepDive title="Why pruning works, and why the root does not matter">
+For a rooted tree with internal nodes $a_1, \dots, a_{n-1}$, the column likelihood is a sum over all $s^{n-1}$ joint internal states of a product of $\pi$ at the root and one $P_{xy}(t)$ per branch. Each factor involves only a parent and one child, so the sum can be pushed inside the product: the sum over a node's state needs only its parent's state and the already-finished sums of its own subtrees. Doing the leaves first and moving up evaluates each node's vector once, at a cost of $s^2$ per branch, which gives $O(n s^2)$ instead of $O(s^{n-1})$. This is the same distributive-law trick as the forward algorithm for HMMs, which is pruning on a chain.
+
+**Pulley principle.** For a reversible model, $\pi_x P_{xy}(t) = \pi_y P_{yx}(t)$. Take the root on a branch of total length $t_1 + t_2$ between nodes $a$ and $b$. The likelihood contains $\sum_x \pi_x P_{xa}(t_1) P_{xb}(t_2)$, and by reversibility $\pi_x P_{xa}(t_1) = \pi_a P_{ax}(t_1)$, so this is $\pi_a \sum_x P_{ax}(t_1) P_{xb}(t_2) = \pi_a P_{ab}(t_1 + t_2)$. Only the sum $t_1 + t_2$ matters, so the root can slide anywhere, including onto a node. That is why likelihood programs return **unrooted** trees; rooting needs an outgroup or a clock.
+</DeepDive>
+
+## Practice problems
+
+<Problem level="warm-up">
+How many unrooted binary trees are there for 5 taxa, and for 7? How many rooted trees for 4 taxa?
+
+<Hint>Unrooted: $(2n-5)!!$. Rooted: $(2n-3)!!$.</Hint>
+<Solution>
+For 5 taxa, $5!! = 1 \cdot 3 \cdot 5 = 15$. For 7 taxa, $9!! = 1 \cdot 3 \cdot 5 \cdot 7 \cdot 9 = 945$. Rooted with 4 taxa: $5!! = 15$, the same as unrooted with 5, since a root is like an extra leaf.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Of the differences between two sequences, the proportion of sites with a transition difference is $P = 0.10$ and with a transversion difference $Q = 0.05$. Compute the K2P distance and compare it with the JC distance computed from $p = P + Q$.
+
+<Solution>
+$d_{\text{K2P}} = -\tfrac12 \ln(1 - 0.2 - 0.05) - \tfrac14 \ln(0.9) = -\tfrac12 \ln 0.75 - \tfrac14 \ln 0.9 \approx 0.1438 + 0.0263 = 0.1702$.
+
+JC with $p = 0.15$ gives $0.1674$. K2P is a little larger because it recognizes that the frequent transitions are closer to saturation than the overall $p$ suggests.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+In the pruning example, change the base of C from `G` to `A`, so all three leaves show `A`. Recompute the site likelihood.
+
+<Hint>$L_u$ and the message $P(0.1) L_u$ do not change. Only the message from C does: now it is $P(0.2) e_{\mathtt A} = (0.8244, 0.0585, 0.0585, 0.0585)$.</Hint>
+<Solution>
+$L_r = (0.7447 \cdot 0.8244,\ 0.0266 \cdot 0.0585,\ 0.0266 \cdot 0.0585,\ 0.0266 \cdot 0.0585) \approx (0.6140,\ 0.00156,\ 0.00156,\ 0.00156)$.
+
+The site likelihood is $\tfrac14 \sum_x L_r(x) \approx 0.1547$, nine times larger than before: a constant column is easily explained by "nothing changed", which has high probability on short branches.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+The Jukes–Cantor distance between the mitochondrial genes of two species is $0.12$, and calibration suggests a rate of $10^{-9}$ substitutions per site per year in each lineage. When did they split?
+
+<Solution>
+Both lineages accumulate change since the split, so $d = 2rT$ and $T = 0.12/(2 \times 10^{-9}) = 6 \times 10^{7}$, i.e. about 60 million years ago. Forgetting the factor 2 would give 120 million years.
+</Solution>
+</Problem>
+
+<Problem level="challenge">
+Prove that the number of unrooted binary trees with $n \ge 3$ labeled leaves is $(2n - 5)!!$.
+
+<Hint>First show that such a tree has $2n - 3$ edges. Then count the ways to add leaf $n + 1$.</Hint>
+<Solution>
+An unrooted binary tree with $n$ leaves has $n - 2$ internal nodes of degree $3$. Counting edge endpoints: $2E = n + 3(n - 2) = 4n - 6$, so $E = 2n - 3$ (and $E = V - 1$ checks: $V = 2n - 2$).
+
+Every tree on $n + 1$ leaves arises in exactly one way from a tree on $n$ leaves by inserting leaf $n + 1$ on one of its edges: removing leaf $n + 1$ and smoothing out the degree-2 node it leaves behind recovers the smaller tree and the edge. So $T(n + 1) = (2n - 3)\,T(n)$. With $T(3) = 1$,
+
+$$
+T(n) = 1 \cdot 3 \cdot 5 \cdots (2n - 5) = (2n - 5)!! .
+$$
+</Solution>
+</Problem>
+
+<Problem level="challenge">
+Show that the JC distance is the maximum likelihood estimate of $d$ when two sequences of length $m$ differ at $k$ sites.
+
+<Hint>Each site independently differs with probability $p(d) = \tfrac34(1 - e^{-4d/3})$. Maximize over $p$ first.</Hint>
+<Solution>
+The likelihood is $p^k (1 - p)^{m - k}$ (each differing site has probability $p/3$ for the specific base seen, but the factor $3^{-k}$ does not depend on $d$). As a function of $p$ it is maximized at $\hat p = k/m$, the binomial MLE. The map $d \mapsto p(d)$ is increasing from $0$ to $3/4$, so by the invariance of MLEs under reparametrization, $\hat d$ solves $p(\hat d) = k/m$:
+
+$$
+\hat d = -\tfrac34 \ln\!\big(1 - \tfrac43 \tfrac km\big).
+$$
+
+If $k/m \ge 3/4$ the likelihood increases forever in $d$ and the MLE is infinite, which is the saturation problem again.
+</Solution>
+</Problem>

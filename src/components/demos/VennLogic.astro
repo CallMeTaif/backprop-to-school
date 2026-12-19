@@ -1,0 +1,137 @@
+<div class="demo" data-demo="venn-logic">
+  <div class="demo-title">🔵 Sets and logic</div>
+  <div class="muted small">Pick an operation to shade its region. Read P as "x ∈ A", Q as "x ∈ B" and R as "x ∈ C": the shaded regions are exactly the highlighted rows of the truth table. Tap a region to find its row.</div>
+  <canvas></canvas>
+  <div class="controls">
+    <label>Sets<select data-sets>
+      <option value="2">Two sets A, B</option>
+      <option value="3">Three sets A, B, C</option>
+    </select></label>
+    <div class="vl-ops row" data-ops></div>
+  </div>
+  <div class="readout" data-readout></div>
+  <div class="vl-wrap"><table class="vl-table" data-table></table></div>
+</div>
+<style>
+  .vl-ops { grid-column: 1 / -1; gap: 0.4rem; }
+  .vl-ops :global(.btn[aria-pressed='true']) { border-color: var(--accent); color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+  .vl-wrap { overflow-x: auto; margin-top: 0.5rem; }
+  .vl-table { border-collapse: collapse; font-family: var(--mono); font-size: 0.82rem; margin: 0; }
+  .vl-table :global(th), .vl-table :global(td) { border: 1px solid var(--line); padding: 0.2rem 0.6rem; text-align: center; color: var(--muted); }
+  .vl-table :global(th) { color: var(--text); background: var(--bg-soft); }
+  .vl-table :global(tr.on td) { color: var(--text); background: color-mix(in srgb, var(--accent) 18%, transparent); }
+  .vl-table :global(tr.on td.res) { color: var(--accent); font-weight: 700; }
+  .vl-table :global(tr.hover td) { box-shadow: inset 0 2px 0 var(--warn), inset 0 -2px 0 var(--warn); }
+</style>
+<script>
+  import { setupCanvas, css, onResize } from '../../scripts/canvas';
+  type Op = { set: string; logic: string; f: (a: boolean, b: boolean, c: boolean) => boolean; three?: boolean; note?: string };
+  const OPS: Op[] = [
+    { set: 'A ∪ B', logic: 'P ∨ Q', f: (a, b) => a || b },
+    { set: 'A ∩ B', logic: 'P ∧ Q', f: (a, b) => a && b },
+    { set: 'A ∖ B', logic: 'P ∧ ¬Q', f: (a, b) => a && !b },
+    { set: 'Aᶜ', logic: '¬P', f: (a) => !a },
+    { set: 'A △ B', logic: 'P ⊕ Q', f: (a, b) => a !== b, note: 'symmetric difference: in exactly one of A, B (exclusive or)' },
+    { set: '(A ∪ B)ᶜ', logic: '¬(P ∨ Q)', f: (a, b) => !(a || b), note: 'De Morgan: same shading as Aᶜ ∩ Bᶜ' },
+    { set: 'Aᶜ ∩ Bᶜ', logic: '¬P ∧ ¬Q', f: (a, b) => !a && !b, note: 'De Morgan: same shading as (A ∪ B)ᶜ' },
+    { set: 'A ∪ B ∪ C', logic: 'P ∨ Q ∨ R', f: (a, b, c) => a || b || c, three: true },
+    { set: 'A ∩ B ∩ C', logic: 'P ∧ Q ∧ R', f: (a, b, c) => a && b && c, three: true },
+    { set: '(A ∪ B) ∩ C', logic: '(P ∨ Q) ∧ R', f: (a, b, c) => (a || b) && c, three: true, note: 'distributive: same as (A ∩ C) ∪ (B ∩ C)' },
+    { set: 'A ∪ (B ∩ C)', logic: 'P ∨ (Q ∧ R)', f: (a, b, c) => a || (b && c), three: true, note: 'distributive: same as (A ∪ B) ∩ (A ∪ C)' },
+    { set: '(A ∩ B) ∖ C', logic: 'P ∧ Q ∧ ¬R', f: (a, b, c) => a && b && !c, three: true },
+    { set: 'A △ B △ C', logic: 'P ⊕ Q ⊕ R', f: (a, b, c) => (a !== b) !== c, three: true, note: 'in an odd number of the sets' },
+  ];
+  const NAMES = ['A', 'B', 'C'];
+  for (const root of document.querySelectorAll<HTMLElement>('[data-demo="venn-logic"]')) {
+    const c = root.querySelector('canvas')!;
+    const setsSel = root.querySelector<HTMLSelectElement>('[data-sets]')!;
+    const opsBox = root.querySelector<HTMLElement>('[data-ops]')!;
+    const table = root.querySelector<HTMLTableElement>('[data-table]')!;
+    let cur = 0, hover: number | null = null;
+    let circles: { x: number; y: number; r: number }[] = [];
+    let rect = { x: 0, y: 0, w: 0, h: 0 };
+    const nSets = () => Number(setsSel.value);
+    // pattern index: bit 0 = in A, bit 1 = in B, bit 2 = in C; rows listed T..F like a textbook table
+    const rows = () => { const n = nSets(); return Array.from({ length: 2 ** n }, (_, i) => (2 ** n - 1 - i)).map((m) => { let p = 0; for (let s = 0; s < n; s++) if (m & (1 << (n - 1 - s))) p |= 1 << s; return p; }); };
+    const inSet = (p: number, s: number) => !!(p & (1 << s));
+    const evalOp = (op: Op, p: number) => op.f(inSet(p, 0), inSet(p, 1), inSet(p, 2));
+    function buildButtons() {
+      const n = nSets();
+      opsBox.innerHTML = '';
+      OPS.forEach((op, i) => {
+        if (op.three && n < 3) return;
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'btn small'; b.textContent = op.set; b.setAttribute('aria-pressed', String(i === cur));
+        b.addEventListener('click', () => { cur = i; opsBox.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', 'false')); b.setAttribute('aria-pressed', 'true'); draw(); });
+        opsBox.appendChild(b);
+      });
+    }
+    function regionPath(ctx: CanvasRenderingContext2D, p: number) {
+      ctx.save();
+      ctx.beginPath(); ctx.rect(rect.x, rect.y, rect.w, rect.h); ctx.clip();
+      circles.forEach((C, s) => {
+        ctx.beginPath();
+        if (inSet(p, s)) ctx.arc(C.x, C.y, C.r, 0, 7);
+        else { ctx.rect(rect.x, rect.y, rect.w, rect.h); ctx.arc(C.x, C.y, C.r, 0, 7); }
+        ctx.clip(inSet(p, s) ? 'nonzero' : 'evenodd');
+      });
+    }
+    function draw() {
+      const n = nSets(); const op = OPS[cur];
+      const { ctx, w, h } = setupCanvas(c, n === 3 ? 0.62 : 0.5);
+      ctx.clearRect(0, 0, w, h);
+      rect = { x: 8, y: 8, w: w - 16, h: h - 16 };
+      const cx = w / 2, cy = h / 2;
+      if (n === 2) { const r = Math.min(h * 0.36, w * 0.22), d = r * 0.62; circles = [{ x: cx - d, y: cy, r }, { x: cx + d, y: cy, r }]; }
+      else { const r = Math.min(h * 0.27, w * 0.2), d = r * 0.62; circles = [{ x: cx - d, y: cy - d * 0.5, r }, { x: cx + d, y: cy - d * 0.5, r }, { x: cx, y: cy + d * 0.85, r }]; }
+      const accent = css('--accent');
+      for (let p = 0; p < 2 ** n; p++) {
+        const on = evalOp(op, p);
+        if (!on && hover !== p) continue;
+        regionPath(ctx, p);
+        if (on) { ctx.fillStyle = accent; ctx.globalAlpha = 0.42; ctx.fillRect(0, 0, w, h); }
+        if (hover === p) {
+          ctx.globalAlpha = 1; ctx.strokeStyle = css('--warn'); ctx.lineWidth = 7;
+          circles.forEach((C) => { ctx.beginPath(); ctx.arc(C.x, C.y, C.r, 0, 7); ctx.stroke(); });
+          ctx.strokeRect(rect.x, rect.y, rect.w, rect.h);
+        }
+        ctx.restore(); ctx.globalAlpha = 1;
+      }
+      ctx.strokeStyle = css('--muted'); ctx.lineWidth = 1.5; ctx.strokeRect(rect.x, rect.y, rect.w, rect.h);
+      const cols = [css('--t-core'), css('--bad'), css('--t-foundations')];
+      ctx.font = 'bold 16px ui-sans-serif, system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      circles.forEach((C, s) => {
+        ctx.strokeStyle = cols[s]; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(C.x, C.y, C.r, 0, 7); ctx.stroke();
+        const ang = n === 2 ? (s ? -Math.PI / 4 : (-3 * Math.PI) / 4) : [(-3 * Math.PI) / 4, -Math.PI / 4, Math.PI / 2][s];
+        ctx.fillStyle = cols[s]; ctx.fillText(NAMES[s], C.x + (C.r + 12) * Math.cos(ang), C.y + (C.r + 12) * Math.sin(ang));
+      });
+      ctx.fillStyle = css('--muted'); ctx.font = 'bold 13px ui-sans-serif, system-ui'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+      ctx.fillText('U', rect.x + 8, rect.y + 6);
+      ctx.fillStyle = css('--text'); ctx.font = 'bold 15px ui-sans-serif, system-ui'; ctx.textAlign = 'right'; ctx.textBaseline = 'bottom';
+      ctx.fillText(op.set, rect.x + rect.w - 10, rect.y + rect.h - 8);
+      // truth table
+      const vars = ['P', 'Q', 'R'].slice(0, n);
+      const R = rows();
+      const count = R.filter((p) => evalOp(op, p)).length;
+      table.innerHTML = `<thead><tr>${vars.map((v) => `<th>${v}</th>`).join('')}<th>${op.logic}</th><th>x is in</th></tr></thead><tbody>` +
+        R.map((p) => {
+          const on = evalOp(op, p);
+          const where = NAMES.slice(0, n).filter((_, s) => inSet(p, s));
+          return `<tr class="${on ? 'on' : ''}${hover === p ? ' hover' : ''}">${vars.map((_, s) => `<td>${inSet(p, s) ? 'T' : 'F'}</td>`).join('')}<td class="res">${on ? 'T' : 'F'}</td><td>${where.length ? where.join(', ') + (where.length < n ? ' only' : '') : 'none (outside)'}</td></tr>`;
+        }).join('') + '</tbody>';
+      root.querySelector('[data-readout]')!.textContent = `${op.set}  ↔  ${op.logic}: true in ${count} of ${R.length} rows${op.note ? ' · ' + op.note : ''}`;
+    }
+    function patternAt(e: PointerEvent) {
+      const r = c.getBoundingClientRect(); const x = e.clientX - r.left, y = e.clientY - r.top;
+      if (x < rect.x || x > rect.x + rect.w || y < rect.y || y > rect.y + rect.h) return null;
+      let p = 0; circles.forEach((C, s) => { if (Math.hypot(x - C.x, y - C.y) <= C.r) p |= 1 << s; }); return p;
+    }
+    const setHover = (p: number | null) => { if (p !== hover) { hover = p; draw(); } };
+    c.addEventListener('pointermove', (e) => setHover(patternAt(e)));
+    c.addEventListener('pointerdown', (e) => setHover(patternAt(e)));
+    c.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') setHover(null); });
+    setsSel.addEventListener('change', () => { if (OPS[cur].three && nSets() < 3) cur = 0; hover = null; buildButtons(); draw(); });
+    buildButtons();
+    onResize(c, draw);
+  }
+</script>

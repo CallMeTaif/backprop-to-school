@@ -217,6 +217,10 @@ So $L$ is symmetric positive semidefinite, $L\mathbf 1 = 0$, and its eigenvalues
 
 The second-smallest eigenvalue $\lambda_2$ is the **algebraic connectivity**: it is positive iff the graph is connected, and a small $\lambda_2$ means the graph almost falls apart into two pieces. Its eigenvector is the **Fiedler vector**, and its signs suggest where to cut. Adding an edge adds a PSD matrix to $L$, so no eigenvalue can decrease.
 
+Delete the bridges below and watch $\lambda_2$ drop to $0$ as the graph splits; add edges and watch every eigenvalue go up or stay put.
+
+<Demo name="spectral-cut" />
+
 **Normalized Laplacians.** Degrees vary wildly in real graphs (a celebrity versus a typical user), so we often rescale:
 
 $$

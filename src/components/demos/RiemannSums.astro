@@ -1,0 +1,109 @@
+<div class="demo" data-demo="riemann-sums">
+  <div class="demo-title">📊 Riemann sums</div>
+  <div class="muted small">Chop [a, b] into n strips and add up their areas. Strips below the axis count as negative. Raise n and watch the sum close in on the exact integral, faster for midpoint and trapezoid.</div>
+  <canvas></canvas>
+  <div class="controls">
+    <label>Function f(x)<select data-f>
+      <option value="sq">x²</option>
+      <option value="sin">sin x</option>
+      <option value="exp">eˣ</option>
+      <option value="cubic">x³ − 2x</option>
+      <option value="lorentz">1 / (1 + x²)</option>
+      <option value="gauss">e^(−x²)</option>
+    </select></label>
+    <label>Method<select data-m>
+      <option value="left">Left endpoints</option>
+      <option value="right">Right endpoints</option>
+      <option value="mid">Midpoint</option>
+      <option value="trap">Trapezoid</option>
+    </select></label>
+    <label>a = <span data-o="a"></span><input type="range" min="-3" max="3" step="0.1" value="0" data-a /></label>
+    <label>b = <span data-o="b"></span><input type="range" min="-3" max="3" step="0.1" value="2" data-b /></label>
+    <label>n = <span data-o="n"></span><input type="range" min="1" max="100" step="1" value="6" data-n /></label>
+  </div>
+  <div class="readout" data-readout></div>
+</div>
+<script>
+  import { setupCanvas, view, axes, css, onResize } from '../../scripts/canvas';
+  // composite Simpson with many panels: used only where no elementary antiderivative exists (error far below display precision)
+  const simpson = (f: (x: number) => number, a: number, b: number, m = 4000) => { const h = (b - a) / m; let s = f(a) + f(b); for (let i = 1; i < m; i++) s += (i % 2 ? 4 : 2) * f(a + i * h); return (s * h) / 3; };
+  type F = { f: (x: number) => number; I: (a: number, b: number) => number; tex: string };
+  const FN: Record<string, F> = {
+    sq: { f: (x) => x * x, I: (a, b) => (b ** 3 - a ** 3) / 3, tex: 'x³/3' },
+    sin: { f: Math.sin, I: (a, b) => Math.cos(a) - Math.cos(b), tex: '−cos x' },
+    exp: { f: Math.exp, I: (a, b) => Math.exp(b) - Math.exp(a), tex: 'eˣ' },
+    cubic: { f: (x) => x ** 3 - 2 * x, I: (a, b) => (b ** 4 / 4 - b * b) - (a ** 4 / 4 - a * a), tex: 'x⁴/4 − x²' },
+    lorentz: { f: (x) => 1 / (1 + x * x), I: (a, b) => Math.atan(b) - Math.atan(a), tex: 'arctan x' },
+    gauss: { f: (x) => Math.exp(-x * x), I: (a, b) => simpson((x) => Math.exp(-x * x), a, b), tex: '(√π/2)·erf x' },
+  };
+  function rsum(f: (x: number) => number, a: number, b: number, n: number, m: string) {
+    const dx = (b - a) / n; let s = 0;
+    for (let i = 0; i < n; i++) {
+      const xl = a + i * dx, xr = xl + dx;
+      s += m === 'left' ? f(xl) : m === 'right' ? f(xr) : m === 'mid' ? f((xl + xr) / 2) : (f(xl) + f(xr)) / 2;
+    }
+    return s * dx;
+  }
+  const sig = (x: number) => (x === 0 ? '0' : Math.abs(x) < 1e-3 ? x.toExponential(2) : x.toFixed(4));
+  for (const root of document.querySelectorAll<HTMLElement>('[data-demo="riemann-sums"]')) {
+    const c = root.querySelector('canvas')!;
+    const fSel = root.querySelector<HTMLSelectElement>('[data-f]')!;
+    const mSel = root.querySelector<HTMLSelectElement>('[data-m]')!;
+    const aIn = root.querySelector<HTMLInputElement>('[data-a]')!;
+    const bIn = root.querySelector<HTMLInputElement>('[data-b]')!;
+    const nIn = root.querySelector<HTMLInputElement>('[data-n]')!;
+    function draw() {
+      const F = FN[fSel.value], m = mSel.value;
+      const a = Number(aIn.value), b = Number(bIn.value), n = Number(nIn.value);
+      root.querySelector('[data-o="a"]')!.textContent = a.toFixed(1);
+      root.querySelector('[data-o="b"]')!.textContent = b.toFixed(1);
+      root.querySelector('[data-o="n"]')!.textContent = String(n);
+      const { ctx, w, h } = setupCanvas(c, 0.55);
+      const X0 = -3.3, X1 = 3.3;
+      let lo = 0, hi = 0;
+      for (let i = 0; i <= 300; i++) { const x = a + ((b - a) * i) / 300; const y = F.f(x); lo = Math.min(lo, y); hi = Math.max(hi, y); }
+      const pad = Math.max(0.15 * (hi - lo), 0.3); const Y0 = lo - pad, Y1 = hi + pad;
+      const v = view(w, h, X0, X1, Y0, Y1);
+      ctx.clearRect(0, 0, w, h);
+      axes(ctx, v, w, h, X0, X1, Y0, Y1, 1);
+      ctx.fillStyle = css('--muted'); ctx.font = '11px ui-sans-serif, system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+      const yAx = Math.min(Math.max(v.Y(0) + 3, 2), h - 14);
+      for (let x = -3; x <= 3; x++) if (x) ctx.fillText(String(x), v.X(x), yAx);
+      const dx = (b - a) / n;
+      const pos = css('--accent'), neg = css('--bad');
+      ctx.lineWidth = 1;
+      for (let i = 0; i < n; i++) {
+        const xl = a + i * dx, xr = xl + dx;
+        let yl: number, yr: number;
+        if (m === 'trap') { yl = F.f(xl); yr = F.f(xr); }
+        else { const y = F.f(m === 'left' ? xl : m === 'right' ? xr : (xl + xr) / 2); yl = yr = y; }
+        const avg = (yl + yr) / 2;
+        const col = avg >= 0 ? pos : neg;
+        ctx.beginPath(); ctx.moveTo(v.X(xl), v.Y(0)); ctx.lineTo(v.X(xl), v.Y(yl)); ctx.lineTo(v.X(xr), v.Y(yr)); ctx.lineTo(v.X(xr), v.Y(0)); ctx.closePath();
+        ctx.fillStyle = col; ctx.globalAlpha = 0.25; ctx.fill(); ctx.globalAlpha = n > 60 ? 0.35 : 0.85; ctx.strokeStyle = col; ctx.stroke(); ctx.globalAlpha = 1;
+        if (m !== 'trap' && n <= 40) { const xs = m === 'left' ? xl : m === 'right' ? xr : (xl + xr) / 2; ctx.fillStyle = col; ctx.beginPath(); ctx.arc(v.X(xs), v.Y(yl), 2.5, 0, 7); ctx.fill(); }
+      }
+      // the function
+      ctx.strokeStyle = css('--text'); ctx.lineWidth = 2.5; ctx.beginPath();
+      for (let i = 0; i <= 600; i++) { const x = X0 + ((X1 - X0) * i) / 600; const y = F.f(x); i ? ctx.lineTo(v.X(x), v.Y(y)) : ctx.moveTo(v.X(x), v.Y(y)); }
+      ctx.stroke();
+      for (const x of [a, b]) { ctx.strokeStyle = css('--warn'); ctx.setLineDash([4, 4]); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(v.X(x), 0); ctx.lineTo(v.X(x), h); ctx.stroke(); ctx.setLineDash([]); }
+      ctx.fillStyle = css('--warn'); ctx.font = 'bold 12px ui-sans-serif, system-ui'; ctx.textBaseline = 'top';
+      ctx.textAlign = 'right'; ctx.fillText('a', v.X(a) - 4, 4); ctx.textAlign = 'left'; ctx.fillText('b', v.X(b) + 4, 4);
+      const clean = (x: number) => (Math.abs(x) < 5e-12 ? 0 : x);
+      const S = clean(rsum(F.f, a, b, n, m)), I = clean(F.I(a, b)), err = S - I;
+      const err2 = rsum(F.f, a, b, 2 * n, m) - I;
+      const ratio = Math.abs(err2) > 1e-13 && Math.abs(err) > 1e-12 ? ` · doubling n to ${2 * n} divides the error by ${(err / err2).toFixed(2)}` : '';
+      root.querySelector('[data-readout]')!.textContent =
+        `Δx = ${dx.toFixed(4)} · sum = ${S.toFixed(5)} · exact ∫ₐᵇ f dx = [${F.tex}]ₐᵇ = ${I.toFixed(5)} · error = ${sig(err)}${I !== 0 && Math.abs(I) > 1e-9 ? ` (${(Math.abs(err / I) * 100).toFixed(2)}%)` : ''}${ratio}`;
+    }
+    function keepOrder(changed: 'a' | 'b') {
+      let a = Number(aIn.value), b = Number(bIn.value);
+      if (b - a < 0.1) { if (changed === 'a') { b = Math.min(3, a + 0.1); a = b - 0.1; } else { a = Math.max(-3, b - 0.1); b = a + 0.1; } }
+      aIn.value = a.toFixed(1); bIn.value = b.toFixed(1); draw();
+    }
+    aIn.addEventListener('input', () => keepOrder('a')); bIn.addEventListener('input', () => keepOrder('b'));
+    [fSel, mSel, nIn].forEach((el) => el.addEventListener('input', draw));
+    onResize(c, draw);
+  }
+</script>

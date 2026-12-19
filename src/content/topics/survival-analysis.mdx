@@ -1,0 +1,426 @@
+---
+title: 'Survival Analysis'
+tier: bio
+area: 'Biostatistics'
+order: 53
+summary: 'Modelling time until an event when many people have not had it yet: censoring, hazards, Kaplan–Meier curves, the log-rank test, Cox regression and the C-index.'
+minutes: 55
+prerequisites: [random-variables-expectation-variance, mle-and-map, hypothesis-testing-and-confidence]
+origins:
+  - term: 'Life table and hazard'
+    era: '1662–1693'
+    name: '*Hazard* came into English from the Old French *hasard*, a game of dice, probably from Arabic *az-zahr*, "the die". In survival analysis it means the instantaneous risk of the event for someone who has not had it yet.'
+    story: 'John Graunt, a London haberdasher, compiled the weekly Bills of Mortality into his 1662 *Natural and Political Observations*, an early attempt to estimate how many people survive to each age. In 1693 the astronomer Edmond Halley built a life table from birth and death records of the city of Breslau and used it to price life annuities. Life tables, a column of survivors and a column of deaths per age interval, are the direct ancestors of the Kaplan–Meier estimator.'
+  - term: 'Weibull distribution'
+    era: '1939–1951'
+    name: 'Named after Waloddi Weibull (1887–1979), a Swedish engineer and mathematician who studied the strength and fatigue of materials.'
+    story: 'The distribution had appeared earlier, in work by Maurice Fréchet in 1927 and by Paul Rosin and Erich Rammler in 1933 on the sizes of crushed coal particles. Weibull used it in 1939 for the breaking strength of materials and in a 1951 paper titled "A statistical distribution function of wide applicability" argued it fits many failure-time problems. Its shape parameter decides whether the hazard falls, stays constant or rises with age, which made it the standard model in reliability engineering.'
+  - term: 'Kaplan–Meier estimator'
+    era: '1958'
+    name: 'Named after Edward L. Kaplan (1920–2006) and Paul Meier (1924–2011). It is also called the product-limit estimator, because the survival curve is a product of conditional survival probabilities.'
+    story: 'Kaplan and Meier had worked on the same problem separately, Kaplan on the lifetimes of electronic components and Meier on medical data, and their joint paper in the *Journal of the American Statistical Association* in 1958 merged the two approaches. It showed how to use every patient''s information, including those still alive when follow-up ended, and became one of the most cited papers in all of statistics.'
+  - term: 'Log-rank test'
+    era: '1966–1972'
+    name: 'Called "log-rank" by Richard and Julian Peto in 1972, because the test can be written as a comparison of scores built from the logarithm of an estimated survival function, assigned to the ranked event times.'
+    story: 'Nathan Mantel proposed the test in 1966 for comparing survival in two groups, building on the Mantel–Haenszel method for combining $2 \times 2$ tables. At each event time it compares the number of deaths in one group with the number expected if both groups shared the same hazard. It remains the standard primary analysis of time-to-event endpoints in randomized trials.'
+  - term: 'Cox proportional hazards model'
+    era: '1972'
+    name: 'Named after the British statistician Sir David Cox (1924–2022). "Proportional hazards" describes the model''s key assumption: the hazard ratio between two individuals is constant over time.'
+    story: 'Cox''s 1972 paper "Regression models and life-tables" showed how to estimate the effect of covariates on the hazard without specifying how the baseline hazard changes over time. He later justified the estimation method as maximizing a "partial likelihood" (1975). The model is among the most widely used in medical research, and Cox received the first International Prize in Statistics in 2017, largely for it.'
+realLife:
+  - icon: '💊'
+    title: 'Reading a cancer drug trial'
+    text: 'Oncology trials report Kaplan–Meier curves, the median overall survival in each arm and a hazard ratio from a Cox model. A hazard ratio of $0.70$ means that at any time, patients on the new drug had about a 30% lower instantaneous risk of death than those on the control.'
+  - icon: '🏦'
+    title: 'Pensions and life insurance'
+    text: 'Actuaries price annuities and life insurance from life tables, which are survival curves estimated from national death records. A constant hazard of $1\%$ per year would give a 10-year survival probability of $e^{-0.1} \approx 0.905$; real human hazards rise roughly exponentially with adult age (the Gompertz law).'
+  - icon: '⚙️'
+    title: 'When machines wear out'
+    text: 'Engineers fit Weibull models to failure times of bearings, turbine blades and electronics. A shape parameter below $1$ means early "infant mortality" failures, exactly $1$ means random failures at a constant rate, and above $1$ means wear-out, the three phases of the "bathtub curve".'
+  - icon: '🫀'
+    title: 'Organ transplant outcomes'
+    text: 'Transplant registries report one- and five-year graft and patient survival estimated with Kaplan–Meier curves, because many recent recipients have been followed for less than five years. Ignoring them, or counting them as failures, would bias the reported survival.'
+flashcards:
+  - front: 'Right censoring'
+    back: 'The event has not happened by the last time we observed the person (study ended, moved away). We know only that $T$ exceeds the censoring time.'
+  - front: 'Survival function and hazard'
+    back: '$S(t) = P(T > t)$. Hazard $h(t) = \lim_{\Delta \to 0} P(t \le T < t + \Delta \mid T \ge t)/\Delta = f(t)/S(t)$: the event rate among those still at risk.'
+  - front: 'Cumulative hazard and its link to $S$'
+    back: '$H(t) = \int_0^t h(u)\,du$ and $S(t) = e^{-H(t)}$.'
+  - front: 'Exponential model'
+    back: 'Constant hazard $\lambda$: $S(t) = e^{-\lambda t}$, mean $1/\lambda$, median $\ln 2/\lambda$. The MLE with censoring is $\hat\lambda = d / \sum_i t_i$ (events over total follow-up time).'
+  - front: 'Weibull hazard'
+    back: '$h(t) = \frac{k}{\lambda}\big(\frac{t}{\lambda}\big)^{k-1}$, $S(t) = e^{-(t/\lambda)^k}$. Shape $k$ below $1$: falling hazard; $k = 1$: exponential; above $1$: rising hazard.'
+  - front: 'Kaplan–Meier estimator'
+    back: '$\hat S(t) = \prod_{t_i \le t} \big(1 - d_i/n_i\big)$, with $d_i$ events at time $t_i$ and $n_i$ people still at risk just before $t_i$.'
+  - front: 'Cox model and hazard ratio'
+    back: '$h(t \mid x) = h_0(t)\, e^{\beta^\top x}$. One unit more of $x_j$ multiplies the hazard by $e^{\beta_j}$ at every time, whatever $h_0$ is.'
+  - front: 'Proportional hazards assumption: how to check it'
+    back: 'Plot $\log(-\log \hat S(t))$ against $\log t$ by group (curves should be parallel), or test Schoenfeld residuals for a trend in time. Crossing survival curves are a red flag.'
+  - front: 'Harrell''s C-index'
+    back: 'Among comparable pairs (the one with the shorter time had the event), the fraction where the model gives the higher risk to the one who failed first. $0.5$ is random, $1$ is perfect ranking.'
+quiz:
+  - q: 'The cumulative hazard at 2 years is $H(2) = 0.5$. What is the probability of surviving past 2 years?'
+    numeric: 0.6065
+    tol: 0.001
+    explain: '$S(2) = e^{-H(2)} = e^{-0.5} \approx 0.607$. Note it is not $1 - 0.5$: the cumulative hazard is not a probability and can exceed 1.'
+  - q: 'With a constant hazard of $0.1$ per month, what is the median survival time in months?'
+    numeric: 6.931
+    tol: 0.01
+    explain: 'Solve $e^{-0.1 t} = 0.5$: $t = \ln 2/0.1 \approx 6.93$ months. The mean, $1/\lambda = 10$ months, is larger because the exponential has a long right tail.'
+  - q: 'In the lesson''s Kaplan–Meier table, what is the estimated probability of surviving past 8 months?'
+    numeric: 0.54
+    explain: 'The curve steps down at the event times $2, 4, 7, 9, 12$. Just after $7$ it is $0.9 \times 0.75 \times 0.8 = 0.54$, and it stays there until the next event at $9$.'
+  - q: 'Why not simply drop the censored patients and analyse the rest?'
+    choices: ['It makes no difference to the estimate', 'It discards people who survived at least as long as their follow-up, so survival is underestimated', 'It overestimates survival because censored patients usually died', 'Censored patients have to be counted as deaths']
+    answer: 1
+    explain: 'Censored patients are known to have survived until their censoring time, and they are disproportionately the long survivors (often enrolled later, or still alive at the end). Dropping them biases survival downwards; Kaplan–Meier uses them in the risk sets until they leave.'
+  - q: 'A Cox model gives a coefficient $\beta = 0.5$ for a mutation (present vs absent). What is the hazard ratio?'
+    numeric: 1.6487
+    tol: 0.002
+    explain: '$e^{0.5} \approx 1.65$: carriers have a 65% higher hazard at every time point. It says nothing directly about how much shorter the median survival is; that depends on the baseline hazard.'
+  - q: 'Kaplan–Meier curves for two treatments cross at 18 months. What does that most directly suggest?'
+    choices: ['The log-rank test is guaranteed to be significant', 'The data are censored', 'The proportional hazards assumption is doubtful, so a single hazard ratio may be misleading', 'The hazard ratio is exactly 1']
+    answer: 2
+    explain: 'Under proportional hazards one curve stays above the other. Crossing curves mean one treatment is better early and worse later (or vice versa); a single averaged hazard ratio and the log-rank test can both miss that. Consider time-varying effects or restricted mean survival time.'
+  - q: 'A survival model has a C-index of 0.5 on a test set. This means…'
+    choices: ['Half the patients are predicted correctly', 'Its risk ranking is no better than random', 'It is perfectly calibrated', 'It predicts the median survival time with 50% error']
+    answer: 1
+    explain: 'The C-index is a ranking measure: the probability that, of two comparable patients, the one who failed first got the higher predicted risk. 0.5 is a coin flip. It says nothing about calibration of the predicted probabilities.'
+exercises:
+  - id: kaplan-meier
+    title: 'The Kaplan–Meier estimator'
+    prompt: 'Implement `kaplan_meier(times, events)` returning `(t, S)`: the sorted distinct times at which at least one event (`events == 1`) happened, and the Kaplan–Meier survival estimate just after each. At each event time $t_i$, $n_i$ is the number with `times >= t_i` and $d_i$ the number of events exactly at $t_i$; multiply the running product by $1 - d_i/n_i$.'
+    starter: |
+      import numpy as np
+
+      def kaplan_meier(times, events):
+          times = np.asarray(times, dtype=float)
+          events = np.asarray(events, dtype=int)
+          # TODO: loop over the distinct event times, build the product
+          pass
+
+      t = [2, 3, 4, 4, 6, 7, 9, 11, 12, 15]
+      e = [1, 0, 1, 1, 0, 1, 1, 0, 1, 0]
+      print(kaplan_meier(t, e))
+    solution: |
+      import numpy as np
+
+      def kaplan_meier(times, events):
+          times = np.asarray(times, dtype=float)
+          events = np.asarray(events, dtype=int)
+          event_times = np.unique(times[events == 1])
+          S, out = 1.0, []
+          for u in event_times:
+              n = np.sum(times >= u)
+              d = np.sum((times == u) & (events == 1))
+              S *= 1 - d / n
+              out.append(S)
+          return event_times, np.array(out)
+
+      t = [2, 3, 4, 4, 6, 7, 9, 11, 12, 15]
+      e = [1, 0, 1, 1, 0, 1, 1, 0, 1, 0]
+      print(kaplan_meier(t, e))
+    test: |
+      import numpy as np
+      t = [2, 3, 4, 4, 6, 7, 9, 11, 12, 15]
+      e = [1, 0, 1, 1, 0, 1, 1, 0, 1, 0]
+      res = kaplan_meier(t, e)
+      assert res is not None, "kaplan_meier returned None"
+      tt, S = res
+      assert np.allclose(tt, [2, 4, 7, 9, 12]), f"event times should be [2, 4, 7, 9, 12], got {tt}"
+      assert np.allclose(S, [0.9, 0.675, 0.54, 0.405, 0.2025]), f"got {np.round(S, 4)}"
+      rng = np.random.default_rng(0)
+      x = rng.exponential(5.0, size=50)
+      tt2, S2 = kaplan_meier(x, np.ones(50, dtype=int))
+      emp = np.array([np.mean(x > u) for u in tt2])
+      assert np.allclose(S2, emp), "with no censoring, KM must equal the empirical survival function"
+  - id: c-index
+    title: 'Harrell''s concordance index'
+    prompt: 'Implement `c_index(time, event, risk)`. A pair $(i, j)$ is comparable if `event[i] == 1` and `time[i] < time[j]`. It is concordant if `risk[i] > risk[j]` (the one who failed first had higher predicted risk); ties in risk count $0.5$. Return concordant over comparable. Assume no tied times. Vectorize with broadcasting if you like.'
+    starter: |
+      import numpy as np
+
+      def c_index(time, event, risk):
+          # TODO: count comparable and concordant pairs
+          pass
+
+      print(c_index([2, 4, 5, 7, 9], [1, 1, 0, 1, 0], [0.9, 0.5, 0.7, 0.2, 0.4]))
+    solution: |
+      import numpy as np
+
+      def c_index(time, event, risk):
+          time = np.asarray(time, dtype=float)
+          event = np.asarray(event, dtype=bool)
+          risk = np.asarray(risk, dtype=float)
+          comparable = event[:, None] & (time[:, None] < time[None, :])
+          higher = (risk[:, None] > risk[None, :]).astype(float)
+          ties = (risk[:, None] == risk[None, :]).astype(float)
+          concordant = (higher + 0.5 * ties)[comparable].sum()
+          return concordant / comparable.sum()
+
+      print(c_index([2, 4, 5, 7, 9], [1, 1, 0, 1, 0], [0.9, 0.5, 0.7, 0.2, 0.4]))
+    test: |
+      import numpy as np
+      c = c_index([2, 4, 5, 7, 9], [1, 1, 0, 1, 0], [0.9, 0.5, 0.7, 0.2, 0.4])
+      assert c is not None, "c_index returned None"
+      assert abs(c - 0.75) < 1e-12, f"expected 6/8 = 0.75, got {c}"
+      assert abs(c_index([1, 2, 3], [1, 1, 1], [3, 2, 1]) - 1.0) < 1e-12, "a perfect ranking should give 1"
+      assert abs(c_index([1, 2, 3], [1, 1, 1], [1, 2, 3])) < 1e-12, "a reversed ranking should give 0"
+      assert abs(c_index([1, 2, 3], [1, 1, 1], [5, 5, 5]) - 0.5) < 1e-12, "constant risk should give 0.5"
+      rng = np.random.default_rng(0)
+      T = rng.permutation(200).astype(float) + 1
+      E = (rng.uniform(size=200) < 0.7).astype(int)
+      R = rng.normal(size=200)
+      assert 0.4 < c_index(T, E, R) < 0.6, "random risk scores should give a C-index near 0.5"
+---
+
+## The big picture
+
+Many questions in medicine are about **when**: how long until a tumour recurs, a transplant fails, a patient dies or recovers. The catch is that studies end, and at that moment many people have not had the event yet. Their survival times are **censored**: we know they lasted *at least* this long, not how long exactly. Throw them away and you bias the answer towards early events; treat their censoring time as an event time and you bias it the other way.
+
+Survival analysis is the toolkit that uses partial information correctly. It describes risk through the **hazard**, the event rate among those still at risk, estimates survival curves without assuming a shape (Kaplan–Meier), compares groups (log-rank) and models covariates (Cox). For ML readers, it is a regression problem with a peculiar, informative kind of missing label, and it is the standard way to evaluate prognostic models built from slides, genomes and records.
+
+## Recap
+
+**Setup.** For person $i$ we observe $(t_i, \delta_i)$: a time and an event indicator, with $\delta_i = 1$ if the event was seen at $t_i$ and $\delta_i = 0$ if the person was censored at $t_i$ (right censoring). The standard assumption is **non-informative censoring**: conditional on covariates, being censored is unrelated to one's future risk.
+
+**Three equivalent descriptions of a survival time $T$.**
+
+| Quantity | Definition | Meaning |
+|---|---|---|
+| Survival | $S(t) = P(T > t)$ | fraction still event-free at $t$ |
+| Hazard | $h(t) = f(t)/S(t)$ | event rate among those still at risk |
+| Cumulative hazard | $H(t) = \int_0^t h(u)\,du$ | accumulated risk |
+
+<KeyIdea title="Survival from the hazard">
+$$
+S(t) = \exp\big(-H(t)\big) = \exp\Big(-\int_0^t h(u)\,du\Big).
+$$
+
+Any non-negative hazard defines a valid survival curve, so models are usually written in terms of $h$.
+</KeyIdea>
+
+**Parametric models.**
+
+- **Exponential**: $h(t) = \lambda$, $S(t) = e^{-\lambda t}$, median $\ln 2/\lambda$. It is memoryless: the remaining risk does not depend on how long you have already survived.
+- **Weibull** with shape $k$ and scale $\lambda$: $h(t) = \frac{k}{\lambda}(t/\lambda)^{k-1}$, $S(t) = e^{-(t/\lambda)^k}$, median $\lambda (\ln 2)^{1/k}$.
+
+The likelihood with censoring multiplies the density for observed events and the survival probability for censored people:
+
+$$
+L(\theta) = \prod_i f(t_i)^{\delta_i} S(t_i)^{1 - \delta_i} = \prod_i h(t_i)^{\delta_i} S(t_i).
+$$
+
+For the exponential this gives $\hat\lambda = d/\sum_i t_i$: the number of events divided by the total person-time of follow-up.
+
+**Kaplan–Meier.** Order the distinct event times $t_{(1)} \lt t_{(2)} \lt \dots$. Let $n_i$ be the number still at risk just before $t_{(i)}$ (not yet failed or censored) and $d_i$ the number of events at $t_{(i)}$. Then
+
+$$
+\hat S(t) = \prod_{t_{(i)} \le t} \Big(1 - \frac{d_i}{n_i}\Big).
+$$
+
+Each factor is the estimated probability of getting past one event time given you reached it. Censored people count in the risk sets up to their censoring time and then leave quietly. The curve is a step function that drops only at event times; the **median survival** is the first time it falls to $0.5$ or below. Greenwood's formula gives its variance, and software draws pointwise confidence bands from it.
+
+**Log-rank test.** To compare groups, at each event time compute the number of events $O_{1i}$ in group 1 and the number expected if both groups shared one hazard, $E_{1i} = d_i\, n_{1i}/n_i$. Summing over event times,
+
+$$
+\chi^2 = \frac{\big(\sum_i (O_{1i} - E_{1i})\big)^2}{\sum_i V_i}, \qquad V_i = d_i \frac{n_{1i}}{n_i}\Big(1 - \frac{n_{1i}}{n_i}\Big)\frac{n_i - d_i}{n_i - 1},
+$$
+
+compared with $\chi^2_1$. It is most powerful when the hazards are proportional.
+
+Step through a small trial below to see both ideas at work: each death drops its group's curve, censored patients leave the risk sets, and the log-rank statistic accumulates observed minus expected deaths.
+
+<Demo name="kaplan-meier" />
+
+<KeyIdea title="Cox proportional hazards">
+$$
+h(t \mid x) = h_0(t)\, \exp(\beta^\top x).
+$$
+
+The baseline hazard $h_0(t)$ is left completely unspecified; covariates act multiplicatively, so the **hazard ratio** $e^{\beta_j}$ for a one-unit change in $x_j$ is the same at all times. $\beta$ is estimated by maximizing the **partial likelihood**
+
+$$
+L(\beta) = \prod_{i:\, \delta_i = 1} \frac{\exp(\beta^\top x_i)}{\sum_{j \in R(t_i)} \exp(\beta^\top x_j)},
+$$
+
+where $R(t_i)$ is the risk set at $t_i$. Each factor is the probability that, of everyone at risk at $t_i$, it was person $i$ who failed.
+</KeyIdea>
+
+**Checking proportional hazards.** Parallel $\log(-\log \hat S)$ curves by group; no time trend in the scaled Schoenfeld residuals (the Grambsch–Therneau test, `cox.zph` in R's survival package, `check_assumptions` in lifelines). If a covariate violates it, stratify on it, let its effect vary with time, or report restricted mean survival time instead of a hazard ratio.
+
+**Harrell's C-index.** For prognostic models: among comparable pairs, the share where the model ranks the earlier failure as higher risk. It is a rank measure like the ROC-AUC, generalized to censored data. Calibration (do predicted 5-year survival probabilities match observed ones?) has to be checked separately, for example with time-dependent Brier scores.
+
+## Worked examples
+
+<Example title="A Kaplan–Meier curve by hand">
+Ten patients, times in months, with $^+$ marking censoring: $2,\ 3^+,\ 4,\ 4,\ 6^+,\ 7,\ 9,\ 11^+,\ 12,\ 15^+$.
+
+| Event time | At risk $n_i$ | Events $d_i$ | $1 - d_i/n_i$ | $\hat S(t)$ |
+|---|---|---|---|---|
+| 2 | 10 | 1 | 0.900 | 0.900 |
+| 4 | 8 | 2 | 0.750 | 0.675 |
+| 7 | 5 | 1 | 0.800 | 0.540 |
+| 9 | 4 | 1 | 0.750 | 0.405 |
+| 12 | 2 | 1 | 0.500 | 0.2025 |
+
+At month 4 only $8$ are at risk: one died at 2 and one was censored at 3. At month 7 the risk set is $5$ (two died at 4, one censored at 6). The curve first falls below $0.5$ at $9$ months, so the **median survival is 9 months**. It never reaches zero because the last patient was censored at 15.
+
+For comparison, the exponential MLE is $\hat\lambda = 6/73 \approx 0.0822$ per month ($6$ events over $73$ patient-months), with median $\ln 2/0.0822 \approx 8.4$ months, close to the nonparametric answer.
+</Example>
+
+<Example title="A log-rank test">
+Group A: $3,\ 5,\ 7,\ 9^+,\ 12$. Group B: $6,\ 10^+,\ 14,\ 16,\ 18^+$. At each event time (both groups pooled), compare group A's deaths with their expected number $d_i n_{Ai}/n_i$:
+
+| Time | $n_i$ | $n_{Ai}$ | $d_i$ | $O_{Ai}$ | $E_{Ai}$ | $V_i$ |
+|---|---|---|---|---|---|---|
+| 3 | 10 | 5 | 1 | 1 | 0.500 | 0.250 |
+| 5 | 9 | 4 | 1 | 1 | 0.444 | 0.247 |
+| 6 | 8 | 3 | 1 | 0 | 0.375 | 0.234 |
+| 7 | 7 | 3 | 1 | 1 | 0.429 | 0.245 |
+| 12 | 4 | 1 | 1 | 1 | 0.250 | 0.188 |
+| 14 | 3 | 0 | 1 | 0 | 0 | 0 |
+| 16 | 2 | 0 | 1 | 0 | 0 | 0 |
+
+Totals: $O_A = 4$, $E_A \approx 2.00$, $V \approx 1.164$. So $\chi^2 = (4 - 2.00)^2/1.164 \approx 3.44$ and $p \approx 0.063$. Group A clearly does worse in this sample (twice the expected deaths), but with ten patients that is not significant at 5%. Small survival studies are badly underpowered, which is why trials are sized by the number of **events**, not patients.
+</Example>
+
+<Example title="A Cox partial likelihood you can maximize by hand">
+Three patients, no censoring: patient 1 ($x = 1$) dies at $t = 1$, patient 2 ($x = 0$) at $t = 2$, patient 3 ($x = 1$) at $t = 3$. Write $u = e^\beta$.
+
+- At $t = 1$, all three are at risk, with weights $u, 1, u$: factor $u/(2u + 1)$.
+- At $t = 2$, patients 2 and 3 are at risk: factor $1/(1 + u)$.
+- At $t = 3$, only patient 3: factor $u/u = 1$.
+
+So $\log L = \beta - \log(2e^\beta + 1) - \log(1 + e^\beta)$. Setting the derivative to zero gives $1 - \frac{2u}{2u+1} - \frac{u}{1+u} = 0$, which simplifies to $1 - 2u^2 = 0$, so $u = 1/\sqrt2$:
+
+$$
+\hat\beta = -\tfrac12 \ln 2 \approx -0.347, \qquad \widehat{\mathrm{HR}} = e^{\hat\beta} \approx 0.71 .
+$$
+
+Intuition: at $t = 1$, two of the three at risk had $x = 1$, so a death with $x = 1$ was expected with probability $2/3$; at $t = 2$ the death had $x = 0$ when it was 50:50. Overall the $x = 1$ group had slightly fewer deaths than expected, hence a hazard ratio a little below 1. Note that the actual times $1, 2, 3$ never entered: only their **order** did.
+</Example>
+
+<Pitfall title="Common survival mistakes">
+- **Treating censored times as event times** (or as "no event" in a binary classifier at a fixed horizon) biases everything. A patient censored at month 2 says nothing about 5-year survival.
+- **Immortal time bias**: defining groups by something that happens during follow-up (for example "patients who received a transplant") guarantees that group survived long enough to get it.
+- **Informative censoring**: if sicker patients drop out, Kaplan–Meier overestimates survival.
+- **Reading the tail**: the right end of a Kaplan–Meier curve rests on very few patients; look at the number at risk printed under the plot.
+</Pitfall>
+
+## Where it shows up in BioAI
+
+<MLConnection title="Where this shows up in BioAI">
+- **Libraries.** In Python, **lifelines** (Kaplan–Meier, Cox, parametric models, `check_assumptions`) and **scikit-survival** (Cox with penalties, random survival forests, concordance and time-dependent metrics); in R, the **survival** package underlies most clinical analyses. **pycox** implements neural survival models.
+- **DeepSurv** (Katzman and colleagues, 2018) replaces $\beta^\top x$ in the Cox model by a neural network $g_\theta(x)$ and trains it by minimizing the negative log partial likelihood. Neural Cox models go back to Faraggi and Simon in 1995. **DeepHit** (2018) instead predicts a discrete distribution over event times and does not assume proportional hazards.
+- **Pathology slides.** Models trained on whole-slide images from The Cancer Genome Atlas (TCGA) predict patient risk with a Cox loss. Mobadersany and colleagues (2018) combined histology and genomic markers in gliomas this way; later multiple-instance learning models pool thousands of image tiles per slide into a single risk score. Because a slide is a bag of tiles, splits and evaluation must be at the patient level.
+- **Genomics and multi-omics.** Penalized Cox regression (lasso or elastic net) on thousands of gene-expression features is the classic baseline for prognostic signatures, and neural networks fuse expression, mutations and clinical data with the same loss.
+- **Batching the partial likelihood.** The Cox loss couples every patient to their whole risk set, so minibatch training only uses risk sets within the batch. That is an approximation, and large batches or careful sampling matter more than in ordinary classification.
+- **Evaluation.** Report Harrell's C-index (or Uno's C, which corrects for the censoring distribution), time-dependent AUC at clinically meaningful horizons and the integrated Brier score with inverse-probability-of-censoring weights. A high C-index alone does not make predicted survival probabilities trustworthy.
+</MLConnection>
+
+## Going deeper
+
+<DeepDive title="Why S(t) = exp(−H(t))">
+By definition $h(t) = f(t)/S(t)$, and $f(t) = -S'(t)$ because $S = 1 - F$. So
+
+$$
+h(t) = -\frac{S'(t)}{S(t)} = -\frac{d}{dt} \log S(t).
+$$
+
+Integrate from $0$ to $t$ with $S(0) = 1$: $\log S(t) = -\int_0^t h(u)\,du = -H(t)$. This also explains the Kaplan–Meier product: over a short interval, the probability of surviving given you are at risk is about $1 - h(t)\,\Delta t \approx e^{-h(t)\Delta t}$, and survival probabilities over consecutive intervals multiply. Kaplan–Meier estimates each factor by $1 - d_i/n_i$, and $\sum_i d_i/n_i$ is the Nelson–Aalen estimate of $H(t)$.
+</DeepDive>
+
+<DeepDive title="Why the baseline hazard cancels in the partial likelihood">
+Suppose one event happens at time $t$ among the risk set $R(t)$. Under the Cox model, the probability that it is person $i$, given that exactly one event happened at $t$, is
+
+$$
+\frac{h_0(t)\, e^{\beta^\top x_i}}{\sum_{j \in R(t)} h_0(t)\, e^{\beta^\top x_j}} = \frac{e^{\beta^\top x_i}}{\sum_{j \in R(t)} e^{\beta^\top x_j}} .
+$$
+
+The unknown $h_0(t)$ is a common factor and cancels. Multiplying these conditional probabilities over the event times gives the partial likelihood. It discards the information in the exact gaps between events (which would need $h_0$), but Cox and later work showed that little efficiency is lost, and the resulting estimator has the usual large-sample normality, so standard errors and Wald tests apply. Ties in event times need an approximation (Breslow's or Efron's). After fitting $\beta$, the baseline cumulative hazard can be estimated afterwards (Breslow's estimator) if absolute survival predictions are needed.
+
+The log partial likelihood is a sum of terms of the form $\beta^\top x_i - \log \sum_{j \in R} e^{\beta^\top x_j}$, the same log-softmax structure as a classification loss, with the risk set playing the role of the classes. That is why DeepSurv-style models fit naturally into deep learning frameworks.
+</DeepDive>
+
+<DeepDive title="The log-rank test as a sum of 2×2 tables">
+At each event time, the people at risk form a $2 \times 2$ table: group by outcome (event now, or not). Conditional on the margins (how many are at risk in each group, how many events in total), the number of events in group 1 is hypergeometric under the null of equal hazards, with mean $d_i n_{1i}/n_i$ and the variance $V_i$ above. The log-rank statistic adds the observed-minus-expected across tables and standardizes by the summed variance, exactly the Mantel–Haenszel construction. The test turns out to be the score test of $\beta = 0$ in a Cox model with a single group indicator, which is why the two usually agree closely.
+</DeepDive>
+
+## Practice problems
+
+<Problem level="warm-up">
+A device has a constant failure hazard of $0.02$ per year. What fraction survive 10 years, and what is the median lifetime?
+
+<Solution>
+$S(10) = e^{-0.02 \times 10} = e^{-0.2} \approx 0.819$. Median: $\ln 2/0.02 \approx 34.7$ years.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Compute the Kaplan–Meier curve and the median survival for six patients with times $1,\ 2^+,\ 3,\ 3,\ 5^+,\ 6$.
+
+<Hint>At $t = 3$, who is still at risk?</Hint>
+<Solution>
+- $t = 1$: $n = 6$, $d = 1$, $\hat S = 5/6 \approx 0.833$.
+- $t = 3$: the patient censored at 2 has left, so $n = 4$, $d = 2$: $\hat S = 0.833 \times 0.5 \approx 0.417$.
+- $t = 6$: $n = 1$ (the patient censored at 5 has left), $d = 1$: $\hat S = 0$.
+
+The curve first falls to $0.5$ or below at $t = 3$, so the median survival is $3$.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Derive the maximum likelihood estimate of $\lambda$ in the exponential model with right censoring, and evaluate it for the lesson's ten patients.
+
+<Hint>The likelihood is $\prod_i h(t_i)^{\delta_i} S(t_i)$.</Hint>
+<Solution>
+With $h = \lambda$ and $S(t) = e^{-\lambda t}$, the log-likelihood is $\ell(\lambda) = d \log\lambda - \lambda \sum_i t_i$, with $d = \sum_i \delta_i$. Setting $\ell'(\lambda) = d/\lambda - \sum_i t_i = 0$ gives $\hat\lambda = d/\sum_i t_i$. For the lesson's data, $d = 6$ and $\sum t_i = 73$, so $\hat\lambda \approx 0.082$ per month. Censored patients contribute to the denominator (time at risk) but not the numerator.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+A Weibull model has scale $\lambda = 10$ years and shape $k = 2$. Compute $S(5)$, the hazard at 5 years and the median. Is the risk rising or falling with age?
+
+<Solution>
+$S(5) = e^{-(5/10)^2} = e^{-0.25} \approx 0.779$. $h(5) = \frac{2}{10} \cdot \frac{5}{10} = 0.1$ per year. Median: $10 (\ln 2)^{1/2} \approx 8.33$ years. With $k = 2$ the hazard is $h(t) = t/50$, rising linearly: a wear-out pattern.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Five patients have times $2, 4, 5^+, 7, 9^+$ and a model gives risk scores $0.9, 0.5, 0.7, 0.2, 0.4$. Compute Harrell's C-index.
+
+<Hint>Only pairs where the earlier time is an event are comparable.</Hint>
+<Solution>
+Comparable pairs: the event at 2 with everyone later (4 pairs), the event at 4 with $5^+, 7, 9^+$ (3 pairs), and the event at 7 with $9^+$ (1 pair): $8$ in total. The censored $5^+$ cannot be compared with $7$, because we do not know who failed first.
+
+Concordant: the patient at 2 (risk $0.9$) beats all four. The patient at 4 ($0.5$) beats $0.2$ and $0.4$ but not $0.7$. The patient at 7 ($0.2$) does not beat $0.4$. So $4 + 2 + 0 = 6$ and $C = 6/8 = 0.75$.
+</Solution>
+</Problem>
+
+<Problem level="challenge">
+Show that with no censoring and no ties, the Kaplan–Meier estimate equals the empirical survival function $\hat S(t) = \#\lbrace i : t_i > t \rbrace / n$.
+
+<Hint>Write out the risk set sizes and look for a telescoping product.</Hint>
+<Solution>
+Sort the times $t_{(1)} \lt \dots \lt t_{(n)}$. Just before $t_{(k)}$, exactly $k - 1$ people have failed and nobody has been censored, so $n_k = n - k + 1$ and $d_k = 1$. For $t_{(m)} \le t \lt t_{(m+1)}$,
+
+$$
+\hat S(t) = \prod_{k=1}^{m} \frac{n - k}{n - k + 1} = \frac{n-1}{n} \cdot \frac{n-2}{n-1} \cdots \frac{n-m}{n-m+1} = \frac{n - m}{n},
+$$
+
+which is the fraction of people with $t_i > t$. Kaplan–Meier is therefore a strict generalization of the empirical distribution; censoring only changes which people are in the denominators.
+</Solution>
+</Problem>
+
+<Problem level="challenge">
+A Cox model for overall survival has a coefficient $0.03$ for age (in years). (a) What is the hazard ratio for a patient 10 years older? (b) Under proportional hazards, if a 60-year-old's baseline survival to 5 years is $S_{60}(5) = 0.8$, what is the 5-year survival for an otherwise identical 70-year-old?
+
+<Hint>Hazards multiply by the HR, so cumulative hazards do too.</Hint>
+<Solution>
+(a) $e^{0.03 \times 10} = e^{0.3} \approx 1.35$.
+
+(b) $H_{70}(t) = 1.35\, H_{60}(t)$, so $S_{70}(t) = e^{-1.35 H_{60}(t)} = S_{60}(t)^{1.35}$. Thus $S_{70}(5) = 0.8^{1.35} \approx 0.740$. A 35% higher hazard lowers 5-year survival by about 6 percentage points here, not by 35%: hazard ratios and differences in survival probability are different scales.
+</Solution>
+</Problem>

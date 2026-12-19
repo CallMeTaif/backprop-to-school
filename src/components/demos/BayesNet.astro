@@ -1,0 +1,131 @@
+<div class="demo" data-demo="bayes-net">
+  <div class="demo-title">🕸️ Explaining away in a Bayes net</div>
+  <div class="muted small">Tap a node to cycle its evidence: unknown → true → false. Each bar is the exact posterior P(node = true | evidence), found by summing the joint over every assignment. The tick marks the prior.</div>
+  <canvas></canvas>
+  <div class="controls">
+    <label><span class="lbl">Network</span><select data-net>
+      <option value="wet">Rain, Sprinkler → Wet grass</option>
+      <option value="alarm">Burglary, Earthquake → Alarm → calls</option>
+    </select></label>
+    <label><span class="lbl">Scenario</span><span class="row" data-presets></span></label>
+  </div>
+  <div class="readout" data-readout></div>
+  <div class="muted small bn-cpt" data-cpt></div>
+</div>
+<style>
+  .bn-cpt { margin-top: 0.6rem; font-family: var(--mono); font-size: 0.78rem; line-height: 1.5; }
+</style>
+<script>
+  import { setupCanvas, css, onResize } from '../../scripts/canvas';
+  type Node = { id: string; name: string; parents: number[]; p: (pv: boolean[]) => number; at: [number, number] };
+  type Net = { nodes: Node[]; cpt: string[]; presets: { label: string; ev: Record<string, boolean> }[] };
+  const NETS: Record<string, Net> = {
+    wet: {
+      nodes: [
+        { id: 'R', name: 'Rain', parents: [], p: () => 0.2, at: [0.22, 0.2] },
+        { id: 'S', name: 'Sprinkler', parents: [], p: () => 0.3, at: [0.78, 0.2] },
+        { id: 'W', name: 'Wet grass', parents: [0, 1], p: ([r, s]) => (r && s ? 0.99 : r ? 0.9 : s ? 0.8 : 0.01), at: [0.5, 0.78] },
+      ],
+      cpt: ['P(Rain) = 0.2 · P(Sprinkler) = 0.3 (independent causes)', 'P(Wet | Rain, Sprinkler): T,T 0.99 · T,F 0.90 · F,T 0.80 · F,F 0.01'],
+      presets: [{ label: 'Clear', ev: {} }, { label: 'Grass is wet', ev: { W: true } }, { label: '… and sprinkler on', ev: { W: true, S: true } }],
+    },
+    alarm: {
+      nodes: [
+        { id: 'B', name: 'Burglary', parents: [], p: () => 0.001, at: [0.22, 0.14] },
+        { id: 'E', name: 'Earthquake', parents: [], p: () => 0.002, at: [0.78, 0.14] },
+        { id: 'A', name: 'Alarm', parents: [0, 1], p: ([b, e]) => (b && e ? 0.95 : b ? 0.94 : e ? 0.29 : 0.001), at: [0.5, 0.5] },
+        { id: 'J', name: 'John calls', parents: [2], p: ([a]) => (a ? 0.9 : 0.05), at: [0.22, 0.86] },
+        { id: 'M', name: 'Mary calls', parents: [2], p: ([a]) => (a ? 0.7 : 0.01), at: [0.78, 0.86] },
+      ],
+      cpt: ['P(Burglary) = 0.001 · P(Earthquake) = 0.002', 'P(Alarm | B, E): T,T 0.95 · T,F 0.94 · F,T 0.29 · F,F 0.001', 'P(John | Alarm) = 0.90, P(John | no alarm) = 0.05 · P(Mary | Alarm) = 0.70, P(Mary | no alarm) = 0.01'],
+      presets: [{ label: 'Clear', ev: {} }, { label: 'Both call', ev: { J: true, M: true } }, { label: '… and an earthquake', ev: { J: true, M: true, E: true } }],
+    },
+  };
+  // Exact inference by enumeration: P(X_i = true | evidence) for every node.
+  function posteriors(net: Net, ev: (boolean | null)[]) {
+    const n = net.nodes.length; const num = new Array(n).fill(0); let Z = 0;
+    for (let m = 0; m < 1 << n; m++) {
+      const x = net.nodes.map((_, i) => ((m >> i) & 1) === 1);
+      if (x.some((v, i) => ev[i] !== null && ev[i] !== v)) continue;
+      let p = 1; net.nodes.forEach((nd, i) => { const pt = nd.p(nd.parents.map((j) => x[j])); p *= x[i] ? pt : 1 - pt; });
+      Z += p; x.forEach((v, i) => { if (v) num[i] += p; });
+    }
+    return { post: num.map((v) => v / Z), Z };
+  }
+  const pct = (p: number) => (p < 0.001 && p > 0 ? `${(p * 100).toFixed(3)}%` : p < 0.1 ? `${(p * 100).toFixed(2)}%` : `${(p * 100).toFixed(1)}%`);
+  for (const root of document.querySelectorAll<HTMLElement>('[data-demo="bayes-net"]')) {
+    const c = root.querySelector('canvas')!;
+    const netIn = root.querySelector<HTMLSelectElement>('[data-net]')!;
+    const presetBox = root.querySelector<HTMLElement>('[data-presets]')!;
+    let net = NETS[netIn.value]; let ev: (boolean | null)[] = net.nodes.map(() => null);
+    let boxes: [number, number, number, number][] = [];
+    function setup() {
+      net = NETS[netIn.value]; ev = net.nodes.map(() => null);
+      presetBox.innerHTML = '';
+      net.presets.forEach((pr, k) => {
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'btn small' + (k === 0 ? ' ghost' : ''); b.textContent = pr.label;
+        b.addEventListener('click', () => { ev = net.nodes.map((nd) => (nd.id in pr.ev ? pr.ev[nd.id] : null)); draw(); });
+        presetBox.appendChild(b);
+      });
+      root.querySelector('[data-cpt]')!.innerHTML = net.cpt.map((s) => `<div>${s}</div>`).join('');
+      draw();
+    }
+    function draw() {
+      const prior = posteriors(net, net.nodes.map(() => null)).post;
+      const { post, Z } = posteriors(net, ev);
+      const narrow = (c.clientWidth || 600) < 520;
+      const { ctx, w, h } = setupCanvas(c, net.nodes.length > 3 ? (narrow ? 1.0 : 0.62) : (narrow ? 0.8 : 0.46));
+      ctx.clearRect(0, 0, w, h);
+      const bw = Math.min(170, w * 0.4), bh = 62;
+      boxes = net.nodes.map((nd) => [nd.at[0] * w - bw / 2, Math.max(6, Math.min(h - bh - 6, nd.at[1] * h - bh / 2)), bw, bh]);
+      // edges
+      ctx.strokeStyle = css('--muted'); ctx.fillStyle = css('--muted'); ctx.lineWidth = 1.8;
+      net.nodes.forEach((nd, i) => nd.parents.forEach((j) => {
+        const [ax, ay] = [boxes[j][0] + bw / 2, boxes[j][1] + bh / 2], [bx, by] = [boxes[i][0] + bw / 2, boxes[i][1] + bh / 2];
+        // clip the segment to the box borders
+        const clip = (cx: number, cy: number, dx: number, dy: number) => { const t = Math.min(Math.abs(bw / 2 / (dx || 1e-9)), Math.abs(bh / 2 / (dy || 1e-9))); return [cx + dx * t, cy + dy * t]; };
+        const [sx, sy] = clip(ax, ay, bx - ax, by - ay), [ex, ey] = clip(bx, by, ax - bx, ay - by);
+        ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(ex, ey); ctx.stroke();
+        const ang = Math.atan2(ey - sy, ex - sx);
+        ctx.beginPath(); ctx.moveTo(ex, ey); ctx.lineTo(ex - 10 * Math.cos(ang - 0.4), ey - 10 * Math.sin(ang - 0.4)); ctx.lineTo(ex - 10 * Math.cos(ang + 0.4), ey - 10 * Math.sin(ang + 0.4)); ctx.fill();
+      }));
+      net.nodes.forEach((nd, i) => {
+        const [x, y] = boxes[i];
+        const e = ev[i];
+        ctx.fillStyle = css('--card'); ctx.strokeStyle = e === null ? css('--line') : e ? css('--good') : css('--bad'); ctx.lineWidth = e === null ? 1.5 : 3;
+        ctx.beginPath(); ctx.roundRect(x, y, bw, bh, 10); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = css('--text'); ctx.font = 'bold 13px system-ui'; ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillText(nd.name, x + 10, y + 8);
+        ctx.textAlign = 'right'; ctx.font = 'bold 12px system-ui';
+        ctx.fillStyle = e === null ? css('--muted') : e ? css('--good') : css('--bad'); ctx.fillText(e === null ? '?' : e ? 'TRUE' : 'FALSE', x + bw - 10, y + 8);
+        const by = y + 30, bwid = bw - 20, bhh = 12;
+        ctx.fillStyle = css('--bg-soft'); ctx.fillRect(x + 10, by, bwid, bhh);
+        ctx.fillStyle = e === null ? css('--accent') : e ? css('--good') : css('--bad'); ctx.fillRect(x + 10, by, bwid * post[i], bhh);
+        ctx.strokeStyle = css('--warn'); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x + 10 + bwid * prior[i], by - 3); ctx.lineTo(x + 10 + bwid * prior[i], by + bhh + 3); ctx.stroke();
+        ctx.fillStyle = css('--muted'); ctx.font = '11px system-ui'; ctx.textAlign = 'left'; ctx.fillText(`P(true) = ${pct(post[i])}`, x + 10, by + bhh + 4);
+      });
+      const idx = (id: string) => net.nodes.findIndex((nd) => nd.id === id);
+      let note = '';
+      if (netIn.value === 'wet') {
+        const [R, S, W] = ['R', 'S', 'W'].map(idx);
+        if (ev[W] === true && ev[R] === null && ev[S] === null) note = `Wet grass raises both causes: Rain ${pct(prior[R])} → ${pct(post[R])}, Sprinkler ${pct(prior[S])} → ${pct(post[S])}. Now set Sprinkler to true.`;
+        else if (ev[W] === true && ev[S] === true && ev[R] === null) { const pw = posteriors(net, net.nodes.map((_, i) => (i === W ? true : null))).post[R]; note = `Explaining away: P(Rain | wet) = ${pct(pw)}, but P(Rain | wet, sprinkler) = ${pct(post[R])}. Rain and Sprinkler are independent a priori, yet dependent once Wet grass is observed.`; }
+        else if (ev[W] === null && (ev[S] !== null || ev[R] !== null)) note = 'With Wet grass unobserved, Rain and Sprinkler stay independent: setting one leaves the other at its prior.';
+      } else {
+        const [B, E, J, M] = ['B', 'E', 'J', 'M'].map(idx);
+        if (ev[J] === true && ev[M] === true && ev[E] === null && ev[B] === null) note = `Both calls lift P(Burglary) from ${pct(prior[B])} to ${pct(post[B])}. Now add the earthquake.`;
+        else if (ev[J] === true && ev[M] === true && ev[E] === true && ev[B] === null) { const pw = posteriors(net, net.nodes.map((_, i) => (i === J || i === M ? true : null))).post[B]; note = `Explaining away: the earthquake accounts for the alarm, so P(Burglary) falls from ${pct(pw)} to ${pct(post[B])}.`; }
+      }
+      const obs = net.nodes.filter((_, i) => ev[i] !== null).map((nd) => `${nd.id}=${ev[net.nodes.indexOf(nd)] ? 'T' : 'F'}`).join(', ');
+      root.querySelector('[data-readout]')!.innerHTML = `<div>P(evidence${obs ? ': ' + obs : ''}) = ${Z < 0.001 ? Z.toExponential(3) : Z.toFixed(4)}</div>${note ? `<div>${note}</div>` : ''}`;
+    }
+    c.addEventListener('pointerdown', (e) => {
+      const r = c.getBoundingClientRect(); const px = e.clientX - r.left, py = e.clientY - r.top;
+      const i = boxes.findIndex(([x, y, bw, bh]) => px >= x && px <= x + bw && py >= y && py <= y + bh);
+      if (i < 0) return;
+      ev[i] = ev[i] === null ? true : ev[i] ? false : null; draw();
+    });
+    netIn.addEventListener('change', setup);
+    setup();
+    onResize(c, draw);
+  }
+</script>

@@ -1,0 +1,204 @@
+<div class="demo" data-demo="alignment-dp">
+  <div class="demo-title">🧬 Alignment table, step by step</div>
+  <div class="muted small">Edit the two sequences (letters A–Z, up to 10 each) and the scores, then Step or Play to fill the table one cell at a time. The current cell is outlined with the three neighbours it reads from. When the table is full, the traceback path lights up and the alignment appears below. Tap any filled cell to see how it was computed.</div>
+  <canvas></canvas>
+  <div class="controls">
+    <label>Sequence x (rows)<input type="text" class="ad-seq" value="GATTACA" maxlength="10" spellcheck="false" autocomplete="off" data-x /></label>
+    <label>Sequence y (columns)<input type="text" class="ad-seq" value="GCATGCU" maxlength="10" spellcheck="false" autocomplete="off" data-y /></label>
+    <label>Mode<select data-mode>
+      <option value="nw">Global (Needleman–Wunsch)</option>
+      <option value="sw">Local (Smith–Waterman)</option>
+    </select></label>
+    <label><span>Match score = <span data-o="ma"></span></span><input type="range" min="0" max="5" step="1" value="1" data-ma /></label>
+    <label><span>Mismatch score = <span data-o="mi"></span></span><input type="range" min="-5" max="0" step="1" value="-1" data-mi /></label>
+    <label><span>Gap penalty g = <span data-o="g"></span></span><input type="range" min="0" max="5" step="1" value="2" data-g /></label>
+    <label>Fill the table<span class="row">
+      <button type="button" class="btn small" data-step>Step</button>
+      <button type="button" class="btn small" data-play>Play</button>
+      <button type="button" class="btn small" data-all>Fill all</button>
+      <button type="button" class="btn small" data-reset>Reset</button>
+    </span></label>
+  </div>
+  <div class="readout" data-readout></div>
+  <pre class="ad-align" data-align></pre>
+</div>
+<style>
+  .ad-seq { font-family: var(--mono); font-size: 0.95rem; padding: 0.3rem 0.45rem; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--text); text-transform: uppercase; letter-spacing: 0.08em; }
+  .ad-align { font-family: var(--mono); font-size: 0.95rem; line-height: 1.35; margin: 0.5rem 0 0; padding: 0.5rem 0.7rem; background: var(--bg-soft); border-radius: 10px; color: var(--text); overflow-x: auto; min-height: 1.4em; }
+  .ad-align:empty { display: none; }
+</style>
+<script>
+  import { setupCanvas, css, onResize } from '../../scripts/canvas';
+  const clean = (s: string) => s.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 10);
+  for (const root of document.querySelectorAll<HTMLElement>('[data-demo="alignment-dp"]')) {
+    const c = root.querySelector('canvas')!;
+    const q = <T extends Element>(s: string) => root.querySelector<T>(s)!;
+    const xIn = q<HTMLInputElement>('[data-x]'), yIn = q<HTMLInputElement>('[data-y]');
+    const modeSel = q<HTMLSelectElement>('[data-mode]');
+    const maIn = q<HTMLInputElement>('[data-ma]'), miIn = q<HTMLInputElement>('[data-mi]'), gIn = q<HTMLInputElement>('[data-g]');
+    const playBtn = q<HTMLButtonElement>('[data-play]');
+    const out = q<HTMLElement>('[data-readout]'), alignOut = q<HTMLElement>('[data-align]');
+    let x = '', y = '', m = 0, n = 0, local = false, ma = 1, mi = -1, g = 2;
+    let F: number[][] = [];
+    let filled = 0; // number of interior cells filled, row-major
+    let timer = 0;
+    let focus: [number, number] | null = null; // cell whose computation is shown
+    let path: [number, number][] = [];
+    let geom = { x0: 0, y0: 0, cs: 30 };
+    const s = (i: number, j: number) => (x[i - 1] === y[j - 1] ? ma : mi);
+    const cellOf = (k: number): [number, number] => [Math.floor(k / n) + 1, (k % n) + 1];
+    const isFilled = (i: number, j: number) => i === 0 || j === 0 || (i - 1) * n + (j - 1) < filled;
+    const done = () => filled >= m * n;
+
+    function reset() {
+      stop();
+      x = clean(xIn.value); y = clean(yIn.value);
+      if (xIn.value !== x) xIn.value = x;
+      if (yIn.value !== y) yIn.value = y;
+      m = x.length; n = y.length; local = modeSel.value === 'sw';
+      ma = Number(maIn.value); mi = Number(miIn.value); g = Number(gIn.value);
+      q('[data-o="ma"]').textContent = (ma > 0 ? '+' : '') + ma;
+      q('[data-o="mi"]').textContent = String(mi);
+      q('[data-o="g"]').textContent = String(g);
+      F = Array.from({ length: m + 1 }, (_, i) => Array.from({ length: n + 1 }, (_, j) => (local ? 0 : -g * (i + j))));
+      filled = 0; focus = null; path = [];
+      if (done()) finish();
+      draw();
+    }
+    function candidates(i: number, j: number) {
+      const d = F[i - 1][j - 1] + s(i, j), u = F[i - 1][j] - g, l = F[i][j - 1] - g;
+      return { d, u, l, v: Math.max(d, u, l, local ? 0 : -Infinity) };
+    }
+    function step() {
+      if (done()) return;
+      const [i, j] = cellOf(filled);
+      F[i][j] = candidates(i, j).v;
+      filled++; focus = [i, j];
+      if (done()) finish();
+      draw();
+    }
+    function finish() {
+      stop();
+      // traceback; ties prefer diagonal, then up, then left
+      let i = m, j = n;
+      if (local) {
+        let best = 0; i = 0; j = 0;
+        for (let a = 1; a <= m; a++) for (let b = 1; b <= n; b++) if (F[a][b] > best) { best = F[a][b]; i = a; j = b; }
+      }
+      path = [[i, j]];
+      let ax = '', ay = '', mid = '';
+      while (i > 0 || j > 0) {
+        if (local && F[i][j] === 0) break;
+        if (i > 0 && j > 0 && F[i][j] === F[i - 1][j - 1] + s(i, j)) {
+          ax = x[i - 1] + ax; ay = y[j - 1] + ay; mid = (x[i - 1] === y[j - 1] ? '|' : ' ') + mid; i--; j--;
+        } else if (i > 0 && F[i][j] === F[i - 1][j] - g) { ax = x[i - 1] + ax; ay = '-' + ay; mid = ' ' + mid; i--; }
+        else { ax = '-' + ax; ay = y[j - 1] + ay; mid = ' ' + mid; j--; }
+        path.push([i, j]);
+      }
+      const [ei, ej] = path[0];
+      const score = F[ei][ej];
+      if (local && score === 0) alignOut.textContent = 'No positive-scoring local alignment: every cell is 0.';
+      else if (!local && m === 0 && n === 0) alignOut.textContent = '';
+      else {
+        const where = local ? `   (x ${i + 1}–${ei}, y ${j + 1}–${ej})` : '';
+        alignOut.textContent = `x  ${ax}\n   ${mid}\ny  ${ay}\nscore = ${score}${where}`;
+      }
+    }
+    function stop() { if (timer) { clearInterval(timer); timer = 0; } playBtn.textContent = 'Play'; }
+    function play() {
+      if (timer) { stop(); return; }
+      if (done()) reset();
+      playBtn.textContent = 'Pause';
+      timer = window.setInterval(() => { step(); if (done()) stop(); }, 160);
+    }
+    function describe() {
+      const nm = local ? 'H' : 'F';
+      if (!focus && done() && path.length) {
+        const [ei, ej] = path[0];
+        out.textContent = `✓ Table complete. ${local ? `Best local score = largest cell H(${ei},${ej}) = ${F[ei][ej]}` : `Global score = F(${m},${n}) = ${F[m][n]}`}; the traceback path is shown in green. Tap a cell to inspect it.`;
+        return;
+      }
+      if (!focus) {
+        out.textContent = local
+          ? `Local: first row and column are 0, every cell is max(diag + s, up − g, left − g, 0), and the answer is the largest cell. ${m * n} cells to fill.`
+          : `Global: first row and column are −g·i and −g·j, every cell is max(diag + s, up − g, left − g), and the answer is the bottom-right cell. ${m * n} cells to fill.`;
+        return;
+      }
+      const [i, j] = focus;
+      if (i === 0 || j === 0) { out.textContent = `${nm}(${i},${j}) = ${F[i][j]} (border cell)`; return; }
+      const { d, u, l, v } = candidates(i, j);
+      const sv = s(i, j);
+      const sTxt = `${x[i - 1]}/${y[j - 1]} ${x[i - 1] === y[j - 1] ? 'match' : 'mismatch'} s = ${sv}`;
+      out.textContent = `${nm}(${i},${j}) = max(diag ${F[i - 1][j - 1]} + ${sv < 0 ? `(${sv})` : sv} = ${d}, up ${F[i - 1][j]} − ${g} = ${u}, left ${F[i][j - 1]} − ${g} = ${l}${local ? ', 0' : ''}) = ${v}    [${sTxt}]${done() ? '    ✓ table complete' : ''}`;
+    }
+    function draw() {
+      const cols = n + 2, rows = m + 2;
+      const w0 = c.clientWidth || 600;
+      const cs = Math.max(22, Math.min(46, Math.floor((w0 - 8) / cols)));
+      const { ctx, w, h } = setupCanvas(c, Math.min(1.4, (rows * cs + 8) / w0));
+      const x0 = Math.max(4, (w - cols * cs) / 2), y0 = Math.max(4, (h - rows * cs) / 2);
+      geom = { x0, y0, cs };
+      ctx.clearRect(0, 0, w, h);
+      const X = (j: number) => x0 + (j + 1) * cs, Y = (i: number) => y0 + (i + 1) * cs;
+      const onPath = new Set(done() ? path.map(([a, b]) => a * 100 + b) : []);
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      // headers
+      ctx.font = `700 ${Math.round(cs * 0.45)}px ui-monospace, monospace`;
+      ctx.fillStyle = css('--muted');
+      ctx.fillText('–', X(0) + cs / 2, y0 + cs / 2); ctx.fillText('–', x0 + cs / 2, Y(0) + cs / 2);
+      for (let j = 1; j <= n; j++) { ctx.fillStyle = css('--t-bio'); ctx.fillText(y[j - 1], X(j) + cs / 2, y0 + cs / 2); }
+      for (let i = 1; i <= m; i++) { ctx.fillStyle = css('--t-bio'); ctx.fillText(x[i - 1], x0 + cs / 2, Y(i) + cs / 2); }
+      // cells
+      ctx.font = `${Math.round(cs * 0.38)}px ui-monospace, monospace`;
+      for (let i = 0; i <= m; i++) for (let j = 0; j <= n; j++) {
+        const px = X(j), py = Y(i);
+        let bg = css('--bg-soft');
+        if (onPath.has(i * 100 + j)) bg = css('--good-soft');
+        else if (focus && focus[0] === i && focus[1] === j) bg = css('--accent-soft');
+        ctx.fillStyle = bg; ctx.fillRect(px + 1, py + 1, cs - 2, cs - 2);
+      }
+      // traceback line, drawn under the numbers
+      if (done() && path.length > 1) {
+        ctx.strokeStyle = css('--good'); ctx.lineWidth = 2.5; ctx.globalAlpha = 0.55; ctx.beginPath();
+        path.forEach(([a, b], k) => { const px = X(b) + cs / 2, py = Y(a) + cs / 2; k ? ctx.lineTo(px, py) : ctx.moveTo(px, py); });
+        ctx.stroke(); ctx.globalAlpha = 1;
+      }
+      for (let i = 0; i <= m; i++) for (let j = 0; j <= n; j++) {
+        const px = X(j), py = Y(i);
+        if (isFilled(i, j)) {
+          ctx.font = `${onPath.has(i * 100 + j) ? 700 : 400} ${Math.round(cs * 0.38)}px ui-monospace, monospace`;
+          ctx.fillStyle = onPath.has(i * 100 + j) ? css('--good') : css('--text');
+          ctx.fillText(String(F[i][j]), px + cs / 2, py + cs / 2 + 1);
+        }
+      }
+      // grid
+      ctx.strokeStyle = css('--line'); ctx.lineWidth = 1;
+      ctx.strokeRect(X(0) + 0.5, Y(0) + 0.5, (n + 1) * cs, (m + 1) * cs);
+      // next cell + neighbours, or focused cell + neighbours
+      const hl = focus ?? (filled === 0 && m * n > 0 ? ([1, 1] as [number, number]) : null);
+      if (hl && hl[0] > 0 && hl[1] > 0) {
+        const [i, j] = hl;
+        ctx.lineWidth = 2; ctx.strokeStyle = css('--warn');
+        for (const [a, b] of [[i - 1, j - 1], [i - 1, j], [i, j - 1]]) ctx.strokeRect(X(b) + 2, Y(a) + 2, cs - 4, cs - 4);
+        ctx.strokeStyle = css('--accent'); ctx.lineWidth = 3; ctx.strokeRect(X(j) + 2, Y(i) + 2, cs - 4, cs - 4);
+      }
+      if (!done()) alignOut.textContent = '';
+      describe();
+    }
+    c.addEventListener('pointerdown', (e) => {
+      const r = c.getBoundingClientRect();
+      const j = Math.floor((e.clientX - r.left - geom.x0) / geom.cs) - 1;
+      const i = Math.floor((e.clientY - r.top - geom.y0) / geom.cs) - 1;
+      if (i < 0 || j < 0 || i > m || j > n || !isFilled(i, j)) return;
+      focus = [i, j]; draw();
+    });
+    xIn.addEventListener('input', reset); yIn.addEventListener('input', reset);
+    [modeSel, maIn, miIn, gIn].forEach((el) => el.addEventListener('input', reset));
+    q('[data-step]').addEventListener('click', () => { stop(); step(); });
+    playBtn.addEventListener('click', play);
+    q('[data-all]').addEventListener('click', () => { stop(); while (!done()) { const [i, j] = cellOf(filled); F[i][j] = candidates(i, j).v; filled++; } focus = null; finish(); draw(); });
+    q('[data-reset]').addEventListener('click', reset);
+    reset();
+    onResize(c, draw);
+  }
+</script>

@@ -1,0 +1,205 @@
+<div class="demo" data-demo="plm-mask">
+  <div class="demo-title">🎭 Masked amino acid prediction</div>
+  <div class="muted small">No real protein language model fits in a browser tab, so the "model" here is a <strong>profile</strong>: the pseudocounted column frequencies of the 16-sequence alignment below, standing in for a PLM. It uses the column and nothing else, so it cannot see context the way a Transformer does. Click a column to mask that position of the query (top row, outlined) and read the predicted distribution, the loss and a variant score.</div>
+  <canvas></canvas>
+  <div class="controls">
+    <label>Pseudocount α = <span data-o="pc"></span><input type="range" min="0.05" max="2" step="0.05" value="0.5" data-pc /></label>
+    <label><span class="lbl">Mutate the masked position to</span><select data-mut></select></label>
+    <label><span class="lbl">Evaluate</span><span class="row">
+      <button type="button" class="btn small" data-rand>Mask 15% at random</button>
+      <button type="button" class="btn small" data-all>Score every position</button>
+      <button type="button" class="btn small" data-clear>Clear</button>
+    </span></label>
+  </div>
+  <div class="readout" data-readout></div>
+</div>
+<style>
+  .demo[data-demo='plm-mask'] .lbl { color: var(--muted); }
+</style>
+<script>
+  import { setupCanvas, css, onResize } from '../../scripts/canvas';
+  const AA = 'ACDEFGHIKLMNPQRSTVWY'.split('');
+  const MSA = [
+    'MKLIACGTQIVKETSVCRYS',
+    'MRVLSCGSELVREHAFCRWS',
+    'LRIVACGTQIVREDTLCKYS',
+    'MRIISCGTKVIHNQALCKFA',
+    'MKVVSCGSQIIREGSMCKYS',
+    'MRILACGSEIARDDGLCQYA',
+    'LRIVSCGTEVVKENGLCKFT',
+    'MRVLSCGTEIIHDSSICKYA',
+    'MRVVSCGTDLVKEDSLCRYA',
+    'MKVVACGTQVIKNGGMCKYT',
+    'LKVISCGTELVQNAALCKFS',
+    'MKVIGCGTDVVQDTAFCQFT',
+    'LKVVGCGSEVIKEDGVCKFA',
+    'LKVLGCGTQVAQSSSMCRLN',
+    'MRVLACGSEVAQDDTMCRYA',
+    'MKVMACGTEIVKEHAVCQFA',
+  ];
+  const L = MSA[0].length;
+  const NSEQ = MSA.length;
+  const QUERY = MSA[0];
+
+  /** The toy "model": column frequencies over all sequences, with pseudocounts. */
+  function profile(alpha: number) {
+    return Array.from({ length: L }, (_, i) => {
+      const counts = new Map<string, number>();
+      for (const s of MSA) counts.set(s[i], (counts.get(s[i]) || 0) + 1);
+      const z = NSEQ + alpha * AA.length;
+      return AA.map((a) => ((counts.get(a) || 0) + alpha) / z);
+    });
+  }
+
+  for (const root of document.querySelectorAll<HTMLElement>('[data-demo="plm-mask"]')) {
+    const c = root.querySelector('canvas')!;
+    const q = <T extends Element>(s: string) => root.querySelector<T>(s)!;
+    const pcIn = q<HTMLInputElement>('[data-pc]');
+    const mutSel = q<HTMLSelectElement>('[data-mut]');
+    mutSel.innerHTML = AA.map((a) => `<option value="${a}">${a}</option>`).join('');
+    mutSel.value = 'A';
+    let pos = 2; // 0-based position of the masked residue
+    let masked = new Set<number>([2]);
+    let batch: { mean: number; ppl: number; n: number } | null = null;
+    let seed = 1;
+    let geom = { x0: 0, y0: 0, cw: 14, ch: 13 };
+
+    function draw() {
+      const alpha = Number(pcIn.value);
+      q('[data-o="pc"]').textContent = alpha.toFixed(2);
+      const P = profile(alpha);
+      // the canvas height follows the content: 16 alignment rows plus the bar chart
+      const wNow = c.clientWidth || 600;
+      const padX = 10, padTop = 16;
+      const cw0 = Math.max(9, Math.min(22, (wNow - 2 * padX) / L));
+      const ch0 = Math.min(13, cw0 * 0.95);
+      const needed = padTop + ch0 * (NSEQ + 1) + 22 + Math.max(130, wNow * 0.22) + 26;
+      const { ctx, w, h } = setupCanvas(c, needed / wNow);
+      ctx.clearRect(0, 0, w, h);
+
+      // ---- alignment grid ----
+      const cw = Math.max(9, Math.min(22, (w - 2 * padX) / L));
+      const gridW = cw * L;
+      const x0 = (w - gridW) / 2;
+      const ch = Math.min(13, cw * 0.95);
+      const gridH = ch * (NSEQ + 1);
+      geom = { x0, y0: padTop, cw, ch };
+      ctx.font = `600 ${Math.min(12, ch - 2)}px ui-monospace, Menlo, Consolas, monospace`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      for (let r = 0; r < NSEQ; r++) {
+        for (let i = 0; i < L; i++) {
+          const cx = x0 + i * cw + cw / 2;
+          const cy = padTop + r * ch + ch / 2;
+          if (r === 0) {
+            ctx.fillStyle = masked.has(i) ? css('--accent-soft') : css('--bg-soft');
+            ctx.fillRect(x0 + i * cw, padTop, cw - 1, ch - 1);
+          }
+          if (i === pos) {
+            ctx.fillStyle = css('--accent');
+            ctx.globalAlpha = 0.12;
+            ctx.fillRect(x0 + i * cw, padTop + r * ch, cw - 1, ch - 1);
+            ctx.globalAlpha = 1;
+          }
+          const isMaskedQuery = r === 0 && masked.has(i);
+          ctx.fillStyle = isMaskedQuery ? css('--accent') : r === 0 ? css('--text') : css('--muted');
+          ctx.fillText(isMaskedQuery ? '▢' : MSA[r][i], cx, cy);
+        }
+      }
+      // query row outline + position ruler
+      ctx.strokeStyle = css('--text');
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(x0, padTop - 1, gridW - 1, ch);
+      ctx.fillStyle = css('--muted');
+      ctx.font = '500 10px ui-sans-serif, system-ui';
+      for (let i = 0; i < L; i += 5) ctx.fillText(String(i + 1), x0 + i * cw + cw / 2, padTop + gridH + 7);
+
+      // ---- bar chart of the predicted distribution at pos ----
+      const top = padTop + gridH + 22;
+      const chartH = h - top - 22;
+      const bw = (w - 2 * padX) / AA.length;
+      const p = P[pos];
+      const pmax = Math.max(...p);
+      const wt = QUERY[pos];
+      const mut = mutSel.value;
+      AA.forEach((a, k) => {
+        const bx = padX + k * bw;
+        const bh = (p[k] / pmax) * (chartH - 4);
+        ctx.fillStyle = a === wt ? css('--good') : a === mut ? css('--bad') : css('--accent');
+        ctx.globalAlpha = a === wt || a === mut ? 1 : 0.55;
+        ctx.fillRect(bx + 1, top + chartH - bh, bw - 2, bh);
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = a === wt ? css('--good') : a === mut ? css('--bad') : css('--muted');
+        ctx.font = `${a === wt || a === mut ? '700' : '500'} 11px ui-monospace, Menlo, Consolas, monospace`;
+        ctx.fillText(a, bx + bw / 2, top + chartH + 11);
+      });
+      ctx.strokeStyle = css('--line');
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(padX, top + chartH); ctx.lineTo(w - padX, top + chartH); ctx.stroke();
+      ctx.textAlign = 'left';
+      ctx.fillStyle = css('--muted');
+      ctx.font = '600 11px ui-sans-serif, system-ui';
+      ctx.fillText(
+        w < 520
+          ? `p(x${pos + 1} = a): wt ${wt} green, mut ${mut} red`
+          : `p(x${pos + 1} = a | column), wild type ${wt} in green, mutant ${mut} in red`,
+        padX,
+        top - 6,
+      );
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'alphabetic';
+
+      // ---- readout ----
+      const pwt = p[AA.indexOf(wt)];
+      const pmut = p[AA.indexOf(mut)];
+      const llr = Math.log(pmut) - Math.log(pwt);
+      const verdict = llr > -0.5 ? 'likely tolerated' : llr > -2 ? 'uncertain' : 'likely damaging';
+      let extra = '';
+      if (batch) extra = `   ·   ${batch.n} masked positions: mean loss ${batch.mean.toFixed(3)} nats → perplexity ${batch.ppl.toFixed(2)} (uniform-20 baseline: loss ${Math.log(20).toFixed(3)}, perplexity 20)`;
+      q('[data-readout]').textContent =
+        `position ${pos + 1}: p(${wt}) = ${pwt.toFixed(3)}, loss −log p = ${(-Math.log(pwt)).toFixed(3)} nats   ·   ${wt}→${mut}: LLR = ${llr >= 0 ? '+' : ''}${llr.toFixed(3)} (${verdict})${extra}`;
+    }
+
+    function scoreSet(idx: number[]) {
+      const P = profile(Number(pcIn.value));
+      const losses = idx.map((i) => -Math.log(P[i][AA.indexOf(QUERY[i])]));
+      const mean = losses.reduce((a, b) => a + b, 0) / losses.length;
+      batch = { mean, ppl: Math.exp(mean), n: losses.length };
+    }
+
+    q<HTMLButtonElement>('[data-rand]').addEventListener('click', () => {
+      // deterministic pseudo-random subset, different on each click
+      seed = (seed * 1103515245 + 12345) >>> 0;
+      let s = seed;
+      const rnd = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
+      const idx = [...Array(L).keys()].filter(() => rnd() < 0.15);
+      const chosen = idx.length ? idx : [Math.floor(rnd() * L)];
+      masked = new Set(chosen);
+      pos = chosen[0];
+      scoreSet(chosen);
+      draw();
+    });
+    q<HTMLButtonElement>('[data-all]').addEventListener('click', () => {
+      const idx = [...Array(L).keys()];
+      masked = new Set(idx);
+      scoreSet(idx);
+      draw();
+    });
+    q<HTMLButtonElement>('[data-clear]').addEventListener('click', () => {
+      masked = new Set([pos]);
+      batch = null;
+      draw();
+    });
+    c.addEventListener('pointerdown', (e) => {
+      const r = c.getBoundingClientRect();
+      const i = Math.floor((e.clientX - r.left - geom.x0) / geom.cw);
+      if (i >= 0 && i < L) {
+        pos = i;
+        masked.add(i);
+        draw();
+      }
+    });
+    [pcIn, mutSel].forEach((el) => el.addEventListener('input', () => { batch = null; draw(); }));
+    onResize(c, draw);
+  }
+</script>

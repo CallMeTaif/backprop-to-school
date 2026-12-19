@@ -1,0 +1,167 @@
+<div class="demo" data-demo="fdr-pvalues">
+  <div class="demo-title">🧬 FDR vs Bonferroni on 1,000 genes</div>
+  <div class="muted small">Each simulated gene gets a one-sided z test. True nulls have z ~ N(0, 1); real effects have z ~ N(effect, 1). Left: the p-value histogram (flat floor = nulls, spike near 0 = signal). Right: the smallest p-values in rank order on a log scale, with the Benjamini–Hochberg line p₍ᵢ₎ ≤ (i/m)·q and the Bonferroni line q/m. Filled dots are real effects, hollow dots are nulls.</div>
+  <div class="fdr-grid">
+    <canvas data-hist></canvas>
+    <canvas data-rank></canvas>
+  </div>
+  <div class="controls">
+    <label>Share of true nulls π₀ = <span data-o="pi0"></span><input type="range" min="0.5" max="1" step="0.01" value="0.9" data-pi0 /></label>
+    <label>Effect size (z shift) = <span data-o="mu"></span><input type="range" min="0" max="5" step="0.1" value="2.5" data-mu /></label>
+    <label>Target level q = <span data-o="q"></span><input type="range" min="0.01" max="0.25" step="0.01" value="0.05" data-q /></label>
+    <label>Sample<span><button class="btn small" type="button" data-new>New sample 🎲</button> <span class="muted small" data-o="seed"></span></span></label>
+  </div>
+  <div class="readout" data-readout></div>
+</div>
+<style>
+  .fdr-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
+  @media (max-width: 640px) { .fdr-grid { grid-template-columns: 1fr; } }
+  .fdr-wrap { overflow-x: auto; }
+  .fdr-table { border-collapse: collapse; margin-top: 0.3rem; font-size: 0.8rem; font-family: inherit; }
+  .fdr-table th, .fdr-table td { border: 1px solid var(--line); padding: 0.2rem 0.5rem; text-align: right; }
+  .fdr-table th:first-child, .fdr-table td:first-child { text-align: left; }
+  .fdr-table th { background: var(--bg-soft); }
+</style>
+<script>
+  import { setupCanvas, view, css, onResize } from '../../scripts/canvas';
+  const M = 1000;
+  function mulberry32(a: number) {
+    return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  }
+  // complementary error function, fractional error below 1.2e-7 everywhere (Chebyshev fit)
+  function erfc(x: number) {
+    const z = Math.abs(x), t = 1 / (1 + 0.5 * z);
+    const r = t * Math.exp(-z * z - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 + t * (-0.18628806 + t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))));
+    return x >= 0 ? r : 2 - r;
+  }
+  const upperTail = (z: number) => 0.5 * erfc(z / Math.SQRT2); // P(Z > z)
+
+  for (const root of document.querySelectorAll<HTMLElement>('[data-demo="fdr-pvalues"]')) {
+    const cH = root.querySelector<HTMLCanvasElement>('[data-hist]')!;
+    const cR = root.querySelector<HTMLCanvasElement>('[data-rank]')!;
+    const piIn = root.querySelector<HTMLInputElement>('[data-pi0]')!;
+    const muIn = root.querySelector<HTMLInputElement>('[data-mu]')!;
+    const qIn = root.querySelector<HTMLInputElement>('[data-q]')!;
+    let seed = 1;
+    let z0 = new Float64Array(M), order = new Int32Array(M);
+    function sample() {
+      const rnd = mulberry32(seed * 7919 + 17);
+      for (let i = 0; i < M; i += 2) {
+        const u1 = Math.max(rnd(), 1e-12), u2 = rnd(), r = Math.sqrt(-2 * Math.log(u1));
+        z0[i] = r * Math.cos(2 * Math.PI * u2); if (i + 1 < M) z0[i + 1] = r * Math.sin(2 * Math.PI * u2);
+      }
+      // random order deciding which genes are the real effects (the first m1 in this order)
+      const idx = Array.from({ length: M }, (_, i) => i);
+      for (let i = M - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [idx[i], idx[j]] = [idx[j], idx[i]]; }
+      order = Int32Array.from(idx);
+      root.querySelector('[data-o="seed"]')!.textContent = `seed ${seed}`;
+    }
+
+    function draw() {
+      const pi0 = Number(piIn.value), mu = Number(muIn.value), q = Number(qIn.value);
+      root.querySelector('[data-o="pi0"]')!.textContent = pi0.toFixed(2);
+      root.querySelector('[data-o="mu"]')!.textContent = mu.toFixed(1);
+      root.querySelector('[data-o="q"]')!.textContent = q.toFixed(2);
+      const m1 = Math.round((1 - pi0) * M);
+      const alt = new Uint8Array(M);
+      for (let r = 0; r < m1; r++) alt[order[r]] = 1;
+      const p = new Float64Array(M);
+      for (let i = 0; i < M; i++) p[i] = Math.max(upperTail(z0[i] + (alt[i] ? mu : 0)), 1e-300);
+      const ranked = Array.from({ length: M }, (_, i) => i).sort((a, b) => p[a] - p[b]);
+      // BH: largest k with p_(k) <= k q / m
+      let kBH = 0;
+      for (let k = 1; k <= M; k++) if (p[ranked[k - 1]] <= (k * q) / M) kBH = k;
+      const bonf = q / M;
+      let kBon = 0; while (kBon < M && p[ranked[kBon]] <= bonf) kBon++;
+      const count = (k: number) => { let t = 0; for (let r = 0; r < k; r++) t += alt[ranked[r]]; return t; };
+      const tBH = count(kBH), tBon = count(kBon);
+
+      const pos = css('--t-bio'), neg = css('--muted'), accent = css('--accent'), warn = css('--warn'), text = css('--text');
+      // ---- histogram
+      {
+        const narrow = cH.clientWidth < 380;
+        const { ctx, w, h } = setupCanvas(cH, narrow ? 0.7 : 0.8);
+        ctx.clearRect(0, 0, w, h);
+        const B = 20, nullC = new Array(B).fill(0), altC = new Array(B).fill(0);
+        for (let i = 0; i < M; i++) { const b = Math.min(B - 1, Math.floor(p[i] * B)); (alt[i] ? altC : nullC)[b]++; }
+        const top = Math.max(60, ...nullC.map((n, b) => n + altC[b])) * 1.1;
+        const padL = 34, padB = 22, padT = 18;
+        const v = view(w - padL - 6, h - padB - padT, 0, 1, 0, top);
+        const X = (x: number) => padL + v.X(x), Y = (y: number) => padT + v.Y(y);
+        ctx.strokeStyle = css('--line'); ctx.lineWidth = 1; ctx.beginPath();
+        for (let y = 0; y <= top; y += top > 400 ? 100 : top > 150 ? 50 : 20) { ctx.moveTo(padL, Y(y)); ctx.lineTo(w - 6, Y(y)); }
+        ctx.stroke();
+        for (let b = 0; b < B; b++) {
+          const xa = X(b / B) + 1, xb = X((b + 1) / B) - 1;
+          ctx.fillStyle = neg; ctx.globalAlpha = 0.55; ctx.fillRect(xa, Y(nullC[b]), xb - xa, Y(0) - Y(nullC[b]));
+          ctx.fillStyle = pos; ctx.globalAlpha = 0.85; ctx.fillRect(xa, Y(nullC[b] + altC[b]), xb - xa, Y(nullC[b]) - Y(nullC[b] + altC[b]));
+        }
+        ctx.globalAlpha = 1;
+        const floor = (pi0 * M) / B;
+        ctx.strokeStyle = text; ctx.setLineDash([5, 4]); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(X(0), Y(floor)); ctx.lineTo(X(1), Y(floor)); ctx.stroke(); ctx.setLineDash([]);
+        ctx.font = '11px system-ui, sans-serif'; ctx.fillStyle = css('--muted'); ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+        for (const t of [0, 0.25, 0.5, 0.75, 1]) ctx.fillText(String(t), X(t), h - padB + 5);
+        ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+        for (let y = 0; y <= top; y += top > 400 ? 100 : top > 150 ? 50 : 20) ctx.fillText(String(y), padL - 4, Y(y));
+        ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillStyle = text;
+        ctx.fillText('p-value histogram (20 bins)', padL + 4, 2);
+        ctx.fillStyle = css('--muted'); ctx.textAlign = 'right';
+        ctx.fillText(`null floor π₀m/20 = ${floor.toFixed(0)}`, w - 8, Y(floor) - 15);
+      }
+      // ---- ranked p-values on log scale
+      {
+        const narrow = cR.clientWidth < 380;
+        const { ctx, w, h } = setupCanvas(cR, narrow ? 0.7 : 0.8);
+        ctx.clearRect(0, 0, w, h);
+        const K = Math.min(M, Math.max(40, Math.ceil(Math.max(kBH, m1) * 1.4)));
+        const ymin = Math.min(-7, Math.floor(Math.log10(p[ranked[0]])) - 0.5);
+        const padL = 34, padB = 22, padT = 18;
+        const v = view(w - padL - 16, h - padB - padT, 0, K, ymin, 0);
+        const X = (x: number) => padL + v.X(x), Y = (y: number) => padT + v.Y(y);
+        ctx.strokeStyle = css('--line'); ctx.lineWidth = 1; ctx.beginPath();
+        const ystep = ymin < -14 ? 4 : 2;
+        for (let y = 0; y >= ymin; y -= ystep) { ctx.moveTo(padL, Y(y)); ctx.lineTo(w - 16, Y(y)); }
+        ctx.stroke();
+        ctx.font = '11px system-ui, sans-serif'; ctx.fillStyle = css('--muted'); ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+        for (let y = 0; y >= ymin; y -= ystep) ctx.fillText(y === 0 ? '1' : `1e${y}`, padL - 3, Y(y));
+        ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+        const xt = K > 400 ? 200 : K > 150 ? 50 : K > 60 ? 20 : 10;
+        for (let x = 0; x <= K; x += xt) ctx.fillText(String(x), X(x), h - padB + 5);
+        // discovery region
+        if (kBH > 0) { ctx.fillStyle = accent; ctx.globalAlpha = 0.08; ctx.fillRect(X(0.5), padT, X(kBH + 0.5) - X(0.5), h - padB - padT); ctx.globalAlpha = 1; }
+        // BH line
+        ctx.strokeStyle = accent; ctx.lineWidth = 2; ctx.beginPath();
+        for (let i = 1; i <= K; i++) { const y = Math.log10((i * q) / M); i === 1 ? ctx.moveTo(X(i), Y(y)) : ctx.lineTo(X(i), Y(y)); }
+        ctx.stroke();
+        // Bonferroni line
+        ctx.strokeStyle = warn; ctx.setLineDash([6, 4]); ctx.beginPath(); ctx.moveTo(X(0), Y(Math.log10(bonf))); ctx.lineTo(X(K), Y(Math.log10(bonf))); ctx.stroke(); ctx.setLineDash([]);
+        // points
+        const r = K > 300 ? 1.8 : 2.8;
+        for (let i = 1; i <= K; i++) {
+          const g = ranked[i - 1]; const y = Math.max(ymin, Math.log10(p[g]));
+          ctx.beginPath(); ctx.arc(X(i), Y(y), r, 0, 7);
+          if (alt[g]) { ctx.fillStyle = pos; ctx.fill(); } else { ctx.strokeStyle = neg; ctx.lineWidth = 1; ctx.stroke(); }
+        }
+        ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillStyle = text;
+        ctx.fillText(`smallest ${K} p-values by rank i`, padL + 4, 2);
+        ctx.fillStyle = accent; ctx.textAlign = 'right';
+        ctx.fillText('BH: (i/m)·q', w - 8, Math.max(padT + 2, Y(Math.log10((K * q) / M)) + 4));
+        ctx.fillStyle = warn; ctx.textBaseline = 'bottom';
+        ctx.fillText('Bonferroni: q/m', w - 8, Y(Math.log10(bonf)) - 3);
+      }
+      const fdp = (k: number, t: number) => (k ? ((k - t) / k).toFixed(3) : '0 (none)');
+      const nP = p.filter((x) => x > 0.5).length;
+      const pi0hat = Math.min(1, nP / (M * 0.5));
+      root.querySelector('[data-readout]')!.innerHTML =
+        `<div class="fdr-wrap"><table class="fdr-table"><tr><th>q = ${q.toFixed(2)}</th><th>Found</th><th>True</th><th>False</th><th>FDP</th></tr>` +
+        `<tr><td>Bonferroni (p ≤ ${bonf.toExponential(1)})</td><td>${kBon}</td><td>${tBon}</td><td>${kBon - tBon}</td><td>${fdp(kBon, tBon)}</td></tr>` +
+        `<tr><td>Benjamini–Hochberg</td><td>${kBH}</td><td>${tBH}</td><td>${kBH - tBH}</td><td>${fdp(kBH, tBH)}</td></tr></table></div>` +
+        `<div style="margin-top:0.35rem">m = ${M}, real effects m₁ = ${m1}. FDP = false / found. BH guarantees E[FDP] = π₀q = ${(pi0 * q).toFixed(3)} on average over samples, not in every sample. Storey's π̂₀ from p &gt; 0.5: ${pi0hat.toFixed(2)}.</div>`;
+    }
+
+    root.querySelector('[data-new]')!.addEventListener('click', () => { seed++; sample(); draw(); });
+    [piIn, muIn, qIn].forEach((el) => el.addEventListener('input', draw));
+    sample();
+    onResize(cH, draw);
+  }
+</script>

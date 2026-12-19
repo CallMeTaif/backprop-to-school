@@ -1,0 +1,103 @@
+<div class="demo" data-demo="norm-balls">
+  <div class="demo-title">⚪ Unit balls of the p-norms</div>
+  <div class="muted small">Slide p to reshape the unit ball &#123;x : ‖x‖ₚ ≤ 1&#125;, or pick a preset. Drag anywhere to move the arrow v; the dashed curve is every vector with the same p-norm as v.</div>
+  <canvas></canvas>
+  <div class="controls">
+    <label><span>p = <span data-o="p"></span></span><input type="range" min="-1" max="4.5" step="0.01" value="1" data-p /></label>
+    <label>Preset<span class="row"><button type="button" class="btn small" data-preset="0">L1</button><button type="button" class="btn small" data-preset="1">L2</button><button type="button" class="btn small" data-preset="4.5">L∞</button><button type="button" class="btn small ghost" data-preset="-1">p = ½</button></span></label>
+  </div>
+  <div class="readout" data-readout></div>
+</div>
+<script>
+  import { setupCanvas, view, axes, css, onResize } from '../../scripts/canvas';
+  // one <div> per line; short items (separated by three spaces) never break inside
+  const keep = (t: string) => t.split('   ').map((s) => (s.length < 40 ? s.replace(/ /g, '\u00a0') : s)).join('   ');
+  const out = (root: HTMLElement, lines: string[]) => root.querySelector('[data-readout]')!.replaceChildren(...lines.filter(Boolean).map((t) => { const d = document.createElement('div'); d.style.whiteSpace = 'pre-wrap'; d.textContent = keep(t); return d; }));
+  // p-norm in 2D, scaled by the max entry so large p does not overflow.
+  function pnorm(x: number, y: number, p: number) {
+    const ax = Math.abs(x), ay = Math.abs(y), m = Math.max(ax, ay);
+    if (m === 0) return 0;
+    if (!isFinite(p)) return m;
+    return m * ((ax / m) ** p + (ay / m) ** p) ** (1 / p);
+  }
+  const fmtP = (p: number) => (isFinite(p) ? (p < 10 ? p.toFixed(2) : p.toFixed(1)) : '∞');
+  for (const root of document.querySelectorAll<HTMLElement>('[data-demo="norm-balls"]')) {
+    const c = root.querySelector('canvas')!;
+    const pIn = root.querySelector<HTMLInputElement>('[data-p]')!;
+    let vec: [number, number] = [1.2, 0.7];
+    let v: ReturnType<typeof view> | null = null;
+    let dragging = false;
+    const getP = () => { const s = Number(pIn.value); return s >= 4.5 ? Infinity : 2 ** s; };
+    function ballPath(ctx: CanvasRenderingContext2D, vv: ReturnType<typeof view>, r: number, p: number) {
+      ctx.beginPath();
+      const N = 720;
+      for (let i = 0; i <= N; i++) {
+        const t = (2 * Math.PI * i) / N, dx = Math.cos(t), dy = Math.sin(t);
+        const s = r / pnorm(dx, dy, p);
+        const X = vv.X(s * dx), Y = vv.Y(s * dy);
+        i ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y);
+      }
+      ctx.closePath();
+    }
+    function draw() {
+      const p = getP();
+      root.querySelector('[data-o="p"]')!.textContent = fmtP(p) + (p < 1 ? '  (not a norm)' : '');
+      const { ctx, w, h } = setupCanvas(c, w0() < 500 ? 0.8 : 0.6);
+      const Ry = 1.6, Rx = (Ry * w) / h;
+      v = view(w, h, -Rx, Rx, -Ry, Ry);
+      ctx.clearRect(0, 0, w, h);
+      axes(ctx, v, w, h, -Rx, Rx, -Ry, Ry, 0.5);
+      // reference balls
+      ctx.setLineDash([4, 4]); ctx.lineWidth = 1; ctx.strokeStyle = css('--muted'); ctx.globalAlpha = 0.6;
+      for (const q of [1, 2, Infinity]) { ballPath(ctx, v, 1, q); ctx.stroke(); }
+      ctx.globalAlpha = 1; ctx.setLineDash([]);
+      ctx.fillStyle = css('--muted'); ctx.font = '11px ui-sans-serif, system-ui'; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
+      for (const [t, s] of [[0.5, 'L1'], [Math.SQRT1_2, 'L2'], [1, 'L∞']] as [number, string][]) ctx.fillText(s, v.X(t) + 4, v.Y(-t) + 14);
+      // current ball
+      const acc = css('--accent');
+      ballPath(ctx, v, 1, p);
+      ctx.fillStyle = acc; ctx.globalAlpha = 0.16; ctx.fill(); ctx.globalAlpha = 1;
+      ctx.strokeStyle = acc; ctx.lineWidth = 2.5; ctx.stroke();
+      // level set through v
+      const nv = pnorm(vec[0], vec[1], p);
+      if (nv > 1e-6) { ctx.setLineDash([7, 5]); ballPath(ctx, v, nv, p); ctx.strokeStyle = css('--t-next'); ctx.lineWidth = 1.8; ctx.stroke(); ctx.setLineDash([]); }
+      // component guides
+      ctx.setLineDash([2, 3]); ctx.strokeStyle = css('--muted'); ctx.lineWidth = 1; ctx.beginPath();
+      ctx.moveTo(v.X(vec[0]), v.Y(vec[1])); ctx.lineTo(v.X(vec[0]), v.Y(0));
+      ctx.moveTo(v.X(vec[0]), v.Y(vec[1])); ctx.lineTo(v.X(0), v.Y(vec[1])); ctx.stroke(); ctx.setLineDash([]);
+      // vector
+      const bad = css('--bad');
+      const x0 = v.X(0), y0 = v.Y(0), x1 = v.X(vec[0]), y1 = v.Y(vec[1]);
+      ctx.strokeStyle = bad; ctx.fillStyle = bad; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+      const ang = Math.atan2(y1 - y0, x1 - x0), L = Math.min(12, Math.hypot(x1 - x0, y1 - y0) * 0.5);
+      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x1 - L * Math.cos(ang - 0.4), y1 - L * Math.sin(ang - 0.4)); ctx.lineTo(x1 - L * Math.cos(ang + 0.4), y1 - L * Math.sin(ang + 0.4)); ctx.fill();
+      ctx.beginPath(); ctx.arc(x1, y1, 6, 0, 7); ctx.globalAlpha = 0.25; ctx.fill(); ctx.globalAlpha = 1;
+      ctx.font = 'bold 14px ui-sans-serif, system-ui'; ctx.textBaseline = 'bottom'; ctx.fillText('v', x1 + 7, y1 - 4);
+      // banner
+      ctx.font = 'bold 13px ui-sans-serif, system-ui'; ctx.textBaseline = 'top'; ctx.textAlign = 'left';
+      ctx.fillStyle = acc; ctx.fillText(`‖x‖ₚ = 1,  p = ${fmtP(p)}`, 8, 8);
+      if (p < 1) { ctx.fillStyle = css('--warn'); ctx.fillText('p < 1: not a norm (the ball is not convex)', 8, 26); }
+      const n1 = Math.abs(vec[0]) + Math.abs(vec[1]), n2 = Math.hypot(vec[0], vec[1]), ninf = Math.max(Math.abs(vec[0]), Math.abs(vec[1]));
+      const lines = [`v = (${vec[0].toFixed(2)}, ${vec[1].toFixed(2)})`, `‖v‖₁ = ${n1.toFixed(3)}   ‖v‖₂ = ${n2.toFixed(3)}   ‖v‖∞ = ${ninf.toFixed(3)}   ‖v‖ₚ = ${nv.toFixed(3)} (p = ${fmtP(p)})`];
+      lines.push(p < 1
+        ? `⚠ p < 1 breaks the triangle inequality: ‖(1,0) + (0,1)‖ₚ = 2^(1/p) = ${(2 ** (1 / p)).toFixed(2)} > 2 = ‖(1,0)‖ₚ + ‖(0,1)‖ₚ.`
+        : `Always ‖v‖∞ ≤ ‖v‖₂ ≤ ‖v‖₁.`);
+      out(root, lines);
+    }
+    const w0 = () => c.clientWidth || 600;
+    function move(e: PointerEvent) {
+      if (!v) return;
+      const r = c.getBoundingClientRect();
+      const x = v.invX(e.clientX - r.left), y = v.invY(e.clientY - r.top);
+      vec = [Math.round(x * 100) / 100, Math.round(y * 100) / 100];
+      draw();
+    }
+    c.addEventListener('pointerdown', (e) => { dragging = true; c.setPointerCapture(e.pointerId); move(e); });
+    c.addEventListener('pointermove', (e) => { if (dragging) move(e); });
+    c.addEventListener('pointerup', () => (dragging = false));
+    c.addEventListener('pointercancel', () => (dragging = false));
+    pIn.addEventListener('input', draw);
+    root.querySelectorAll<HTMLButtonElement>('[data-preset]').forEach((b) => b.addEventListener('click', () => { pIn.value = b.dataset.preset!; draw(); }));
+    onResize(c, draw);
+  }
+</script>

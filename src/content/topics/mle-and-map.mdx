@@ -214,6 +214,10 @@ $$
 
 You can read $a$ and $b$ as **pseudo-counts**: the prior behaves as if you had already seen $a - 1$ extra successes and $b - 1$ extra failures (for the MAP) before the real data arrived. Other conjugate pairs: Dirichlet–categorical, Gaussian–Gaussian (for the mean), Gamma–Poisson.
 
+Try it with a coin: the Beta prior is updated by simply adding the observed counts.
+
+<Demo name="coin-posterior" />
+
 **Point estimates vs the full posterior.** MLE and MAP both return a single number. The full Bayesian answer is the whole posterior $p(\theta \mid x)$, which also tells you how uncertain you are. Predictions then average over it:
 
 $$

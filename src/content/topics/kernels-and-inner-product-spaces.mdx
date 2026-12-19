@@ -201,6 +201,10 @@ $$
 More generally, the **representer theorem** says: for any loss on the training values $f(x_1), \dots, f(x_n)$ plus a strictly increasing function of $\|f\|_{\mathcal H}$, a minimizer is a combination of the $n$ functions $k(x_i, \cdot)$.
 </KeyIdea>
 
+Fit the points below with each kernel. With the RBF kernel, the fit is visibly a sum of $n$ bumps $\alpha_i k(x_i, x)$, exactly as the representer theorem says.
+
+<Demo name="kernel-regression" />
+
 <Pitfall title="Not every similarity is a kernel, and kernels do not scale for free">
 A function that "looks like a similarity" may fail to be PSD. Squared distance, or a sigmoid kernel $\tanh(a\,x^\top z + b)$ for many settings, can produce Gram matrices with negative eigenvalues, and then SVM or kernel ridge solvers can misbehave. Also, kernel methods need the $n \times n$ Gram matrix: $O(n^2)$ memory and about $O(n^3)$ time to solve, which is why they struggle past tens of thousands of points without approximations (Nyström, random features).
 </Pitfall>

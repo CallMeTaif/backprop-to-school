@@ -1,0 +1,127 @@
+<div class="demo" data-demo="unit-circle">
+  <div class="demo-title">⭕ The unit circle and its waves</div>
+  <div class="muted small">Drag the point around the circle (or along the waves), or press play. The horizontal leg is cos θ, the vertical leg is sin θ, and the waves record them as θ grows.</div>
+  <canvas></canvas>
+  <div class="controls">
+    <label>Animation<span class="row"><button type="button" class="btn small" data-play>▶ Play</button><button type="button" class="btn small ghost" data-zero>θ = 0</button></span></label>
+    <label>Speed = <span data-o="sp"></span><input type="range" min="0.1" max="2" step="0.1" value="0.6" data-sp /></label>
+    <label class="uc-check"><span><input type="checkbox" data-snap checked /> Snap to multiples of 15°</span></label>
+  </div>
+  <div class="readout" data-readout></div>
+</div>
+<style>
+  .uc-check { justify-content: flex-end; }
+  .uc-check input { accent-color: var(--accent); vertical-align: middle; }
+</style>
+<script>
+  import { setupCanvas, css, onResize } from '../../scripts/canvas';
+  const TAU = 2 * Math.PI;
+  const PI_FRAC: Record<number, string> = { 0: '0', 1: 'π/12', 2: 'π/6', 3: 'π/4', 4: 'π/3', 5: '5π/12', 6: 'π/2', 7: '7π/12', 8: '2π/3', 9: '3π/4', 10: '5π/6', 11: '11π/12', 12: 'π', 13: '13π/12', 14: '7π/6', 15: '5π/4', 16: '4π/3', 17: '17π/12', 18: '3π/2', 19: '19π/12', 20: '5π/3', 21: '7π/4', 22: '11π/6', 23: '23π/12' };
+  for (const root of document.querySelectorAll<HTMLElement>('[data-demo="unit-circle"]')) {
+    const c = root.querySelector('canvas')!;
+    const playBtn = root.querySelector<HTMLButtonElement>('[data-play]')!;
+    const spIn = root.querySelector<HTMLInputElement>('[data-sp]')!;
+    const snap = root.querySelector<HTMLInputElement>('[data-snap]')!;
+    let theta = Math.PI / 6, playing = false, raf = 0, last = 0;
+    // layout, filled in by draw()
+    let L = { cx: 0, cy: 0, R: 0, wx0: 0, wx1: 0, wy: 0, stacked: false };
+    function draw() {
+      const cw0 = c.clientWidth || 600, stacked = cw0 < 560;
+      const { ctx, w, h } = setupCanvas(c, stacked ? (3.5 * 0.28 * cw0 + 96) / cw0 : 0.46);
+      ctx.clearRect(0, 0, w, h);
+      let R: number, cx: number, cy: number, wx0: number, wx1: number, wy: number;
+      if (stacked) { R = w * 0.28; cx = w / 2; cy = R + 24; wx0 = 30; wx1 = w - 12; wy = cy + R + 30 + R * 0.75; }
+      else { R = h * 0.4; cx = R + 26; cy = h / 2; wx0 = cx + R + 44; wx1 = w - 12; wy = cy; }
+      const A = stacked ? R * 0.75 : R; // wave amplitude in px
+      L = { cx, cy, R, wx0, wx1, wy, stacked };
+      const cosC = css('--t-core'), sinC = css('--bad'), text = css('--text'), muted = css('--muted'), line = css('--line');
+      const co = Math.cos(theta), si = Math.sin(theta);
+      const px = cx + R * co, py = cy - R * si;
+      ctx.font = '11px ui-sans-serif, system-ui';
+      // circle panel
+      ctx.strokeStyle = line; ctx.lineWidth = 1; ctx.beginPath();
+      ctx.moveTo(cx - R - 14, cy); ctx.lineTo(cx + R + 14, cy); ctx.moveTo(cx, cy - R - 14); ctx.lineTo(cx, cy + R + 14); ctx.stroke();
+      ctx.strokeStyle = muted; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(cx, cy, R, 0, TAU); ctx.stroke();
+      // special angle ticks
+      ctx.fillStyle = muted;
+      for (let k = 0; k < 24; k++) { const t = (k * TAU) / 24; ctx.globalAlpha = k % 2 ? 0.35 : 0.7; ctx.beginPath(); ctx.arc(cx + R * Math.cos(t), cy - R * Math.sin(t), k % 2 ? 1.5 : 2.5, 0, TAU); ctx.fill(); }
+      ctx.globalAlpha = 1;
+      // angle arc
+      ctx.strokeStyle = css('--warn'); ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(cx, cy, R * 0.22, 0, -theta, true); ctx.stroke();
+      // legs
+      ctx.lineWidth = 4; ctx.lineCap = 'round';
+      ctx.strokeStyle = cosC; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(px, cy); ctx.stroke();
+      ctx.strokeStyle = sinC; ctx.beginPath(); ctx.moveTo(px, cy); ctx.lineTo(px, py); ctx.stroke();
+      ctx.strokeStyle = text; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(px, py); ctx.stroke();
+      ctx.lineCap = 'butt';
+      ctx.fillStyle = css('--accent'); ctx.beginPath(); ctx.arc(px, py, 8, 0, TAU); ctx.fill();
+      ctx.font = 'bold 12px ui-sans-serif, system-ui'; ctx.textBaseline = 'middle';
+      ctx.fillStyle = cosC; ctx.textAlign = 'center'; ctx.fillText('cos θ', (cx + px) / 2, cy + (si >= 0 ? 12 : -12));
+      ctx.fillStyle = sinC; ctx.textAlign = co >= 0 ? 'left' : 'right'; ctx.fillText('sin θ', px + (co >= 0 ? 7 : -7), (cy + py) / 2);
+      ctx.fillStyle = css('--warn'); ctx.textAlign = 'left'; ctx.fillText('θ', cx + R * 0.27 * Math.cos(theta / 2), cy - R * 0.27 * Math.sin(theta / 2));
+      // wave panel: θ from 0 to 2π
+      const WX = (t: number) => wx0 + ((wx1 - wx0) * t) / TAU;
+      ctx.strokeStyle = line; ctx.lineWidth = 1; ctx.beginPath();
+      ctx.moveTo(wx0, wy); ctx.lineTo(wx1, wy); ctx.moveTo(wx0, wy - A - 6); ctx.lineTo(wx0, wy + A + 6);
+      for (const s of [-1, 1]) { ctx.moveTo(wx0, wy - s * A); ctx.lineTo(wx1, wy - s * A); }
+      for (let k = 1; k <= 4; k++) { ctx.moveTo(WX((k * Math.PI) / 2), wy - A - 6); ctx.lineTo(WX((k * Math.PI) / 2), wy + A + 6); }
+      ctx.stroke();
+      ctx.font = '11px ui-sans-serif, system-ui'; ctx.fillStyle = muted; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+      ['π/2', 'π', '3π/2', '2π'].forEach((s, k) => ctx.fillText(s, WX(((k + 1) * Math.PI) / 2), wy + A + 8));
+      ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.fillText('1', wx0 - 4, wy - A); ctx.fillText('−1', wx0 - 4, wy + A); ctx.fillText('0', wx0 - 4, wy);
+      const wave = (fn: (t: number) => number, color: string, upto: number, lw: number, alpha: number) => {
+        ctx.strokeStyle = color; ctx.lineWidth = lw; ctx.globalAlpha = alpha; ctx.beginPath();
+        const N = Math.max(2, Math.ceil((upto / TAU) * 300));
+        for (let i = 0; i <= N; i++) { const t = (upto * i) / N; const X = WX(t), Y = wy - A * fn(t); i ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y); }
+        ctx.stroke(); ctx.globalAlpha = 1;
+      };
+      wave(Math.cos, cosC, TAU, 1.5, 0.25); wave(Math.sin, sinC, TAU, 1.5, 0.25);
+      wave(Math.cos, cosC, theta, 3, 1); wave(Math.sin, sinC, theta, 3, 1);
+      const tx = WX(theta);
+      ctx.strokeStyle = muted; ctx.lineWidth = 1; ctx.setLineDash([3, 4]); ctx.beginPath(); ctx.moveTo(tx, wy - A - 6); ctx.lineTo(tx, wy + A + 6); ctx.stroke();
+      if (!stacked) { ctx.strokeStyle = sinC; ctx.globalAlpha = 0.5; ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(tx, wy - A * si); ctx.stroke(); ctx.globalAlpha = 1; }
+      ctx.setLineDash([]);
+      ctx.fillStyle = cosC; ctx.beginPath(); ctx.arc(tx, wy - A * co, 5, 0, TAU); ctx.fill();
+      ctx.fillStyle = sinC; ctx.beginPath(); ctx.arc(tx, wy - A * si, 5, 0, TAU); ctx.fill();
+      ctx.font = 'bold 12px ui-sans-serif, system-ui'; ctx.textAlign = 'right'; ctx.textBaseline = 'top';
+      ctx.fillStyle = sinC; ctx.fillText('sin θ', wx1, 4); ctx.fillStyle = cosC; ctx.fillText('cos θ', wx1 - 48, 4);
+      // readout
+      const deg = (theta * 180) / Math.PI;
+      const k12 = Math.round((theta / Math.PI) * 12);
+      const exact = Math.abs(theta - (k12 * Math.PI) / 12) < 1e-9 ? ` = ${PI_FRAC[k12 % 24]}` : '';
+      const tan = Math.abs(co) < 1e-9 ? 'undefined (vertical radius)' : (si / co).toFixed(3);
+      const q = deg < 90 ? 'I (+, +)' : deg < 180 ? 'II (−, +)' : deg < 270 ? 'III (−, −)' : 'IV (+, −)';
+      const z = (x: number) => (Math.abs(x) < 5e-4 ? 0 : x).toFixed(3);
+      root.querySelector('[data-readout]')!.textContent =
+        `θ = ${deg.toFixed(1)}° = ${theta.toFixed(3)} rad${exact} · cos θ = ${z(co)} · sin θ = ${z(si)} · tan θ = ${tan} · cos²θ + sin²θ = ${(co * co + si * si).toFixed(3)} · quadrant ${q}`;
+      root.querySelector('[data-o="sp"]')!.textContent = `${spIn.value} rad/s`;
+    }
+    function setFromPointer(e: PointerEvent) {
+      const r = c.getBoundingClientRect(); const x = e.clientX - r.left, y = e.clientY - r.top;
+      let t: number;
+      const inWave = L.stacked ? y > L.cy + L.R + 14 : x > L.cx + L.R + 20;
+      if (inWave) t = Math.min(Math.max(((x - L.wx0) / (L.wx1 - L.wx0)) * TAU, 0), TAU - 1e-9);
+      else t = (Math.atan2(-(y - L.cy), x - L.cx) + TAU) % TAU;
+      if (snap.checked) { const s = Math.PI / 12; const k = Math.round(t / s); if (Math.abs(t - k * s) < 0.035) t = (k * s) % TAU; }
+      theta = t; draw();
+    }
+    let dragging = false;
+    c.addEventListener('pointerdown', (e) => { dragging = true; c.setPointerCapture(e.pointerId); stop(); setFromPointer(e); });
+    c.addEventListener('pointermove', (e) => { if (dragging) setFromPointer(e); });
+    c.addEventListener('pointerup', () => (dragging = false));
+    c.addEventListener('pointercancel', () => (dragging = false));
+    function tick(now: number) {
+      const dt = Math.min(0.05, (now - last) / 1000); last = now;
+      theta = (theta + Number(spIn.value) * dt) % TAU; draw();
+      if (playing) raf = requestAnimationFrame(tick);
+    }
+    function stop() { playing = false; cancelAnimationFrame(raf); playBtn.textContent = '▶ Play'; }
+    playBtn.addEventListener('click', () => {
+      if (playing) return stop();
+      playing = true; playBtn.textContent = '⏸ Pause'; last = performance.now(); raf = requestAnimationFrame(tick);
+    });
+    root.querySelector('[data-zero]')!.addEventListener('click', () => { stop(); theta = 0; draw(); });
+    spIn.addEventListener('input', draw);
+    onResize(c, draw);
+  }
+</script>

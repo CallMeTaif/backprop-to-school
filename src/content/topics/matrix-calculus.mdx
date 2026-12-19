@@ -236,6 +236,10 @@ Setting it to zero gives the normal equations $X^\top X w = X^\top y$, so $w^\st
 Numbers: points $(0, 1), (1, 2), (2, 6)$ with an intercept column give $X^\top X = \begin{bmatrix} 3 & 3 \\ 3 & 5 \end{bmatrix}$ and $X^\top y = (9, 14)$. Solving gives $w^\star = (0.5, 2.5)$: the line $y = 0.5 + 2.5x$, residual $r = Xw^\star - y = (-0.5, 1, -0.5)$, and $X^\top r = (0, 0)$ ✓.
 </Example>
 
+Move the points below and watch the gradient $2X^\top(Xw - y)$ stay at zero for the closed-form line, while gradient descent has to walk there.
+
+<Demo name="least-squares" />
+
 <Example title="Softmax cross-entropy gives p minus y">
 Let $p = \operatorname{softmax}(z)$ and $L = -\sum_k y_k \log p_k$ where $y$ sums to $1$. Since $\log p_k = z_k - \log\sum_j e^{z_j}$,
 

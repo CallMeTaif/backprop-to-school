@@ -1,0 +1,178 @@
+<div class="demo" data-demo="jukes-cantor">
+  <div class="demo-title">🧬 Substitutions over time</div>
+  <div class="muted small">Drag the branch length d (expected substitutions per site) and watch two sequences forget their common ancestor. Switch to K80 to give transitions (A↔G, C↔T) κ times the rate of each transversion.</div>
+  <canvas data-c="curves"></canvas>
+  <div class="jc-row">
+    <canvas data-c="mat"></canvas>
+    <canvas data-c="pd"></canvas>
+  </div>
+  <div class="controls">
+    <label>Model<select data-model>
+      <option value="jc">JC69 (all changes equally likely)</option>
+      <option value="k80">K80 (transitions κ× faster)</option>
+    </select></label>
+    <label><span>Branch length d = <span data-o="d"></span></span><input type="range" min="0" max="3" step="0.01" value="0.5" data-d /></label>
+    <label data-kappa-wrap><span>κ = <span data-o="k"></span></span><input type="range" min="1" max="10" step="0.1" value="4" data-k /></label>
+  </div>
+  <div class="readout" data-readout></div>
+</div>
+<style>
+  [data-readout] { white-space: pre-wrap; }
+  .jc-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 0.6rem; margin-top: 0.6rem; }
+</style>
+<script>
+  import { setupCanvas, view, axes, css, onResize } from '../../scripts/canvas';
+
+  const B = ['A', 'C', 'G', 'T'];
+  // Rates: each transversion b, transition a = kappa*b, scaled so that a + 2b = 1 per unit d.
+  // Then P(t) has the closed form below (it is e^{Qt}; JC69 is kappa = 1, with alpha t = d/3).
+  function probs(d: number, kappa: number) {
+    const b = d / (kappa + 2), a = kappa * b;
+    const e1 = Math.exp(-4 * b), e2 = Math.exp(-2 * (a + b));
+    const same = 0.25 + 0.25 * e1 + 0.5 * e2;
+    const ts = 0.25 + 0.25 * e1 - 0.5 * e2; // to the one transition partner
+    const tv = 0.25 - 0.25 * e1; // to each of the two transversion partners
+    return { same, ts, tv };
+  }
+  const isTransition = (i: number, j: number) => Math.abs(i - j) === 2; // A<->G and C<->T in the order A, C, G, T
+  const jcDist = (p: number) => (p < 0.75 ? -0.75 * Math.log(1 - (4 * p) / 3) : Infinity);
+  const k2p = (P: number, Q: number) => {
+    const u = 1 - 2 * P - Q, w = 1 - 2 * Q;
+    return u > 0 && w > 0 ? -0.5 * Math.log(u) - 0.25 * Math.log(w) : Infinity;
+  };
+
+  function frame(c: HTMLCanvasElement, aspect: number, pad = { l: 46, r: 10, t: 12, b: 30 }) {
+    const { ctx, w, h } = setupCanvas(c, aspect);
+    ctx.clearRect(0, 0, w, h);
+    return { ctx, w, h, iw: w - pad.l - pad.r, ih: h - pad.t - pad.b, pad };
+  }
+  function ticks(ctx: CanvasRenderingContext2D, v: ReturnType<typeof view>, pad: { l: number; t: number }, iw: number, ih: number, xs: number[], ys: number[], xl: string, yl: string) {
+    ctx.fillStyle = css('--muted'); ctx.font = '11px system-ui';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    for (const x of xs) ctx.fillText(String(x), pad.l + v.X(x), pad.t + ih + 4);
+    ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+    for (const y of ys) ctx.fillText(String(y), pad.l - 5, pad.t + v.Y(y));
+    ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+    ctx.fillText(xl, pad.l + iw / 2, pad.t + ih + 30);
+    ctx.save(); ctx.translate(9, pad.t + ih / 2); ctx.rotate(-Math.PI / 2); ctx.textBaseline = 'middle'; ctx.fillText(yl, 0, 0); ctx.restore();
+  }
+
+  for (const root of document.querySelectorAll<HTMLElement>('[data-demo="jukes-cantor"]')) {
+    const cCurves = root.querySelector<HTMLCanvasElement>('[data-c="curves"]')!;
+    const cMat = root.querySelector<HTMLCanvasElement>('[data-c="mat"]')!;
+    const cPd = root.querySelector<HTMLCanvasElement>('[data-c="pd"]')!;
+    const mSel = root.querySelector<HTMLSelectElement>('[data-model]')!;
+    const dIn = root.querySelector<HTMLInputElement>('[data-d]')!;
+    const kIn = root.querySelector<HTMLInputElement>('[data-k]')!;
+    const kWrap = root.querySelector<HTMLElement>('[data-kappa-wrap]')!;
+
+    function draw() {
+      const k80 = mSel.value === 'k80';
+      const kappa = k80 ? Number(kIn.value) : 1;
+      const d = Number(dIn.value);
+      kWrap.style.display = k80 ? '' : 'none';
+      root.querySelector('[data-o="d"]')!.textContent = d.toFixed(2);
+      root.querySelector('[data-o="k"]')!.textContent = kappa.toFixed(1);
+      const cur = probs(d, kappa);
+      const accent = css('--accent'), bad = css('--bad'), warn = css('--warn'), good = css('--good'), text = css('--text'), muted = css('--muted');
+
+      // Panel 1: probabilities vs d
+      {
+        const narrow = (cCurves.clientWidth || 600) < 520;
+        const { ctx, iw, ih, pad } = frame(cCurves, narrow ? 0.72 : 0.45);
+        const v = view(iw, ih, 0, 3, 0, 1);
+        ctx.save(); ctx.translate(pad.l, pad.t);
+        axes(ctx, v, iw, ih, 0, 3, 0, 1, 0.25);
+        ctx.setLineDash([5, 5]); ctx.strokeStyle = muted; ctx.lineWidth = 1.2;
+        for (const y of [0.25, 0.75]) { ctx.beginPath(); ctx.moveTo(0, v.Y(y)); ctx.lineTo(iw, v.Y(y)); ctx.stroke(); }
+        ctx.setLineDash([]);
+        const curve = (g: (x: number) => number, col: string, dash: number[] = []) => {
+          ctx.strokeStyle = col; ctx.lineWidth = 2.5; ctx.setLineDash(dash); ctx.beginPath();
+          for (let i = 0; i <= 300; i++) { const x = (3 * i) / 300; const y = g(x); i ? ctx.lineTo(v.X(x), v.Y(y)) : ctx.moveTo(v.X(x), v.Y(y)); }
+          ctx.stroke(); ctx.setLineDash([]);
+        };
+        curve((x) => probs(x, kappa).same, accent);
+        curve((x) => 1 - probs(x, kappa).same, bad);
+        if (k80) {
+          curve((x) => probs(x, kappa).ts, warn, [6, 4]);
+          curve((x) => 2 * probs(x, kappa).tv, good, [6, 4]);
+        }
+        ctx.strokeStyle = muted; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(v.X(d), 0); ctx.lineTo(v.X(d), ih); ctx.stroke();
+        for (const [y, col] of [[cur.same, accent], [1 - cur.same, bad]] as [number, string][]) {
+          ctx.fillStyle = col; ctx.beginPath(); ctx.arc(v.X(d), v.Y(y), 5, 0, 7); ctx.fill();
+        }
+        ctx.font = '12px system-ui'; ctx.textAlign = 'right'; ctx.textBaseline = 'bottom';
+        ctx.fillStyle = muted; ctx.fillText('¾', iw - 4, v.Y(0.75) - 2); ctx.fillText('¼', iw - 4, v.Y(0.25) - 2);
+        ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+        const legend: [string, string][] = [['P(same)', accent], ['P(different)', bad]];
+        if (k80) legend.push(['P(transition)', warn], ['P(transversion)', good]);
+        const ly = v.Y(0.66);
+        ctx.globalAlpha = 0.85; ctx.fillStyle = css('--bg-soft'); ctx.fillRect(iw - 126, ly - 6, 122, legend.length * 16 + 6); ctx.globalAlpha = 1;
+        legend.forEach(([s, col], i) => { ctx.fillStyle = col; ctx.fillRect(iw - 120, ly + i * 16 + 4, 10, 3); ctx.fillStyle = text; ctx.fillText(s, iw - 106, ly + i * 16 - 2); });
+        ctx.restore();
+        ticks(ctx, v, pad, iw, ih, [0, 0.5, 1, 1.5, 2, 2.5, 3], [0, 0.25, 0.5, 0.75, 1], 'd (expected substitutions per site)', 'probability');
+      }
+
+      // Panel 2: the 4x4 matrix P = e^{Qt} as a heatmap
+      {
+        const { ctx, w, h } = setupCanvas(cMat, 0.8);
+        ctx.clearRect(0, 0, w, h);
+        const top = 44, left = 26, size = Math.min(w - left - 8, h - top - 8), cell = size / 4;
+        ctx.fillStyle = text; ctx.font = '600 12px system-ui'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+        ctx.fillText('P(t) = e^(Qt): row = from, column = to', left, 12);
+        ctx.font = '12px system-ui'; ctx.textAlign = 'center';
+        for (let i = 0; i < 4; i++) {
+          ctx.fillStyle = muted;
+          ctx.fillText(B[i], left + cell * (i + 0.5), top - 10);
+          ctx.fillText(B[i], left - 12, top + cell * (i + 0.5));
+          for (let j = 0; j < 4; j++) {
+            const p = i === j ? cur.same : isTransition(i, j) ? cur.ts : cur.tv;
+            ctx.fillStyle = css('--card'); ctx.fillRect(left + j * cell, top + i * cell, cell - 2, cell - 2);
+            ctx.globalAlpha = 0.12 + 0.88 * p; ctx.fillStyle = accent;
+            ctx.fillRect(left + j * cell, top + i * cell, cell - 2, cell - 2); ctx.globalAlpha = 1;
+            ctx.fillStyle = p > 0.5 ? css('--card') : text;
+            ctx.font = `${Math.max(10, Math.min(14, cell / 4))}px ${css('--mono') || 'monospace'}`;
+            ctx.fillText(p.toFixed(3), left + j * cell + cell / 2 - 1, top + i * cell + cell / 2 - 1);
+          }
+        }
+      }
+
+      // Panel 3: observed p vs true d, and the JC correction
+      {
+        const { ctx, iw, ih, pad } = frame(cPd, 0.8);
+        const v = view(iw, ih, 0, 0.8, 0, 3);
+        ctx.save(); ctx.translate(pad.l, pad.t);
+        axes(ctx, v, iw, ih, 0, 0.8, 0, 3, 0.25);
+        ctx.strokeStyle = muted; ctx.setLineDash([5, 5]); ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.moveTo(v.X(0), v.Y(0)); ctx.lineTo(v.X(0.8), v.Y(0.8)); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(v.X(0.75), 0); ctx.lineTo(v.X(0.75), ih); ctx.stroke(); ctx.setLineDash([]);
+        ctx.strokeStyle = accent; ctx.lineWidth = 2.5; ctx.beginPath();
+        for (let i = 0; i <= 400; i++) { const p = (0.7499 * i) / 400; const y = Math.min(jcDist(p), 3.2); i ? ctx.lineTo(v.X(p), v.Y(y)) : ctx.moveTo(v.X(p), v.Y(y)); }
+        ctx.stroke();
+        if (k80) {
+          ctx.strokeStyle = warn; ctx.lineWidth = 2; ctx.setLineDash([6, 4]); ctx.beginPath();
+          for (let i = 0; i <= 300; i++) { const dd = (3 * i) / 300; const p = 1 - probs(dd, kappa).same; i ? ctx.lineTo(v.X(p), v.Y(dd)) : ctx.moveTo(v.X(p), v.Y(dd)); }
+          ctx.stroke(); ctx.setLineDash([]);
+        }
+        const p = 1 - cur.same;
+        ctx.strokeStyle = bad; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(v.X(p), v.Y(p)); ctx.lineTo(v.X(p), v.Y(d)); ctx.stroke();
+        ctx.fillStyle = bad; ctx.beginPath(); ctx.arc(v.X(p), v.Y(d), 5, 0, 7); ctx.fill();
+        ctx.fillStyle = text; ctx.font = '12px system-ui'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+        ctx.fillText('JC: d = −¾ ln(1 − 4p/3)', 6, 6);
+        ctx.fillStyle = muted; ctx.fillText('dashed: d = p', 6, 22);
+        if (k80) { ctx.fillStyle = warn; ctx.fillText('K80 truth (κ = ' + kappa.toFixed(1) + ')', 6, 38); }
+        ctx.restore();
+        ticks(ctx, v, pad, iw, ih, [0, 0.25, 0.5, 0.75], [0, 1, 2, 3], 'observed p-distance', 'true d');
+      }
+
+      const p = 1 - cur.same;
+      const P = cur.ts, Q = 2 * cur.tv;
+      const est = jcDist(p);
+      let msg = `d = ${d.toFixed(2)}   p = ${p.toFixed(3)} (p underestimates d by ${(d - p).toFixed(3)})   JC estimate from p: ${isFinite(est) ? est.toFixed(3) : '∞'}`;
+      if (k80) { const kk = k2p(P, Q); msg += `   P = ${P.toFixed(3)}, Q = ${Q.toFixed(3)} → K2P estimate ${isFinite(kk) ? kk.toFixed(3) : '∞'}`; }
+      root.querySelector('[data-readout]')!.textContent = msg;
+    }
+    [mSel, dIn, kIn].forEach((el) => el.addEventListener('input', draw));
+    onResize(cCurves, draw);
+  }
+</script>

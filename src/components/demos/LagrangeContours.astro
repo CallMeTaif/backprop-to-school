@@ -1,0 +1,145 @@
+<div class="demo" data-demo="lagrange-contours">
+  <div class="demo-title">🪢 Constrained optimization</div>
+  <div class="muted small">Drag the point along the thick constraint curve g = const. At a constrained optimum the contour of f through the point just touches the constraint, so ∇f and ∇g line up: ∇f + λ∇g = 0 for some number λ. The ★ marks the true optima.</div>
+  <canvas></canvas>
+  <div class="controls">
+    <label>Objective f<select data-f>
+      <option value="quad">f = x² + 2y²</option>
+      <option value="lin">f = x + 2y</option>
+    </select></label>
+    <label>Constraint<select data-g>
+      <option value="line">Line: x + y = c</option>
+      <option value="circle">Circle: x² + y² = r²</option>
+    </select></label>
+    <label><span><span data-o="klabel"></span> = <span data-o="k"></span></span><input type="range" min="-3" max="3" step="0.05" value="2" data-k /></label>
+    <label>Point<span class="row"><button type="button" class="btn small" data-opt>Jump to an optimum</button></span></label>
+  </div>
+  <div class="readout" data-readout></div>
+</div>
+<script>
+  import { setupCanvas, view, axes, css, onResize } from '../../scripts/canvas';
+  // one <div> per line; short items (separated by three spaces) never break inside
+  const keep = (t: string) => t.split('   ').map((s) => (s.length < 40 ? s.replace(/ /g, '\u00a0') : s)).join('   ');
+  const out = (root: HTMLElement, lines: string[]) => root.querySelector('[data-readout]')!.replaceChildren(...lines.filter(Boolean).map((t) => { const d = document.createElement('div'); d.style.whiteSpace = 'pre-wrap'; d.textContent = keep(t); return d; }));
+  type V2 = [number, number];
+  const F = {
+    quad: { f: (p: V2) => p[0] * p[0] + 2 * p[1] * p[1], g: (p: V2): V2 => [2 * p[0], 4 * p[1]] },
+    lin: { f: (p: V2) => p[0] + 2 * p[1], g: (p: V2): V2 => [1, 2] },
+  };
+  const S5 = Math.sqrt(5), R2 = Math.SQRT2;
+  for (const root of document.querySelectorAll<HTMLElement>('[data-demo="lagrange-contours"]')) {
+    const c = root.querySelector('canvas')!;
+    const fSel = root.querySelector<HTMLSelectElement>('[data-f]')!, gSel = root.querySelector<HTMLSelectElement>('[data-g]')!;
+    const kIn = root.querySelector<HTMLInputElement>('[data-k]')!;
+    let t = -1.2; // position along the constraint
+    let v: ReturnType<typeof view> | null = null;
+    let dragging = false;
+    const kVal = () => Number(kIn.value);
+    // point on the constraint, its unit tangent, ∇g there
+    function geo(tt: number): { p: V2; tau: V2; gg: V2; gval: number } {
+      const k = kVal();
+      if (gSel.value === 'line') { const p: V2 = [k / 2 + tt / R2, k / 2 - tt / R2]; return { p, tau: [1 / R2, -1 / R2], gg: [1, 1], gval: p[0] + p[1] }; }
+      const p: V2 = [k * Math.cos(tt), k * Math.sin(tt)]; return { p, tau: [-Math.sin(tt), Math.cos(tt)], gg: [2 * p[0], 2 * p[1]], gval: p[0] * p[0] + p[1] * p[1] };
+    }
+    // analytic constrained optima: [t, kind, λ], with the convention ∇f + λ∇g = 0 used in the text
+    function optima(): [number, string, number][] {
+      const k = kVal();
+      if (gSel.value === 'line') {
+        if (fSel.value === 'lin') return [];
+        // x = 2c/3, y = c/3 → t = (x − y)/√2 · ... with x − c/2 = t/√2
+        return [[((2 * k) / 3 - k / 2) * R2, 'minimum', (-4 * k) / 3]];
+      }
+      if (fSel.value === 'quad') return [[0, 'minimum', -1], [Math.PI, 'minimum', -1], [Math.PI / 2, 'maximum', -2], [-Math.PI / 2, 'maximum', -2]];
+      const a = Math.atan2(2, 1);
+      return [[a, 'maximum', -S5 / (2 * k)], [a - Math.PI, 'minimum', S5 / (2 * k)]];
+    }
+    function arrowPx(ctx: CanvasRenderingContext2D, x0: number, y0: number, x1: number, y1: number, color: string, label: string, side = 1) {
+      ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+      const ang = Math.atan2(y1 - y0, x1 - x0);
+      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x1 - 11 * Math.cos(ang - 0.4), y1 - 11 * Math.sin(ang - 0.4)); ctx.lineTo(x1 - 11 * Math.cos(ang + 0.4), y1 - 11 * Math.sin(ang + 0.4)); ctx.fill();
+      ctx.font = 'bold 13px ui-sans-serif, system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(label, x1 + 6 * Math.cos(ang) - 14 * side * Math.sin(ang), y1 + 6 * Math.sin(ang) + 14 * side * Math.cos(ang));
+    }
+    function syncSlider() {
+      const line = gSel.value === 'line';
+      root.querySelector('[data-o="klabel"]')!.textContent = line ? 'c' : 'r';
+      kIn.min = line ? '-3' : '0.4'; kIn.max = line ? '3' : '2.5';
+    }
+    function draw() {
+      const fn = F[fSel.value as 'quad' | 'lin'], k = kVal(), line = gSel.value === 'line';
+      root.querySelector('[data-o="k"]')!.textContent = k.toFixed(2);
+      const { ctx, w, h } = setupCanvas(c, (c.clientWidth || 600) < 500 ? 0.9 : 0.6);
+      const Ry = 3, Rx = (Ry * w) / h;
+      v = view(w, h, -Rx, Rx, -Ry, Ry);
+      ctx.clearRect(0, 0, w, h);
+      axes(ctx, v, w, h, -Rx, Rx, -Ry, Ry, 1);
+      const G = geo(t), P = G.p, fP = fn.f(P);
+      // contours of f
+      const contourAt = (lev: number) => {
+        ctx.beginPath();
+        if (fSel.value === 'quad') { if (lev <= 0) return; const s = Math.sqrt(lev); for (let i = 0; i <= 160; i++) { const u = (2 * Math.PI * i) / 160; const X = v!.X(s * Math.cos(u)), Y = v!.Y((s / R2) * Math.sin(u)); i ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y); } }
+        else { const p0: V2 = [lev / 5, (2 * lev) / 5]; ctx.moveTo(v!.X(p0[0] - 20), v!.Y(p0[1] + 10)); ctx.lineTo(v!.X(p0[0] + 20), v!.Y(p0[1] - 10)); }
+        ctx.stroke();
+      };
+      ctx.strokeStyle = css('--t-core'); ctx.globalAlpha = 0.4; ctx.lineWidth = 1.2;
+      if (fSel.value === 'quad') for (let i = 1; i <= 14; i++) contourAt((0.4 * i) ** 2);
+      else for (let i = -12; i <= 12; i++) contourAt(i);
+      ctx.globalAlpha = 1;
+      // constraint curve
+      ctx.strokeStyle = css('--text'); ctx.lineWidth = 3.5; ctx.beginPath();
+      if (line) { const a = geo(-20).p, b = geo(20).p; ctx.moveTo(v.X(a[0]), v.Y(a[1])); ctx.lineTo(v.X(b[0]), v.Y(b[1])); }
+      else ctx.arc(v.X(0), v.Y(0), v.X(k) - v.X(0), 0, 7);
+      ctx.stroke();
+      // contour through P
+      ctx.strokeStyle = css('--accent'); ctx.lineWidth = 2.5; contourAt(fP);
+      // optima
+      const opts = optima();
+      ctx.font = '20px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = css('--warn');
+      for (const [ot] of opts) { const q = geo(ot).p; ctx.fillText('★', v.X(q[0]), v.Y(q[1])); }
+      // gradients at P: directions only (∇g drawn longer so the labels do not collide)
+      const gf = fn.g(P), gg = G.gg, nf = Math.hypot(gf[0], gf[1]), ng = Math.hypot(gg[0], gg[1]);
+      const X0 = v.X(P[0]), Y0 = v.Y(P[1]), Lp = 60;
+      ctx.strokeStyle = css('--muted'); ctx.setLineDash([5, 4]); ctx.lineWidth = 1.5; ctx.beginPath();
+      ctx.moveTo(X0 - 50 * G.tau[0], Y0 + 50 * G.tau[1]); ctx.lineTo(X0 + 50 * G.tau[0], Y0 - 50 * G.tau[1]); ctx.stroke(); ctx.setLineDash([]);
+      if (ng > 1e-9) arrowPx(ctx, X0, Y0, X0 + (1.5 * Lp * gg[0]) / ng, Y0 - (1.5 * Lp * gg[1]) / ng, css('--t-foundations'), '∇g', -1);
+      if (nf > 1e-9) arrowPx(ctx, X0, Y0, X0 + (Lp * gf[0]) / nf, Y0 - (Lp * gf[1]) / nf, css('--bad'), '∇f');
+      ctx.fillStyle = css('--text'); ctx.beginPath(); ctx.arc(X0, Y0, 7, 0, 7); ctx.fill(); ctx.strokeStyle = css('--card'); ctx.lineWidth = 2; ctx.stroke();
+      // λ and the tangential part of ∇f (zero exactly at a constrained critical point)
+      const lam = -(gf[0] * gg[0] + gf[1] * gg[1]) / (ng * ng);
+      const tang = gf[0] * G.tau[0] + gf[1] * G.tau[1];
+      const cosA = nf > 1e-9 ? (gf[0] * gg[0] + gf[1] * gg[1]) / (nf * ng) : 1;
+      const ang = (Math.acos(Math.max(-1, Math.min(1, cosA))) * 180) / Math.PI;
+      const parallel = Math.abs(tang) < 0.01 * Math.max(nf, 1e-9) || nf < 1e-9;
+      const near = opts.find(([ot]) => { const q = geo(ot).p; return Math.hypot(q[0] - P[0], q[1] - P[1]) < 0.02; });
+      let status = parallel ? `✓ ∇f ∥ ∇g, so ∇f + λ∇g = 0: a constrained ${near ? near[1] : 'critical point'}, λ = ${lam.toFixed(3)}` : `not parallel: f still changes along the constraint, at rate ∇f · τ = ${tang.toFixed(3)} (τ = unit tangent)`;
+      if (line && fSel.value === 'lin') status = `∇f = (1, 2) is never parallel to ∇g = (1, 1), so f = 1.5c − t/√2 just keeps falling along the line: no optimum exists`;
+      ctx.font = 'bold 13px ui-sans-serif, system-ui'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+      ctx.fillStyle = parallel ? css('--good') : css('--muted'); ctx.fillText(parallel ? `∇f + λ∇g = 0, λ = ${lam.toFixed(3)}` : `angle(∇f, ∇g) = ${ang.toFixed(1)}°`, 8, 8);
+      const f2 = (x: number) => (Math.abs(x) < 5e-4 ? 0 : x).toFixed(3);
+      out(root, [
+        `P = (${f2(P[0])}, ${f2(P[1])})   f(P) = ${f2(fP)}   ${line ? 'x + y' : 'x² + y²'} = ${f2(G.gval)}`,
+        `∇f = (${f2(gf[0])}, ${f2(gf[1])})   ∇g = (${f2(gg[0])}, ${f2(gg[1])})   λ = −∇f·∇g / ‖∇g‖² = ${f2(lam)}`,
+        status,
+      ]);
+    }
+    function move(e: PointerEvent) {
+      if (!v) return; const r = c.getBoundingClientRect(); const q: V2 = [v.invX(e.clientX - r.left), v.invY(e.clientY - r.top)];
+      if (gSel.value === 'line') { const k = kVal(); t = ((q[0] - k / 2) - (q[1] - k / 2)) / R2; t = Math.max(-6, Math.min(6, t)); }
+      else t = Math.atan2(q[1], q[0]);
+      // snap onto an optimum when very close, so exact parallelism is reachable by hand
+      for (const [ot] of optima()) { const a = geo(ot).p, b = geo(t).p; if (Math.hypot(a[0] - b[0], a[1] - b[1]) < 0.06) t = ot; }
+      draw();
+    }
+    c.addEventListener('pointerdown', (e) => { dragging = true; c.setPointerCapture(e.pointerId); move(e); });
+    c.addEventListener('pointermove', (e) => { if (dragging) move(e); });
+    c.addEventListener('pointerup', () => (dragging = false));
+    c.addEventListener('pointercancel', () => (dragging = false));
+    let optIdx = 0;
+    root.querySelector('[data-opt]')!.addEventListener('click', () => { const o = optima(); if (!o.length) { draw(); return; } t = o[optIdx++ % o.length][0]; draw(); });
+    fSel.addEventListener('change', draw);
+    gSel.addEventListener('change', () => { syncSlider(); kIn.value = gSel.value === 'line' ? '2' : '1.5'; t = gSel.value === 'line' ? -1.2 : 2.4; draw(); });
+    kIn.addEventListener('input', draw);
+    syncSlider();
+    onResize(c, draw);
+  }
+</script>

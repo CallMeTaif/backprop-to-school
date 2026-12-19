@@ -1,0 +1,275 @@
+<div class="demo" data-demo="knn-clusters">
+  <div class="demo-title">🔬 kNN graph, clusters and t-SNE affinities</div>
+  <div class="muted small">150 toy "cells" in 2D: three blobs plus a thin bridge between two of them. Raise k to build the k-nearest-neighbour graph, then greedy modularity moves (the Louvain idea) find communities; the resolution γ decides how fine they get. Switch to the affinity view and click a cell to see its perplexity-calibrated row p(j|i) as node sizes.</div>
+  <canvas></canvas>
+  <div class="controls">
+    <label><span class="lbl">View</span><select data-view>
+      <option value="clusters">Graph clustering (modularity Q)</option>
+      <option value="affinity">t-SNE affinity row p(j|i)</option>
+    </select></label>
+    <label>Neighbours k = <span data-o="k"></span><input type="range" min="2" max="25" step="1" value="15" data-k /></label>
+    <label>Resolution γ = <span data-o="gam"></span><input type="range" min="0.4" max="2" step="0.1" value="0.8" data-gam /></label>
+    <label>Perplexity = <span data-o="perp"></span><input type="range" min="2" max="60" step="1" value="30" data-perp /></label>
+  </div>
+  <div class="readout" data-readout></div>
+</div>
+<style>
+  .demo[data-demo='knn-clusters'] .lbl { color: var(--muted); }
+</style>
+<script>
+  import { setupCanvas, css, onResize } from '../../scripts/canvas';
+
+  // ---- deterministic toy data -------------------------------------------------
+  function rng(seed: number) {
+    let s = seed >>> 0;
+    return () => {
+      s = (s * 1664525 + 1013904223) >>> 0;
+      return s / 4294967296;
+    };
+  }
+  function makeCells(): [number, number][] {
+    const r = rng(7);
+    const gauss = () => {
+      const u = Math.max(r(), 1e-9), v = r();
+      return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+    };
+    const pts: [number, number][] = [];
+    const blobs: [number, number, number, number][] = [
+      [0.2, 0.74, 0.05, 45],
+      [0.8, 0.74, 0.05, 45],
+      [0.5, 0.2, 0.055, 40],
+    ];
+    for (const [cx, cy, sd, n] of blobs)
+      for (let i = 0; i < n; i++) pts.push([cx + sd * gauss(), cy + sd * gauss()]);
+    for (let i = 0; i < 20; i++) {
+      const t = (i + 0.5) / 20;
+      pts.push([0.2 + 0.6 * t + 0.016 * gauss(), 0.74 + 0.016 * gauss()]);
+    }
+    return pts;
+  }
+  const PTS = makeCells();
+  const N = PTS.length;
+  const D2: Float64Array = new Float64Array(N * N);
+  for (let i = 0; i < N; i++)
+    for (let j = 0; j < N; j++) {
+      const dx = PTS[i][0] - PTS[j][0], dy = PTS[i][1] - PTS[j][1];
+      D2[i * N + j] = dx * dx + dy * dy;
+    }
+  const ORDER: number[][] = PTS.map((_, i) => {
+    const idx = PTS.map((_, j) => j).filter((j) => j !== i);
+    idx.sort((a, b) => D2[i * N + a] - D2[i * N + b] || a - b);
+    return idx;
+  });
+  const BOX = {
+    x0: Math.min(...PTS.map((p) => p[0])),
+    x1: Math.max(...PTS.map((p) => p[0])),
+    y0: Math.min(...PTS.map((p) => p[1])),
+    y1: Math.max(...PTS.map((p) => p[1])),
+  };
+
+  // ---- graph, clustering, modularity -----------------------------------------
+  function knnGraph(k: number) {
+    const adj: Set<number>[] = PTS.map(() => new Set<number>());
+    for (let i = 0; i < N; i++)
+      for (const j of ORDER[i].slice(0, k)) { adj[i].add(j); adj[j].add(i); }
+    const edges: [number, number][] = [];
+    const W = Array.from({ length: N }, () => new Array(N).fill(0));
+    for (let i = 0; i < N; i++) for (const j of adj[i]) { W[i][j] = 1; if (j > i) edges.push([i, j]); }
+    return { adj, edges, W };
+  }
+  /** Greedy modularity maximization (the Louvain scheme): local moves, then
+   *  collapse each community into a super-node and repeat. Deterministic. */
+  function louvain(W0: number[][], gamma: number) {
+    let W = W0.map((r) => r.slice());
+    let mapping = W0.map((_, i) => i);
+    const m2 = W.reduce((s, r, i) => s + r.reduce((a, b) => a + b, 0) + r[i], 0);
+    if (m2 === 0) return mapping;
+    for (let level = 0; level < 12; level++) {
+      const n = W.length;
+      const deg = W.map((r, i) => r.reduce((a, b) => a + b, 0) + r[i]);
+      const comm = W.map((_, i) => i);
+      const tot = deg.slice();
+      let moved = false;
+      for (let pass = 0; pass < 30; pass++) {
+        let changed = 0;
+        for (let i = 0; i < n; i++) {
+          const ci = comm[i];
+          tot[ci] -= deg[i];
+          const wTo = new Map<number, number>();
+          for (let j = 0; j < n; j++) if (j !== i && W[i][j]) wTo.set(comm[j], (wTo.get(comm[j]) || 0) + W[i][j]);
+          let best = ci, bestGain = (wTo.get(ci) || 0) - (gamma * deg[i] * tot[ci]) / m2;
+          for (const [cc, wic] of wTo) {
+            const g = wic - (gamma * deg[i] * tot[cc]) / m2;
+            if (g > bestGain + 1e-12) { bestGain = g; best = cc; }
+          }
+          tot[best] += deg[i];
+          if (best !== ci) { comm[i] = best; changed++; }
+        }
+        if (!changed) break;
+        moved = true;
+      }
+      const ids = new Map<number, number>();
+      const lab = comm.map((cc) => {
+        if (!ids.has(cc)) ids.set(cc, ids.size);
+        return ids.get(cc)!;
+      });
+      mapping = mapping.map((s) => lab[s]);
+      const k = ids.size;
+      if (!moved || k === W.length) break;
+      const W2 = Array.from({ length: k }, () => new Array(k).fill(0));
+      for (let i = 0; i < W.length; i++)
+        for (let j = 0; j < W.length; j++) {
+          if (i === j) W2[lab[i]][lab[i]] += W[i][i];
+          else if (lab[i] === lab[j]) { if (i < j) W2[lab[i]][lab[i]] += W[i][j]; }
+          else W2[lab[i]][lab[j]] += W[i][j];
+        }
+      W = W2;
+    }
+    return mapping;
+  }
+  function modularity(W: number[][], lab: number[], gamma: number) {
+    const n = W.length;
+    const deg = W.map((r, i) => r.reduce((a, b) => a + b, 0) + r[i]);
+    const m2 = deg.reduce((a, b) => a + b, 0);
+    if (!m2) return 0;
+    let q = 0;
+    for (let i = 0; i < n; i++)
+      for (let j = 0; j < n; j++)
+        if (lab[i] === lab[j]) q += W[i][j] - (gamma * deg[i] * deg[j]) / m2;
+    return q / m2;
+  }
+
+  // ---- t-SNE affinity row -----------------------------------------------------
+  function affinityRow(i: number, perp: number) {
+    const others = ORDER[i];
+    const d2 = others.map((j) => D2[i * N + j]);
+    const base = d2[0];
+    const rowFor = (beta: number) => {
+      const w = d2.map((d) => Math.exp(-beta * (d - base)));
+      const s = w.reduce((a, b) => a + b, 0);
+      const p = w.map((x) => x / s);
+      let H = 0;
+      for (const q of p) if (q > 0) H -= q * Math.log2(q);
+      return { p, perp: 2 ** H };
+    };
+    let lo = -40, hi = 40;
+    for (let it = 0; it < 80; it++) {
+      const mid = (lo + hi) / 2;
+      if (rowFor(Math.exp(mid)).perp > perp) lo = mid; else hi = mid;
+    }
+    const beta = Math.exp((lo + hi) / 2);
+    const { p, perp: got } = rowFor(beta);
+    const row = new Float64Array(N);
+    others.forEach((j, t) => (row[j] = p[t]));
+    return { row, sigma: 1 / Math.sqrt(2 * beta), got };
+  }
+
+  for (const root of document.querySelectorAll<HTMLElement>('[data-demo="knn-clusters"]')) {
+    const c = root.querySelector('canvas')!;
+    const q = <T extends Element>(s: string) => root.querySelector<T>(s)!;
+    const viewSel = q<HTMLSelectElement>('[data-view]');
+    const kIn = q<HTMLInputElement>('[data-k]');
+    const gIn = q<HTMLInputElement>('[data-gam]');
+    const pIn = q<HTMLInputElement>('[data-perp]');
+    let picked = 75; // a cell on the bridge-free side, chosen by default
+    let geom = { s: 1, ox: 0, oy: 0 };
+
+    const PALETTE = ['--accent', '--t-bio', '--good', '--t-next', '--warn', '--bad', '--t-core'];
+
+    function draw() {
+      const k = Number(kIn.value), perp = Number(pIn.value), gamma = Number(gIn.value);
+      const mode = viewSel.value;
+      q('[data-o="k"]').textContent = String(k);
+      q('[data-o="gam"]').textContent = gamma.toFixed(1);
+      q('[data-o="perp"]').textContent = String(perp);
+      pIn.closest('label')!.style.opacity = mode === 'affinity' ? '1' : '0.45';
+      gIn.closest('label')!.style.opacity = mode === 'clusters' ? '1' : '0.45';
+
+      const narrow = (c.clientWidth || 600) < 520;
+      const { ctx, w, h } = setupCanvas(c, narrow ? 0.95 : 0.58);
+      const pad = 18;
+      const s = Math.min((w - 2 * pad) / (BOX.x1 - BOX.x0), (h - 2 * pad) / (BOX.y1 - BOX.y0));
+      geom = {
+        s,
+        ox: (w - s * (BOX.x1 - BOX.x0)) / 2 - BOX.x0 * s,
+        oy: (h + s * (BOX.y1 - BOX.y0)) / 2 + BOX.y0 * s,
+      };
+      const X = (p: [number, number]) => geom.ox + p[0] * s;
+      const Y = (p: [number, number]) => geom.oy - p[1] * s;
+      ctx.clearRect(0, 0, w, h);
+
+      const { adj, edges, W } = knnGraph(k);
+      const deg = adj.map((a) => a.size);
+      const lab = louvain(W, gamma);
+      const nc = new Set(lab).size;
+      const Q = modularity(W, lab, gamma);
+
+      // edges
+      ctx.strokeStyle = css('--line');
+      ctx.globalAlpha = 0.85;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (const [i, j] of edges) {
+        ctx.moveTo(X(PTS[i]), Y(PTS[i]));
+        ctx.lineTo(X(PTS[j]), Y(PTS[j]));
+      }
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+
+      let out = '';
+      if (mode === 'clusters') {
+        const sizes = new Map<number, number>();
+        for (const l of lab) sizes.set(l, (sizes.get(l) || 0) + 1);
+        for (let i = 0; i < N; i++) {
+          ctx.fillStyle = css(PALETTE[lab[i] % PALETTE.length]);
+          ctx.beginPath();
+          ctx.arc(X(PTS[i]), Y(PTS[i]), 4.5, 0, 7);
+          ctx.fill();
+        }
+        const big = [...sizes.values()].sort((a, b) => b - a).slice(0, 5).join(', ');
+        out = `k = ${k}  ·  ${edges.length} edges  ·  mean degree ${(deg.reduce((a, b) => a + b, 0) / N).toFixed(1)}  ·  ${nc} cluster${nc === 1 ? '' : 's'}  ·  Q(γ = ${gamma.toFixed(1)}) = ${Q.toFixed(3)}  ·  sizes: ${big}`;
+      } else {
+        const { row, sigma, got } = affinityRow(picked, perp);
+        let mx = 0;
+        for (const v of row) mx = Math.max(mx, v);
+        for (let i = 0; i < N; i++) {
+          if (i === picked) continue;
+          const t = row[i] / mx;
+          ctx.fillStyle = css('--accent');
+          ctx.globalAlpha = 0.25 + 0.75 * Math.min(1, t * 3);
+          ctx.beginPath();
+          ctx.arc(X(PTS[i]), Y(PTS[i]), 2 + 9 * Math.sqrt(t), 0, 7);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+        ctx.strokeStyle = css('--bad');
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(X(PTS[picked]), Y(PTS[picked]), 7, 0, 7);
+        ctx.stroke();
+        const top = [...row].map((v, j) => [v, j] as [number, number]).sort((a, b) => b[0] - a[0]).slice(0, 3);
+        const mass = top.reduce((a, b) => a + b[0], 0);
+        out = `cell ${picked}  ·  perplexity ${perp} → σ = ${sigma.toFixed(4)} (check 2^H = ${got.toFixed(2)})  ·  largest p(j|i) = ${top[0][0].toFixed(3)}  ·  top 3 hold ${(100 * mass).toFixed(1)}% of the row`;
+      }
+      q('[data-readout]').textContent = out;
+    }
+
+    function pick(e: PointerEvent) {
+      if (viewSel.value !== 'affinity') return;
+      const r = c.getBoundingClientRect();
+      const px = e.clientX - r.left, py = e.clientY - r.top;
+      let best = -1, bd = Infinity;
+      for (let i = 0; i < N; i++) {
+        const dx = geom.ox + PTS[i][0] * geom.s - px;
+        const dy = geom.oy - PTS[i][1] * geom.s - py;
+        const d = dx * dx + dy * dy;
+        if (d < bd) { bd = d; best = i; }
+      }
+      if (best >= 0 && bd < 900) { picked = best; draw(); }
+    }
+
+    [viewSel, kIn, gIn, pIn].forEach((el) => el.addEventListener('input', draw));
+    c.addEventListener('pointerdown', pick);
+    onResize(c, draw);
+  }
+</script>

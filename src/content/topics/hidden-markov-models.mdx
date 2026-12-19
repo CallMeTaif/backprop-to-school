@@ -1,0 +1,469 @@
+---
+title: 'Hidden Markov Models'
+tier: bio
+area: 'Sequence Analysis'
+order: 44
+summary: 'Markov chains whose states you cannot see, only their noisy emissions: the forward, Viterbi and Baum–Welch algorithms behind CpG island detection, gene finding and the profile HMMs of Pfam and HMMER.'
+minutes: 65
+prerequisites: [markov-chains-and-sampling, mle-and-map, sequence-alignment]
+origins:
+  - term: 'Hidden Markov model'
+    era: '1966'
+    name: '*Hidden* because the Markov chain of states is never observed directly; you only see symbols emitted by the states. The original name was "probabilistic functions of finite state Markov chains"; the shorter "hidden Markov model" became standard later.'
+    story: 'Leonard E. Baum and Ted Petrie, mathematicians at the Institute for Defense Analyses in Princeton, published the statistical theory of these models in 1966. They proved that maximum likelihood estimation of the hidden chain''s parameters is consistent, which laid the foundation for everything that followed.'
+  - term: 'Baum–Welch algorithm'
+    era: '1970'
+    name: 'Named after the mathematician Leonard E. Baum and the information theorist Lloyd R. Welch, who worked on the problem together.'
+    story: 'Baum, Petrie, George Soules and Norman Weiss published the re-estimation procedure and its proof that the likelihood never decreases in 1970. Seven years later Arthur Dempster, Nan Laird and Donald Rubin described the general expectation–maximization (EM) algorithm, and Baum–Welch was recognized as its special case for HMMs, with the forward–backward algorithm doing the E-step.'
+  - term: 'Viterbi algorithm'
+    era: '1967'
+    name: 'Named after the Italian-born American engineer Andrew Viterbi (born 1935), who later co-founded the companies Linkabit and Qualcomm.'
+    story: 'Viterbi introduced it in 1967 to decode convolutional error-correcting codes, as part of a proof about their error rates. In 1973 G. David Forney Jr. showed that it finds the single most likely path through a "trellis" of hidden states, which is exactly the decoding problem for HMMs. Viterbi decoders went on to run inside satellite links, mobile phones and Wi-Fi chips.'
+  - term: 'HMMs for speech'
+    era: '1970s–1989'
+    name: 'Speech was the first big application: the hidden states are pieces of words and the emissions are short slices of sound.'
+    story: 'In the 1970s James Baker at Carnegie Mellon (the DRAGON system) and Frederick Jelinek''s group at IBM built speech recognizers on HMMs, and the approach dominated the field for about three decades. Lawrence Rabiner''s 1989 tutorial on HMMs and their applications in speech recognition became one of the most widely read introductions to the subject.'
+  - term: 'Profile HMMs and the "occasionally dishonest casino"'
+    era: '1989–1998'
+    name: 'A *profile* is a position-by-position description of a protein or DNA family; the dishonest casino is a teaching example of a croupier who sometimes swaps in a loaded die.'
+    story: 'Gary Churchill used HMMs to segment DNA into regions of different composition in 1989. In 1994 Anders Krogh, David Haussler and colleagues introduced profile HMMs for protein families, and Sean Eddy''s HMMER software and the Pfam database of protein families (first described in 1997) made them a standard tool. The 1998 textbook *Biological Sequence Analysis* by Richard Durbin, Sean Eddy, Anders Krogh and Graeme Mitchison popularized the casino example used in this lesson.'
+realLife:
+  - icon: '📶'
+    title: 'Error correction in your Wi-Fi'
+    text: 'Wi-Fi, digital TV and deep-space probes protect data with convolutional codes. The receiver sees noisy bits and runs the Viterbi algorithm to find the most likely sequence of hidden encoder states, and hence of the bits that were actually sent.'
+  - icon: '🗺️'
+    title: 'Snapping GPS to roads'
+    text: 'A navigation app gets a noisy position every few seconds and must decide which road you are actually on. Map matching treats the road segments as hidden states, the GPS fixes as emissions, and uses Viterbi to find the route that best explains the whole trace, not just each point on its own.'
+  - icon: '🦭'
+    title: 'What a tagged animal is doing'
+    text: 'Ecologists fit HMMs to step lengths and turning angles from GPS-tagged animals, with hidden states such as "foraging" and "travelling". If a seal stays in the foraging state with probability $0.9$ per hour, the model implies foraging bouts that last $1/(1 - 0.9) = 10$ hours on average.'
+  - icon: '📉'
+    title: 'Booms and recessions'
+    text: 'In 1989 the economist James Hamilton modeled growth in the US economy as switching between a hidden "expansion" and a hidden "recession" state, each with its own average growth rate. The model''s probability of being in the recession state tracked the officially dated recessions closely.'
+flashcards:
+  - front: 'The three ingredients of an HMM'
+    back: 'Initial probabilities $\pi_k = P(z_1 = k)$, transition probabilities $a_{kl} = P(z_{t+1} = l \mid z_t = k)$ and emission probabilities $e_k(b) = P(x_t = b \mid z_t = k)$.'
+  - front: 'Joint probability of a state path and the observations'
+    back: '$P(x, z) = \pi_{z_1} e_{z_1}(x_1) \prod_{t=2}^{T} a_{z_{t-1} z_t}\, e_{z_t}(x_t)$.'
+  - front: 'The three classic HMM problems'
+    back: '**Evaluation**: $P(x)$, by the forward algorithm. **Decoding**: the most likely path $\arg\max_z P(z \mid x)$, by Viterbi. **Learning**: the parameters, by Baum–Welch (EM).'
+  - front: 'Forward variable and recursion'
+    back: '$\alpha_t(k) = P(x_1, \dots, x_t, z_t = k)$, with $\alpha_t(l) = e_l(x_t) \sum_k \alpha_{t-1}(k)\, a_{kl}$ and $P(x) = \sum_k \alpha_T(k)$.'
+  - front: 'Viterbi recursion'
+    back: '$v_t(l) = e_l(x_t) \max_k v_{t-1}(k)\, a_{kl}$, storing the argmax as a back-pointer. It is the forward recursion with the sum replaced by a max.'
+  - front: 'Cost of forward or Viterbi'
+    back: '$O(K^2 T)$ for $K$ states and $T$ observations, instead of summing or maximizing over $K^T$ paths.'
+  - front: 'Posterior state probability'
+    back: '$P(z_t = k \mid x) = \alpha_t(k)\, \beta_t(k) / P(x)$, with the backward variable $\beta_t(k) = P(x_{t+1}, \dots, x_T \mid z_t = k)$.'
+  - front: 'Expected time spent in a state per visit'
+    back: 'The stay length is geometric with mean $1/(1 - a_{kk})$. A self-transition of $0.99$ means stays of $100$ steps on average.'
+  - front: 'Why HMM code works in log space'
+    back: 'Products of many probabilities underflow: $(1/6)^{1000} \approx 10^{-778}$, far below the smallest double. Viterbi becomes sums of logs; forward needs log-sum-exp, $\log \sum_i e^{a_i} = m + \log \sum_i e^{a_i - m}$ with $m = \max_i a_i$.'
+quiz:
+  - q: 'A hidden state has self-transition probability $a_{kk} = 0.95$. How many steps does a visit to it last on average?'
+    numeric: 20
+    explain: 'The number of steps is geometric with success probability $1 - 0.95 = 0.05$ per step, so the mean is $1/0.05 = 20$.'
+  - q: 'Which algorithm computes the total probability $P(x)$ of an observed sequence under an HMM?'
+    choices: ['Viterbi', 'Baum–Welch', 'The forward algorithm', 'Smith–Waterman']
+    answer: 2
+    explain: 'The forward algorithm sums over all hidden paths. Viterbi maximizes over paths, so it gives only the probability of the single best path, and Baum–Welch uses forward and backward passes to re-estimate parameters.'
+  - q: 'An HMM has $K = 4$ hidden states and the sequence has $T = 1000$ symbols. Roughly how many multiply-adds does the forward algorithm need?'
+    choices: ['$4^{1000}$', '$16{,}000$', '$4{,}000$', '$1000^4$']
+    answer: 1
+    explain: 'Each of the $T$ steps updates $K$ states from $K$ predecessors, so about $K^2 T = 16 \times 1000 = 16{,}000$. Enumerating paths would take $4^{1000}$ terms.'
+  - q: 'Dishonest casino: start $(0.5, 0.5)$, a fair die (each face $1/6$) and a loaded die (six with probability $1/2$). What is the forward value $\alpha_1(\text{loaded})$ after a first roll of 6?'
+    numeric: 0.25
+    explain: '$\alpha_1(L) = \pi_L\, e_L(6) = 0.5 \times 0.5 = 0.25$, while $\alpha_1(F) = 0.5 \times 1/6 \approx 0.083$.'
+  - q: 'You need the most likely complete annotation of a genome region, such as a gene structure with consistent exons and introns. Which decoding should you use?'
+    choices: ['Viterbi: the single most likely path', 'Posterior decoding: the most likely state at each position separately', 'The forward probability $P(x)$', 'The state with the largest $\pi_k$']
+    answer: 0
+    explain: 'Viterbi returns one coherent path. Picking the most likely state at each position separately can produce a sequence of states that is impossible as a whole, for example a transition with probability $0$.'
+  - q: 'Baum–Welch is an instance of which general method?'
+    choices: ['Gradient descent on the joint probability', 'Gibbs sampling', 'Dynamic time warping', 'Expectation–maximization']
+    answer: 3
+    explain: 'The E-step computes expected state and transition counts with the forward–backward algorithm; the M-step normalizes those counts into new probabilities. Like any EM algorithm it never decreases the likelihood and can stop at a local optimum.'
+  - q: 'In natural log units, $\log(e^{-1000} + e^{-1001})$ is about… (2 decimals)'
+    numeric: -999.69
+    tol: 0.01
+    explain: 'Factor out the max: $-1000 + \log(1 + e^{-1}) \approx -1000 + 0.3133 = -999.69$. Computing $e^{-1000}$ directly would underflow to $0$ and give $\log 0 = -\infty$.'
+exercises:
+  - id: forward-log
+    title: 'The forward algorithm in log space'
+    prompt: 'Implement `forward_log(x, log_pi, log_A, log_E)` that returns $\log P(x)$ for an HMM. `x` is a sequence of integer symbols, `log_pi` has shape `(K,)`, `log_A[k, l]` is $\log a_{kl}$ and `log_E[k, b]` is $\log e_k(b)$. Work entirely in log space with a numerically stable log-sum-exp, so that sequences of thousands of symbols do not underflow.'
+    starter: |
+      import numpy as np
+
+      def logsumexp(a, axis=0):
+          m = np.max(a, axis=axis, keepdims=True)
+          return np.squeeze(m, axis=axis) + np.log(np.sum(np.exp(a - m), axis=axis))
+
+      def forward_log(x, log_pi, log_A, log_E):
+          # TODO: log_alpha = log_pi + log_E[:, x[0]], then for each next symbol
+          # log_alpha = logsumexp(log_alpha[:, None] + log_A, axis=0) + log_E[:, x_t]
+          pass
+    solution: |
+      import numpy as np
+
+      def logsumexp(a, axis=0):
+          m = np.max(a, axis=axis, keepdims=True)
+          return np.squeeze(m, axis=axis) + np.log(np.sum(np.exp(a - m), axis=axis))
+
+      def forward_log(x, log_pi, log_A, log_E):
+          la = log_pi + log_E[:, x[0]]
+          for o in x[1:]:
+              la = logsumexp(la[:, None] + log_A, axis=0) + log_E[:, o]
+          return float(logsumexp(la, axis=0))
+    test: |
+      import numpy as np, itertools
+      A = np.array([[0.95, 0.05], [0.1, 0.9]])
+      E = np.full((2, 6), 1 / 6); E[1] = 0.1; E[1, 5] = 0.5
+      pi = np.array([0.5, 0.5])
+      lp = forward_log([5, 5, 5], np.log(pi), np.log(A), np.log(E))
+      assert lp is not None and abs(np.exp(lp) - 0.0566550925925926) < 1e-12, f"three sixes: expected P(x) = 0.05666, got {lp}"
+      rng = np.random.default_rng(0)
+      K, M, T = 3, 4, 5
+      pi3 = rng.dirichlet(np.ones(K)); A3 = rng.dirichlet(np.ones(K), size=K); E3 = rng.dirichlet(np.ones(M), size=K)
+      x = rng.integers(0, M, T)
+      brute = 0.0
+      for z in itertools.product(range(K), repeat=T):
+          p = pi3[z[0]] * E3[z[0], x[0]]
+          for t in range(1, T):
+              p *= A3[z[t - 1], z[t]] * E3[z[t], x[t]]
+          brute += p
+      got = forward_log(x, np.log(pi3), np.log(A3), np.log(E3))
+      assert abs(got - np.log(brute)) < 1e-9, "does not match the sum over all K^T paths"
+      xl = rng.integers(0, 6, 3000)
+      big = forward_log(xl, np.log(pi), np.log(A), np.log(E))
+      assert np.isfinite(big), "a 3000-roll sequence must not underflow: stay in log space"
+      a = pi * E[:, xl[0]]; ref = np.log(a.sum()); a = a / a.sum()
+      for o in xl[1:]:
+          a = (a @ A) * E[:, o]; s = a.sum(); ref += np.log(s); a = a / s
+      assert abs(big - ref) < 1e-6, "long-sequence log-likelihood is off"
+  - id: viterbi-log
+    title: 'Viterbi decoding'
+    prompt: 'Implement `viterbi_log(x, log_pi, log_A, log_E)` that returns `(path, best)`: the most likely hidden state path as a NumPy integer array of length `len(x)`, and its log joint probability $\log P(x, z^*)$. Keep back-pointers of the argmax at every step and trace back from the best final state.'
+    starter: |
+      import numpy as np
+
+      def viterbi_log(x, log_pi, log_A, log_E):
+          T, K = len(x), len(log_pi)
+          ptr = np.zeros((T, K), dtype=int)
+          # TODO: v = log_pi + log_E[:, x[0]]; for each t:
+          #   scores = v[:, None] + log_A; ptr[t] = argmax over axis 0; v = max + emission
+          # then trace back from argmax of the final v
+          pass
+    solution: |
+      import numpy as np
+
+      def viterbi_log(x, log_pi, log_A, log_E):
+          T, K = len(x), len(log_pi)
+          ptr = np.zeros((T, K), dtype=int)
+          v = log_pi + log_E[:, x[0]]
+          for t in range(1, T):
+              scores = v[:, None] + log_A
+              ptr[t] = np.argmax(scores, axis=0)
+              v = np.max(scores, axis=0) + log_E[:, x[t]]
+          path = np.zeros(T, dtype=int)
+          path[-1] = int(np.argmax(v))
+          for t in range(T - 1, 0, -1):
+              path[t - 1] = ptr[t, path[t]]
+          return path, float(np.max(v))
+    test: |
+      import numpy as np, itertools
+      A = np.array([[0.95, 0.05], [0.1, 0.9]])
+      E = np.full((2, 6), 1 / 6); E[1] = 0.1; E[1, 5] = 0.5
+      pi = np.array([0.5, 0.5])
+      out = viterbi_log([5, 5, 5], np.log(pi), np.log(A), np.log(E))
+      assert out is not None, "return (path, best)"
+      path, best = out
+      assert list(path) == [1, 1, 1], f"three sixes should decode as loaded, loaded, loaded; got {list(path)}"
+      assert abs(np.exp(best) - 0.050625) < 1e-12, "best path probability should be 0.050625"
+      rng = np.random.default_rng(0)
+      for _ in range(3):
+          K, M, T = 3, 4, 6
+          pi3 = rng.dirichlet(np.ones(K)); A3 = rng.dirichlet(np.ones(K), size=K); E3 = rng.dirichlet(np.ones(M), size=K)
+          x = rng.integers(0, M, T)
+          bestp, bestz = -np.inf, None
+          for z in itertools.product(range(K), repeat=T):
+              lp = np.log(pi3[z[0]] * E3[z[0], x[0]])
+              for t in range(1, T):
+                  lp += np.log(A3[z[t - 1], z[t]] * E3[z[t], x[t]])
+              if lp > bestp:
+                  bestp, bestz = lp, z
+          p, b = viterbi_log(x, np.log(pi3), np.log(A3), np.log(E3))
+          assert tuple(int(s) for s in p) == bestz, f"path {list(p)} is not the brute-force optimum {list(bestz)}"
+          assert abs(b - bestp) < 1e-9, "log probability of the best path is wrong"
+---
+
+## The big picture
+
+A genome is a long string over A, C, G, T, but it is not uniform: some stretches are genes, some are regulatory, some are rich in CG pairs, some are repeats. You can't see those labels, only the letters, and each kind of region produces letters with its own statistics. A **hidden Markov model** (HMM) formalizes exactly this situation: a Markov chain moves between hidden states, and each state emits an observable symbol from its own distribution.
+
+The beauty of HMMs is that all the natural questions can be answered exactly and fast. How likely is this sequence under the model? What is the most plausible labelling of every position? What parameters best explain a pile of unlabelled sequences? There are $K^T$ hidden paths, but dynamic programming, the same idea as in sequence alignment, answers each question in $O(K^2 T)$.
+
+## Recap
+
+### The model
+
+An HMM with $K$ hidden states and an alphabet of observable symbols has:
+
+- initial probabilities $\pi_k = P(z_1 = k)$,
+- transition probabilities $a_{kl} = P(z_{t+1} = l \mid z_t = k)$, each row summing to $1$,
+- emission probabilities $e_k(b) = P(x_t = b \mid z_t = k)$.
+
+Given the current state, the next state ignores the past, and each symbol depends only on the state that emitted it. So a path $z = z_1 \dots z_T$ and observations $x = x_1 \dots x_T$ have joint probability
+
+$$
+P(x, z) = \pi_{z_1}\, e_{z_1}(x_1) \prod_{t=2}^{T} a_{z_{t-1} z_t}\, e_{z_t}(x_t).
+$$
+
+**The occasionally dishonest casino.** A croupier uses a fair die (F) and now and then switches to a loaded one (L): $a_{FF} = 0.95$, $a_{FL} = 0.05$, $a_{LL} = 0.9$, $a_{LF} = 0.1$. The fair die shows each face with probability $1/6$; the loaded one shows a six with probability $1/2$ and every other face with probability $1/10$. You see only the rolls.
+
+**CpG islands.** In vertebrate genomes the dinucleotide CG is rare, except in stretches of a few hundred to a few thousand bases, often near the start of genes, called CpG islands. A model with an "island" and a "background" state (or a "+" and a "−" copy of each of the four bases), each with its own emission or transition statistics, labels every position as island or not.
+
+### Problem 1: evaluation, by the forward algorithm
+
+$P(x) = \sum_z P(x, z)$ has $K^T$ terms, but they share structure. Define $\alpha_t(k) = P(x_1, \dots, x_t,\ z_t = k)$. Then
+
+<KeyIdea title="Forward recursion">
+
+$$
+\alpha_1(k) = \pi_k\, e_k(x_1), \qquad \alpha_t(l) = e_l(x_t) \sum_{k} \alpha_{t-1}(k)\, a_{kl}, \qquad P(x) = \sum_k \alpha_T(k).
+$$
+
+Each step costs $O(K^2)$, so the whole computation is $O(K^2 T)$. In matrix form, $\alpha_t = (\alpha_{t-1} A) \odot e(x_t)$ with $\alpha$ a row vector.
+</KeyIdea>
+
+The **backward** variable $\beta_t(k) = P(x_{t+1}, \dots, x_T \mid z_t = k)$ runs the other way: $\beta_T(k) = 1$ and $\beta_t(k) = \sum_l a_{kl}\, e_l(x_{t+1})\, \beta_{t+1}(l)$. Together they give **posterior** state probabilities,
+
+$$
+P(z_t = k \mid x) = \frac{\alpha_t(k)\, \beta_t(k)}{P(x)} ,
+$$
+
+for example the probability that position $t$ is inside a CpG island.
+
+### Problem 2: decoding, by the Viterbi algorithm
+
+To find the single most likely path $z^* = \arg\max_z P(x, z)$ (which is also $\arg\max_z P(z \mid x)$), replace the sum by a max:
+
+$$
+v_1(k) = \pi_k\, e_k(x_1), \qquad v_t(l) = e_l(x_t) \max_k v_{t-1}(k)\, a_{kl},
+$$
+
+and store the maximizing $k$ as a **back-pointer** $\text{ptr}_t(l)$. The best final state is $\arg\max_k v_T(k)$, and following the back-pointers recovers $z^*$. Same $O(K^2 T)$ cost.
+
+Here is the casino in action: the true die sequence, the Viterbi path and the forward–backward posterior, side by side.
+
+<Demo name="hmm-casino" />
+
+### Problem 3: learning, by Baum–Welch
+
+With labelled paths, the maximum likelihood estimates are just normalized counts, e.g. $\hat a_{kl} = A_{kl} / \sum_{l'} A_{kl'}$ where $A_{kl}$ counts $k \to l$ transitions. Without labels, **Baum–Welch** (EM) alternates:
+
+- **E-step**: with the current parameters, run forward and backward and compute *expected* counts,
+
+$$
+A_{kl} = \sum_{t=1}^{T-1} \frac{\alpha_t(k)\, a_{kl}\, e_l(x_{t+1})\, \beta_{t+1}(l)}{P(x)}, \qquad E_k(b) = \sum_{t:\ x_t = b} \frac{\alpha_t(k)\, \beta_t(k)}{P(x)} .
+$$
+
+- **M-step**: normalize them, $a_{kl} \leftarrow A_{kl} / \sum_{l'} A_{kl'}$ and $e_k(b) \leftarrow E_k(b) / \sum_{b'} E_k(b')$.
+
+Each iteration cannot decrease $P(x)$, but it can converge to a local optimum, so use several starting points or sensible initial values.
+
+### Profile HMMs
+
+A **profile HMM** turns a multiple alignment of a protein family into an HMM with one **match** state per conserved column (emitting amino acids with column-specific probabilities), an **insert** state between columns (for extra residues) and a silent **delete** state per column (for skipped columns). Scoring a new protein against it is a forward or Viterbi pass, essentially alignment to the whole family at once, with position-specific gap and substitution scores instead of one global matrix.
+
+**Facts worth memorizing**
+
+| Question | Algorithm | Recursion |
+|---|---|---|
+| $P(x)$ | forward | $\alpha_t(l) = e_l(x_t) \sum_k \alpha_{t-1}(k) a_{kl}$ |
+| $P(z_t = k \mid x)$ | forward–backward | $\alpha_t(k)\beta_t(k)/P(x)$ |
+| best path $z^*$ | Viterbi | $v_t(l) = e_l(x_t) \max_k v_{t-1}(k) a_{kl}$ |
+| parameters | Baum–Welch (EM) | normalize expected counts |
+| cost | all of the above | $O(K^2 T)$ per pass |
+| stay length in state $k$ | geometric | mean $1/(1 - a_{kk})$ |
+
+<Pitfall title="Underflow: always work in log space">
+A probability of a long sequence is a product of thousands of numbers below $1$. Already $(1/6)^{1000} \approx 10^{-778}$, while the smallest positive double is about $5 \times 10^{-324}$, so a naive forward pass returns $0$. Viterbi is easy to fix: add log probabilities instead of multiplying. Forward needs **log-sum-exp**, $\log \sum_i e^{a_i} = m + \log \sum_i e^{a_i - m}$ with $m = \max_i a_i$. The alternative is to rescale $\alpha_t$ to sum to $1$ at every step and add up the logs of the scale factors.
+</Pitfall>
+
+<Pitfall title="Viterbi path versus posterior decoding">
+The Viterbi path is the best *single* path. Choosing $\arg\max_k P(z_t = k \mid x)$ at each position separately maximizes the expected number of correctly labelled positions instead, but the resulting sequence of states can be impossible as a whole (it may use a transition of probability $0$, such as an exon jumping straight into the middle of another gene). Use Viterbi when you need a consistent annotation, posteriors when you want per-position confidence.
+</Pitfall>
+
+## Worked examples
+
+<Example title="The forward algorithm on three sixes">
+Casino model with $\pi = (0.5, 0.5)$ for (F, L). The rolls are $6, 6, 6$.
+
+**$t = 1$.** $\alpha_1(F) = 0.5 \cdot \tfrac16 = 0.0833$, $\alpha_1(L) = 0.5 \cdot 0.5 = 0.25$.
+
+**$t = 2$.**
+
+$$
+\alpha_2(F) = \tfrac16\,(0.0833 \cdot 0.95 + 0.25 \cdot 0.1) = \tfrac16 \cdot 0.1042 = 0.01736, \qquad \alpha_2(L) = 0.5\,(0.0833 \cdot 0.05 + 0.25 \cdot 0.9) = 0.5 \cdot 0.2292 = 0.1146 .
+$$
+
+**$t = 3$.**
+
+$$
+\alpha_3(F) = \tfrac16\,(0.01736 \cdot 0.95 + 0.1146 \cdot 0.1) = 0.00466, \qquad \alpha_3(L) = 0.5\,(0.01736 \cdot 0.05 + 0.1146 \cdot 0.9) = 0.0520 .
+$$
+
+So $P(6,6,6) = 0.00466 + 0.0520 = 0.0567$. Adding a backward pass gives the posterior probability that the loaded die was in use: about $0.94$ for each of the three rolls.
+</Example>
+
+<Example title="Viterbi on the same rolls">
+Now take maxima instead of sums. $v_1 = (0.0833,\ 0.25)$ as before. Then
+
+$$
+v_2(F) = \tfrac16 \max(0.0833 \cdot 0.95,\ 0.25 \cdot 0.1) = \tfrac16 \cdot 0.0792 = 0.0132, \qquad v_2(L) = 0.5 \max(0.0833 \cdot 0.05,\ 0.25 \cdot 0.9) = 0.1125,
+$$
+
+with back-pointers F→F and L→L. At $t = 3$: $v_3(F) = \tfrac16 \max(0.0132 \cdot 0.95,\ 0.1125 \cdot 0.1) = 0.00209$ and $v_3(L) = 0.5 \max(0.0132 \cdot 0.05,\ 0.1125 \cdot 0.9) = 0.0506$.
+
+The best final state is L, and the back-pointers give the path **L, L, L** with probability
+
+$$
+P(x, z^*) = 0.5 \cdot 0.5 \cdot 0.9 \cdot 0.5 \cdot 0.9 \cdot 0.5 = 0.050625 .
+$$
+
+That single path carries $0.0506 / 0.0567 \approx 89\%$ of the total probability, which is why Viterbi and posterior decoding usually agree when the evidence is strong.
+</Example>
+
+<Example title="Why log space is not optional">
+A CpG model scanned over a 100,000-base region multiplies $100{,}000$ emission probabilities of roughly $1/4$ each (and as many transition probabilities). The forward probability is around $4^{-100000} \approx 10^{-60206}$, and in double precision it becomes exactly $0$ after only a few hundred bases, since $4^{-540} \approx 10^{-325}$ is already below the smallest positive double.
+
+In log space nothing breaks. The sum of two tiny probabilities $e^{-1000}$ and $e^{-1001}$ is
+
+$$
+\log\!\big(e^{-1000} + e^{-1001}\big) = -1000 + \log\!\big(1 + e^{-1}\big) \approx -1000 + 0.3133 = -999.69,
+$$
+
+computed without ever forming $e^{-1000}$. Real HMM software either works with log probabilities throughout or rescales $\alpha_t$ at every step.
+</Example>
+
+## Where it shows up in BioAI
+
+<MLConnection title="Where this shows up in BioAI">
+- **Protein families: Pfam and HMMER.** Every Pfam family is a profile HMM built from a curated seed alignment. HMMER's `hmmsearch` scans a sequence database with one profile, `hmmscan` scans one sequence against all profiles, and modern versions rank hits by forward-algorithm log-odds scores against a background model. Annotation resources such as InterPro run these searches across whole proteomes.
+- **MSAs for structure prediction.** AlphaFold2 builds its multiple sequence alignments with JackHMMER, which iterates profile HMM searches (search, build a profile from the hits, search again), and with HHblits, which compares profile HMMs against profile HMMs. The resulting alignment is the main input to its network.
+- **Gene finding.** GENSCAN and AUGUSTUS use *generalized* HMMs whose states are exons, introns and intergenic regions, with explicit length distributions instead of geometric ones, and Viterbi-style decoding returns a complete, consistent gene structure. They remain part of many genome annotation pipelines.
+- **Genome-wide segmentation.** ChromHMM learns a multivariate HMM over histone-mark signals and labels the genome with chromatin states such as active promoter, enhancer or repressed region. HMMs also call copy-number changes from sequencing or array data, and the Li–Stephens haplotype-copying HMM is the core of genotype imputation methods.
+- **The neural successors.** An HMM is a recurrent model with a discrete hidden state. Nanopore basecallers moved from HMM-based decoding to neural networks, and the CTC loss used to train many of them is computed with a forward–backward recursion of exactly this shape. Embeddings from protein language models such as ESM-2 are increasingly used alongside profile HMMs to detect distant homologs.
+</MLConnection>
+
+## Going deeper
+
+<DeepDive title="Why the forward algorithm works: the distributive law">
+Write the sum over all paths and push each sum as far right as it can go:
+
+$$
+P(x) = \sum_{z_T} e_{z_T}(x_T) \sum_{z_{T-1}} a_{z_{T-1} z_T} e_{z_{T-1}}(x_{T-1}) \cdots \sum_{z_1} a_{z_1 z_2}\, \pi_{z_1} e_{z_1}(x_1).
+$$
+
+The innermost sum depends only on $z_2$; it is $\alpha_2(z_2)/e_{z_2}(x_2)$. Evaluating from the inside out reproduces the forward recursion. This is just $ab + ac = a(b + c)$ applied $T$ times, and it is the same trick as variable elimination in graphical models.
+
+Viterbi is the identical computation with $(\max, \times)$ instead of $(+, \times)$, which works because multiplication by a nonnegative number distributes over max as well: $a \max(b,c) = \max(ab, ac)$. In log space Viterbi uses $(\max, +)$ and forward uses $(\text{log-sum-exp}, +)$. Any pair of operations with this distributive property (a *semiring*) gives a valid dynamic program over the same trellis, which is why alignment, HMM decoding and parsing algorithms look so alike.
+</DeepDive>
+
+<DeepDive title="Baum–Welch as EM, and where the M-step comes from">
+If the path $z$ were known, the log-likelihood would split into counts:
+
+$$
+\log P(x, z) = \log \pi_{z_1} + \sum_{k,l} A_{kl}(z) \log a_{kl} + \sum_{k,b} E_k(b; z) \log e_k(b),
+$$
+
+where $A_{kl}(z)$ counts transitions $k \to l$ along $z$ and $E_k(b; z)$ counts emissions of $b$ from $k$. EM maximizes the **expected** complete-data log-likelihood under the posterior $P(z \mid x, \theta_{\text{old}})$, and by linearity of expectation that just replaces each count by its expectation, which the forward–backward pass provides.
+
+Maximizing $\sum_l A_{kl} \log a_{kl}$ subject to $\sum_l a_{kl} = 1$ with a Lagrange multiplier $\mu$ gives $A_{kl}/a_{kl} = \mu$ for every $l$, so $a_{kl} \propto A_{kl}$, i.e. $a_{kl} = A_{kl}/\sum_{l'} A_{kl'}$. The same argument gives the emission update. The general EM guarantee then says $P(x \mid \theta_{\text{new}}) \ge P(x \mid \theta_{\text{old}})$. In practice you add pseudocounts to the expected counts, which turns the M-step into a MAP estimate with a Dirichlet prior and keeps rare transitions from collapsing to exactly $0$.
+</DeepDive>
+
+<DeepDive title="Scoring with a null model, and why length matters">
+A raw $P(x \mid \text{model})$ is not meaningful by itself, because longer sequences always have smaller probabilities. Sequence-analysis tools therefore report a **log-odds** score against a null model $R$, usually i.i.d. background letter frequencies:
+
+$$
+S(x) = \log \frac{P(x \mid \text{HMM})}{P(x \mid R)} .
+$$
+
+For a two-state "island versus background" problem, this is the same likelihood-ratio idea as substitution scores in alignment, and with the forward algorithm it sums over all ways the model could have produced $x$. Profile HMM tools add a distribution for the flanking non-homologous sequence so that local matches inside long proteins can be found, and they convert scores into E-values much as BLAST does.
+</DeepDive>
+
+## Practice problems
+
+<Problem level="warm-up">
+In the casino model, how many rolls in a row does the loaded die stay in use on average, and how many does the fair die? In the long run, what fraction of rolls use the loaded die?
+
+<Hint>Stays are geometric. For the long-run fraction, solve $\pi P = \pi$ for the two-state transition matrix.</Hint>
+<Solution>
+Loaded: $1/(1 - 0.9) = 10$ rolls. Fair: $1/(1 - 0.95) = 20$ rolls. The stationary distribution satisfies $0.05\, \pi_F = 0.1\, \pi_L$, so $\pi_F = 2\pi_L$ and $\pi_L = 1/3$. That matches the stay lengths: on average 10 loaded rolls for every 20 fair ones.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+A two-state HMM is run on a sequence of $T = 300$ symbols. How many hidden paths are there, and how many multiply-add operations does one forward pass take, roughly?
+
+<Solution>
+There are $2^{300} \approx 2.0 \times 10^{90}$ paths, more than the number of atoms in the observable universe (roughly $10^{80}$). The forward pass updates $K = 2$ states from $K = 2$ predecessors at each of $300$ steps, about $K^2 T = 1200$ multiply-adds.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+In the casino model with $\pi = (0.5, 0.5)$ you observe the rolls $6, 1$. Compute $\alpha_2$, the probability $P(6, 1)$ and the posterior probability that the second roll came from the loaded die.
+
+<Hint>At the last position $\beta_T = 1$, so $P(z_T = k \mid x) = \alpha_T(k)/P(x)$.</Hint>
+<Solution>
+$\alpha_1 = (1/12,\ 1/4) = (0.0833,\ 0.25)$. Then
+
+$$
+\alpha_2(F) = \tfrac16 (0.0833 \cdot 0.95 + 0.25 \cdot 0.1) = 0.01736, \qquad \alpha_2(L) = 0.1\,(0.0833 \cdot 0.05 + 0.25 \cdot 0.9) = 0.02292 .
+$$
+
+So $P(6,1) = 0.04028$ and $P(z_2 = L \mid x) = 0.02292 / 0.04028 \approx 0.569$. The 1 is mild evidence against the loaded die, but because the die rarely switches, the earlier six still keeps the loaded state ahead.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+After an E-step on a long casino recording, the expected transition counts are $A_{FF} = 90.2$, $A_{FL} = 4.8$, $A_{LF} = 5.1$ and $A_{LL} = 45.9$. What are the updated $a_{FF}$ and $a_{LL}$?
+
+<Solution>
+Normalize each row of counts: $a_{FF} = 90.2 / (90.2 + 4.8) = 90.2/95 \approx 0.9495$ and $a_{LL} = 45.9 / (5.1 + 45.9) = 45.9/51 = 0.9$. The other entries follow from the rows summing to $1$: $a_{FL} \approx 0.0505$ and $a_{LF} = 0.1$.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+A CpG island model has a background state B and an island state I with $a_{BB} = 0.9999$ and $a_{II} = 0.999$. (a) What lengths do islands and background stretches have on average? (b) What fraction of the genome does the model expect to be island?
+
+<Solution>
+(a) Islands last $1/(1 - 0.999) = 1000$ bases on average; background stretches last $1/(1 - 0.9999) = 10{,}000$ bases.
+
+(b) The stationary distribution satisfies $0.0001\, \pi_B = 0.001\, \pi_I$, so $\pi_B = 10\pi_I$ and $\pi_I = 1/11 \approx 9\%$. (Real CpG islands cover only around 1% of the human genome, so a model fitted to real data would use a much stickier background state.)
+</Solution>
+</Problem>
+
+<Problem level="challenge">
+Show that the Viterbi path does not change if you multiply every emission probability $e_k(b)$ by the same positive constant $c_b$ for each symbol $b$ (for example, if you divide by the background frequency $q_b$ to get log-odds emissions). Does the forward probability change?
+
+<Hint>Write $P(x, z)$ and see how the constants enter.</Hint>
+<Solution>
+Under the rescaled emissions every path's joint probability becomes
+
+$$
+P'(x, z) = \pi_{z_1} c_{x_1} e_{z_1}(x_1) \prod_{t \ge 2} a_{z_{t-1} z_t}\, c_{x_t} e_{z_t}(x_t) = \Big(\prod_{t=1}^{T} c_{x_t}\Big) P(x, z).
+$$
+
+The factor $\prod_t c_{x_t}$ depends only on the observed $x$, not on $z$, so it multiplies all paths equally and the argmax is unchanged. The forward value is multiplied by the same factor, $P'(x) = \big(\prod_t c_{x_t}\big) P(x)$, which is exactly how a log-odds score $\log P(x \mid \text{HMM}) - \log P(x \mid R)$ arises when $c_b = 1/q_b$.
+</Solution>
+</Problem>
+
+<Problem level="challenge">
+Starting from $\max \sum_l A_{kl} \log a_{kl}$ subject to $\sum_l a_{kl} = 1$, derive the Baum–Welch transition update. What goes wrong if some expected count $A_{kl}$ is exactly $0$, and how do pseudocounts fix it?
+
+<Solution>
+The Lagrangian is $\mathcal L = \sum_l A_{kl} \log a_{kl} - \mu\big(\sum_l a_{kl} - 1\big)$. Setting $\partial \mathcal L / \partial a_{kl} = A_{kl}/a_{kl} - \mu = 0$ gives $a_{kl} = A_{kl}/\mu$, and the constraint forces $\mu = \sum_l A_{kl}$. So $a_{kl} = A_{kl}/\sum_{l'} A_{kl'}$.
+
+If $A_{kl} = 0$ the update sets $a_{kl} = 0$, and every later E-step will also give it zero expected count, so that transition can never come back, even if it is real but simply absent from the training data. Adding pseudocounts $r_{kl} > 0$, i.e. $a_{kl} = (A_{kl} + r_{kl}) / \sum_{l'} (A_{kl'} + r_{kl'})$, is the MAP estimate under a Dirichlet prior and keeps every allowed transition possible.
+</Solution>
+</Problem>

@@ -235,6 +235,8 @@ $$
 
 whatever the shape of the distribution of the $X_i$. The LLN says *where* the average goes; the CLT says the leftover error is bell-shaped with width $\sigma/\sqrt n$.
 
+<Demo name="clt" />
+
 **Monte Carlo.** To compute $\mathbb{E}[g(X)]$ when the sum or integral is hard, sample $x_1, \dots, x_n$ and average $g(x_i)$. The estimate is unbiased, its standard error is $\sigma_g / \sqrt n$, and by the CLT an approximate $95\%$ interval is the estimate $\pm 1.96$ standard errors.
 
 <Pitfall title="Expectation does not pass through nonlinear functions">

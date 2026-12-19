@@ -1,0 +1,168 @@
+<div class="demo" data-demo="hmm-casino">
+  <div class="demo-title">🎲 The dishonest casino</div>
+  <div class="muted small">The croupier switches between a fair die (every face 1/6) and a loaded die (six with the probability set below, the other faces sharing the rest), starting with either die with probability 1/2. You only see the rolls. Viterbi decodes the single most likely die sequence; forward–backward gives the probability that each roll used the loaded die. Everything is computed in log space. Tap or hover the chart to inspect a roll.</div>
+  <canvas></canvas>
+  <div class="controls">
+    <label><span>P(fair → loaded) = <span data-o="fl"></span></span><input type="range" min="0.01" max="0.3" step="0.01" value="0.05" data-fl /></label>
+    <label><span>P(loaded → fair) = <span data-o="lf"></span></span><input type="range" min="0.01" max="0.5" step="0.01" value="0.1" data-lf /></label>
+    <label><span>Loaded die: P(six) = <span data-o="p6"></span></span><input type="range" min="0.2" max="0.9" step="0.01" value="0.5" data-p6 /></label>
+    <label>Rolls<span class="row"><button type="button" class="btn small" data-roll>Roll 100 new</button></span></label>
+  </div>
+  <div class="readout" data-readout></div>
+  <div class="readout muted" data-inspect></div>
+</div>
+<script>
+  import { setupCanvas, css, onResize } from '../../scripts/canvas';
+  function mulberry32(a: number) { return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+  const lse = (a: number, b: number) => { const m = Math.max(a, b); return m === -Infinity ? m : m + Math.log(Math.exp(a - m) + Math.exp(b - m)); };
+  const T = 100;
+  for (const root of document.querySelectorAll<HTMLElement>('[data-demo="hmm-casino"]')) {
+    const c = root.querySelector('canvas')!;
+    const q = <E extends Element>(s: string) => root.querySelector<E>(s)!;
+    const flIn = q<HTMLInputElement>('[data-fl]'), lfIn = q<HTMLInputElement>('[data-lf]'), p6In = q<HTMLInputElement>('[data-p6]');
+    let seed = 23;
+    let hover = -1;
+    let res: { rolls: number[]; z: number[]; vit: number[]; post: number[]; logP: number; logFair: number; accV: number; accP: number } | null = null;
+    let layout = { left: 50, cw: 5, top: 0, rows: [0, 0, 0], plotTop: 0, plotH: 0 };
+
+    function compute() {
+      const aFL = Number(flIn.value), aLF = Number(lfIn.value), p6 = Number(p6In.value);
+      q('[data-o="fl"]').textContent = aFL.toFixed(2);
+      q('[data-o="lf"]').textContent = aLF.toFixed(2);
+      q('[data-o="p6"]').textContent = p6.toFixed(2);
+      const A = [[1 - aFL, aFL], [aLF, 1 - aLF]];
+      const E = [[1, 1, 1, 1, 1, 1].map(() => 1 / 6), [1, 2, 3, 4, 5, 6].map((f) => (f === 6 ? p6 : (1 - p6) / 5))];
+      const lA = A.map((r) => r.map(Math.log)), lE = E.map((r) => r.map(Math.log)), lpi = [Math.log(0.5), Math.log(0.5)];
+      // simulate
+      const rnd = mulberry32(seed * 7919 + 13);
+      const z: number[] = [], rolls: number[] = [];
+      let st = rnd() < 0.5 ? 0 : 1;
+      for (let t = 0; t < T; t++) {
+        if (t > 0) st = rnd() < A[st][1] ? 1 : 0;
+        z.push(st);
+        let u = rnd(), f = 0;
+        while (f < 5 && u >= E[st][f]) { u -= E[st][f]; f++; }
+        rolls.push(f); // 0-based face, 5 means six
+      }
+      // forward
+      const la: number[][] = [[lpi[0] + lE[0][rolls[0]], lpi[1] + lE[1][rolls[0]]]];
+      for (let t = 1; t < T; t++) {
+        const p = la[t - 1];
+        la.push([0, 1].map((l) => lse(p[0] + lA[0][l], p[1] + lA[1][l]) + lE[l][rolls[t]]));
+      }
+      const logP = lse(la[T - 1][0], la[T - 1][1]);
+      // backward
+      const lb: number[][] = Array.from({ length: T }, () => [0, 0]);
+      for (let t = T - 2; t >= 0; t--) for (let k = 0; k < 2; k++)
+        lb[t][k] = lse(lA[k][0] + lE[0][rolls[t + 1]] + lb[t + 1][0], lA[k][1] + lE[1][rolls[t + 1]] + lb[t + 1][1]);
+      const post = la.map((a, t) => Math.exp(a[1] + lb[t][1] - logP));
+      // Viterbi
+      let v = [lpi[0] + lE[0][rolls[0]], lpi[1] + lE[1][rolls[0]]];
+      const ptr: number[][] = [[0, 0]];
+      for (let t = 1; t < T; t++) {
+        const nv = [0, 0], np = [0, 0];
+        for (let l = 0; l < 2; l++) {
+          const s0 = v[0] + lA[0][l], s1 = v[1] + lA[1][l];
+          np[l] = s1 > s0 ? 1 : 0; nv[l] = Math.max(s0, s1) + lE[l][rolls[t]];
+        }
+        v = nv; ptr.push(np);
+      }
+      const vit = new Array(T).fill(0);
+      vit[T - 1] = v[1] > v[0] ? 1 : 0;
+      for (let t = T - 1; t > 0; t--) vit[t - 1] = ptr[t][vit[t]];
+      const accV = vit.filter((s, t) => s === z[t]).length / T;
+      const accP = post.filter((p, t) => (p > 0.5 ? 1 : 0) === z[t]).length / T;
+      res = { rolls, z, vit, post, logP, logFair: T * Math.log(1 / 6), accV, accP };
+    }
+
+    function draw() {
+      if (!res) return;
+      const { ctx, w, h } = setupCanvas(c, w0() < 520 ? 0.85 : 0.5);
+      ctx.clearRect(0, 0, w, h);
+      const left = w < 520 ? 44 : 58, right = 8;
+      const cw = (w - left - right) / T;
+      const top = 8, rollH = 26, stripH = 14, gap = 6;
+      const rows = [top, top + rollH + gap, top + rollH + gap + stripH + gap];
+      const plotTop = rows[2] + stripH + 22, plotH = h - plotTop - 22;
+      layout = { left, cw, top, rows, plotTop, plotH };
+      const fs = w < 520 ? 10 : 11;
+      ctx.font = `${fs}px system-ui, sans-serif`; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+      ctx.fillStyle = css('--muted');
+      ctx.fillText('rolls', 4, rows[0] + rollH / 2);
+      ctx.fillText('true die', 4, rows[1] + stripH / 2);
+      ctx.fillText('Viterbi', 4, rows[2] + stripH / 2);
+      ctx.fillText(w < 520 ? 'P(L)' : 'P(loaded)', 4, plotTop + plotH / 2);
+      const bio = css('--t-bio'), muted = css('--muted'), bad = css('--bad'), line = css('--line');
+      // rolls
+      ctx.textAlign = 'center';
+      for (let t = 0; t < T; t++) {
+        const x = left + t * cw, f = res.rolls[t];
+        if (cw >= 7) {
+          ctx.font = `${f === 5 ? 700 : 400} ${Math.min(13, Math.floor(cw * 1.2))}px ui-monospace, monospace`;
+          ctx.fillStyle = f === 5 ? bio : muted;
+          ctx.fillText(String(f + 1), x + cw / 2, rows[0] + rollH / 2);
+        } else {
+          const bh = ((f + 1) / 6) * rollH;
+          ctx.fillStyle = f === 5 ? bio : line;
+          ctx.fillRect(x + 0.3, rows[0] + rollH - bh, Math.max(1, cw - 0.6), bh);
+        }
+      }
+      // strips
+      for (const [row, seq] of [[rows[1], res.z], [rows[2], res.vit]] as [number, number[]][]) {
+        ctx.fillStyle = line; ctx.fillRect(left, row, T * cw, stripH);
+        ctx.fillStyle = bad;
+        for (let t = 0; t < T; t++) if (seq[t] === 1) ctx.fillRect(left + t * cw, row, cw + 0.6, stripH);
+      }
+      // Viterbi errors: small marks under the strip
+      ctx.fillStyle = css('--text');
+      for (let t = 0; t < T; t++) if (res.vit[t] !== res.z[t]) ctx.fillRect(left + t * cw + cw * 0.2, rows[2] + stripH + 2, Math.max(1.5, cw * 0.6), 3);
+      // posterior plot
+      const Y = (p: number) => plotTop + (1 - p) * plotH;
+      ctx.globalAlpha = 0.14; ctx.fillStyle = bad;
+      for (let t = 0; t < T; t++) if (res.z[t] === 1 && (t === 0 || res.z[t - 1] === 0)) {
+        let e = t; while (e + 1 < T && res.z[e + 1] === 1) e++;
+        ctx.fillRect(left + t * cw, plotTop, (e - t + 1) * cw, plotH);
+      }
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = line; ctx.lineWidth = 1; ctx.strokeRect(left + 0.5, plotTop + 0.5, T * cw, plotH);
+      ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.moveTo(left, Y(0.5)); ctx.lineTo(left + T * cw, Y(0.5)); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = muted; ctx.textAlign = 'right'; ctx.font = `${fs}px system-ui, sans-serif`;
+      ctx.fillText('1', left - 4, Y(1) + 5); ctx.fillText('0', left - 4, Y(0) - 5);
+      ctx.strokeStyle = css('--accent'); ctx.lineWidth = 2; ctx.beginPath();
+      res.post.forEach((p, t) => { const x = left + (t + 0.5) * cw; t ? ctx.lineTo(x, Y(p)) : ctx.moveTo(x, Y(p)); });
+      ctx.stroke();
+      ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+      for (const t of [1, 25, 50, 75, 100]) ctx.fillText(String(t), left + (t - 0.5) * cw, plotTop + plotH + 5);
+      // legend
+      ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      const ly = rows[2] + stripH + 13;
+      ctx.fillStyle = bad; ctx.fillRect(left, ly - 4, 10, 8); ctx.fillStyle = muted; ctx.fillText('loaded', left + 14, ly);
+      ctx.fillStyle = line; ctx.fillRect(left + 62, ly - 4, 10, 8); ctx.fillStyle = muted; ctx.fillText('fair', left + 76, ly);
+      ctx.fillStyle = css('--text'); ctx.fillRect(left + 106, ly - 1.5, 8, 3); ctx.fillStyle = muted; ctx.fillText('Viterbi error', left + 118, ly);
+      // hover
+      if (hover >= 0) {
+        ctx.strokeStyle = css('--text'); ctx.lineWidth = 1;
+        const x = left + (hover + 0.5) * cw;
+        ctx.beginPath(); ctx.moveTo(x, rows[0]); ctx.lineTo(x, plotTop + plotH); ctx.stroke();
+      }
+      const pct = (a: number) => `${Math.round(a * 100)}%`;
+      q('[data-readout]').textContent = `Viterbi accuracy ${pct(res.accV)} · posterior decoding (P > 0.5) ${pct(res.accP)} · log P(rolls) = ${res.logP.toFixed(1)}, versus ${res.logFair.toFixed(1)} if every roll were fair · ${res.rolls.filter((f) => f === 5).length} sixes · seed ${seed}`;
+      q('[data-inspect]').textContent = hover >= 0
+        ? `roll ${hover + 1}: shows ${res.rolls[hover] + 1}; true die ${res.z[hover] ? 'loaded' : 'fair'}; Viterbi says ${res.vit[hover] ? 'loaded' : 'fair'}; P(loaded | all rolls) = ${res.post[hover].toFixed(3)}`
+        : 'Shaded background = when the loaded die was really in use. The blue curve is the posterior P(loaded) at each roll.';
+    }
+    const w0 = () => c.clientWidth || 600;
+    function pick(e: PointerEvent) {
+      const r = c.getBoundingClientRect();
+      const t = Math.floor((e.clientX - r.left - layout.left) / layout.cw);
+      hover = t >= 0 && t < T ? t : -1; draw();
+    }
+    c.addEventListener('pointermove', pick);
+    c.addEventListener('pointerdown', pick);
+    c.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') { hover = -1; draw(); } });
+    [flIn, lfIn, p6In].forEach((el) => el.addEventListener('input', () => { compute(); draw(); }));
+    q('[data-roll]').addEventListener('click', () => { seed++; compute(); draw(); });
+    compute();
+    onResize(c, draw);
+  }
+</script>

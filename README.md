@@ -9,11 +9,12 @@ limits all the way to attention and diffusion models.
 
 ## What's inside
 
-**42 topics in three tiers**
+**58 topics in four tracks**
 
 - 🟢 **Foundations**: stuff you should already know
 - 🔵 **Core ML math**: stuff you need to know cold
 - 🟣 **Next level**: stuff you should know now
+- 🟠 **Bio & BioAI**: the math of computational biology, from sequence alignment to protein language models
 
 Every topic has a short recap with optional proofs, real-life examples, the story behind the names, practice problems,
 an auto-graded quiz, Python exercises that run in your browser, and flashcards.

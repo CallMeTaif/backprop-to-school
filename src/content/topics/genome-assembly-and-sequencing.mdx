@@ -1,0 +1,427 @@
+---
+title: 'Genome Assembly & Sequencing Statistics'
+tier: bio
+area: 'Sequence Analysis'
+order: 46
+summary: 'How millions of short random reads become a genome: coverage and the Lander–Waterman Poisson model, Phred quality scores, k-mers, overlap versus de Bruijn graphs, why repeats break assemblies, and how N50 measures the result.'
+minutes: 60
+prerequisites: [graphs-and-spectral-methods, common-distributions, exponents-and-logarithms]
+origins:
+  - term: 'Eulerian path'
+    era: '1736'
+    name: 'Named after the Swiss mathematician Leonhard Euler (1707–1783), who solved the puzzle of the seven bridges of Königsberg.'
+    story: 'The citizens of Königsberg wondered whether one could walk through the city crossing each of its seven bridges exactly once. Euler showed it was impossible, because a walk using every edge once needs all but at most two land masses to touch an even number of bridges; his paper, presented to the St Petersburg Academy in 1735 and dated 1736, is usually counted as the start of graph theory. Carl Hierholzer proved the converse and gave an efficient construction in a paper published in 1873, after his death. The vertex version, visiting every *vertex* once, is the subject of William Rowan Hamilton''s 1857 icosian game; it has no such simple test and is NP-complete.'
+  - term: 'De Bruijn graph'
+    era: '1946'
+    name: 'Named after the Dutch mathematician Nicolaas Govert de Bruijn (1918–2012).'
+    story: 'In 1946 de Bruijn counted the shortest cyclic sequences that contain every string of length $n$ over an alphabet exactly once, using a graph whose vertices are strings and whose edges are overlaps of one letter less; I. J. Good studied the same graphs independently the same year, and the binary case had been counted by Camille Flye Sainte-Marie in 1894. In 1995 Ramana Idury and Michael Waterman proposed assembling DNA from such graphs, and Pavel Pevzner, Haixu Tang and Waterman turned it into the Eulerian path approach in 2001. Most short-read assemblers, including Velvet and SPAdes, are built on it.'
+  - term: 'Shotgun sequencing'
+    era: '1977–1995'
+    name: 'Named for its scattershot approach: break DNA into random fragments, read them all, and let a computer put them back together.'
+    story: 'Frederick Sanger''s chain-termination method of 1977 could read a few hundred bases at a time, and his group used random fragments to sequence the 48,502-base genome of bacteriophage lambda in 1982. In 1995 a team at The Institute for Genomic Research led by Robert Fleischmann and J. Craig Venter assembled the first genome of a free-living organism, the bacterium *Haemophilus influenzae*, entirely from random reads, and whole-genome shotgun sequencing went on to become the standard approach.'
+  - term: 'Lander–Waterman model, $c = NL/G$'
+    era: '1988'
+    name: 'Named after Eric Lander and Michael Waterman, who published it in the journal *Genomics*.'
+    story: 'Lander and Waterman analysed random fingerprinted clones for genome mapping and showed how simple Poisson calculations predict the number and size of the "islands" of overlapping clones and the gaps between them. The same formulas became the standard back-of-the-envelope tool for planning shotgun sequencing: choose the coverage that leaves an acceptable number of gaps.'
+  - term: 'Phred quality score $Q = -10\log_{10} p$'
+    era: '1998'
+    name: 'Named after *phred*, the base-calling program written by Brent Ewing and Phil Green at the University of Washington.'
+    story: 'Ewing and Green published phred in two 1998 papers. It read the traces from sequencing machines, called each base and attached a calibrated error probability on a logarithmic scale, so that Q20 means a 1% chance of error. Their assembler phrap used these qualities to weigh conflicting reads, and the scale is still used in every FASTQ file today, whatever the machine.'
+realLife:
+  - icon: '🌧️'
+    title: 'Rain on a pavement'
+    text: 'Raindrops land at random, like reads on a genome. If the drops that have fallen could cover the pavement $c$ times over, the fraction still dry is about $e^{-c}$: $37\%$ at $c = 1$ and only $5\%$ at $c = 3$. The last few dry spots always take a surprisingly long time to disappear.'
+  - icon: '🔐'
+    title: 'Cracking a keypad lock'
+    text: 'A keypad that opens when the last four digits pressed match the code can be beaten by a de Bruijn sequence: $10{,}003$ presses contain every four-digit code, instead of $4 \times 10{,}000 = 40{,}000$ presses for trying the codes one by one. Building one is an Eulerian cycle in a de Bruijn graph.'
+  - icon: '🚚'
+    title: 'Snowplow and mail routes'
+    text: 'A route that drives every street exactly once and returns to the depot exists only if every intersection has an even number of street ends (Euler''s condition). Otherwise some streets must be driven twice, and planning the cheapest repeats is the "Chinese postman problem", posed by the mathematician Kwan Mei-Ko in 1960.'
+  - icon: '🦠'
+    title: 'Tracking virus variants'
+    text: 'During the COVID-19 pandemic, labs sequenced the roughly 29,900-base SARS-CoV-2 genome from patient samples to track variants. Even $100{,}000$ reads of 150 bases give a coverage of about $500\times$, enough that random sequencing errors are outvoted and each position''s base is called with confidence.'
+flashcards:
+  - front: 'Coverage (depth) $c$'
+    back: '$c = NL/G$ for $N$ reads of length $L$ on a genome of length $G$: the average number of reads covering a base.'
+  - front: 'Lander–Waterman: fraction of the genome not covered by any read'
+    back: 'About $e^{-c}$, because the number of reads covering a base is approximately Poisson with mean $c$. At $c = 6$ that is $0.25\%$; at $c = 30$ it is $10^{-13}$.'
+  - front: 'Expected number of contigs (no minimum overlap needed)'
+    back: 'About $N e^{-c}$: a read ends a contig when no other read starts within the next $L$ bases, which has probability $e^{-c}$.'
+  - front: 'Phred quality'
+    back: '$Q = -10\log_{10} p$, so $p = 10^{-Q/10}$. Q10 = 1 error in 10, Q20 = 1 in 100, Q30 = 1 in 1000, Q40 = 1 in 10,000.'
+  - front: 'k-mers of a sequence of length $n$'
+    back: 'All $n - k + 1$ overlapping substrings of length $k$. There are $4^k$ possible DNA k-mers, so for $k = 31$ almost every k-mer of a genome is unique by chance.'
+  - front: 'Overlap graph versus de Bruijn graph'
+    back: '**Overlap graph**: reads are nodes, overlaps are edges, the genome is a Hamiltonian path (NP-hard). **De Bruijn graph**: $(k-1)$-mers are nodes, k-mers are edges, the genome is an Eulerian path (linear time).'
+  - front: 'Euler''s theorem for directed graphs'
+    back: 'A connected directed graph has an Eulerian cycle iff in-degree equals out-degree at every vertex. It has an Eulerian path iff that holds except for one start vertex with out minus in $= 1$ and one end vertex with in minus out $= 1$.'
+  - front: 'Why repeats break assembly'
+    back: 'A repeat longer than the read (or than $k$ in a de Bruijn graph) creates a vertex with several ways in and out, so several genome orders spell out the same reads; assemblers break contigs there.'
+  - front: 'N50'
+    back: 'Sort contigs from longest to shortest; N50 is the length of the contig at which the running total first reaches half the assembly length. L50 is how many contigs that took.'
+quiz:
+  - q: 'You sequence a 5-million-base bacterial genome with 1 million reads of 150 bases. What is the coverage $c$?'
+    numeric: 30
+    explain: '$c = NL/G = 10^6 \times 150 / (5 \times 10^6) = 30$. Each base is covered by 30 reads on average.'
+  - q: 'At coverage $c = 3$, roughly what fraction of the genome is covered by no read at all? (3 decimals)'
+    numeric: 0.050
+    tol: 0.001
+    explain: 'The Poisson model gives $e^{-3} \approx 0.0498$, about 5%. Tripling the coverage to $9$ shrinks it to about $0.012\%$.'
+  - q: 'A base call has Phred quality 30. What is its error probability?'
+    choices: ['$0.03$', '$0.01$', '$0.3$', '$0.001$']
+    answer: 3
+    explain: '$p = 10^{-30/10} = 10^{-3}$. Every 10 points of Q is a factor of 10 in error probability; Q20 would be $0.01$.'
+  - q: 'Why do short-read assemblers use de Bruijn graphs instead of overlap graphs?'
+    choices: ['De Bruijn graphs need no k-mer counting', 'The genome becomes an Eulerian path, which can be found in linear time, instead of a Hamiltonian path, which is NP-hard', 'De Bruijn graphs automatically resolve all repeats', 'Overlap graphs cannot represent DNA']
+    answer: 1
+    explain: 'Visiting every edge once is easy (Hierholzer''s algorithm); visiting every vertex once has no known efficient algorithm. De Bruijn graphs also avoid comparing all pairs of millions of reads. They do not resolve repeats longer than $k$.'
+  - q: 'In a de Bruijn graph, vertex X has in-degree 3 and out-degree 2. If the graph has an Eulerian path, what role must X play?'
+    choices: ['It is the end of the path', 'It is the start of the path', 'It is an ordinary interior vertex', 'This cannot happen in a graph with an Eulerian path']
+    answer: 0
+    explain: 'The path enters X once more than it leaves, so it must finish there. A start vertex has one more outgoing than incoming edge, and every interior vertex is balanced.'
+  - q: 'Contig lengths in kb are 120, 95, 80, 60, 45, 30, 25, 15, 10, 5. What is the N50 in kb?'
+    numeric: 80
+    explain: 'The total is 485 kb, so half is 242.5. Running totals from the longest: 120, 215, 295. The threshold is crossed at the 80 kb contig, so N50 = 80 kb (and L50 = 3).'
+  - q: 'With $c = 30\times$ read coverage, reads of 150 bases and $k = 31$, what is the expected k-mer coverage?'
+    numeric: 24
+    explain: 'Each read contributes $L - k + 1 = 120$ k-mers instead of 150 bases, so the k-mer coverage is $c\,(L - k + 1)/L = 30 \times 120/150 = 24$.'
+exercises:
+  - id: n50
+    title: 'Computing N50'
+    prompt: 'Implement `n50(lengths)` that returns the N50 of a list of contig lengths: sort in decreasing order and return the first length at which the running total is at least half of the total length.'
+    starter: |
+      import numpy as np
+
+      def n50(lengths):
+          # TODO: sort descending, cumulative sum, find where it reaches half the total
+          pass
+
+      print(n50([120, 95, 80, 60, 45, 30, 25, 15, 10, 5]))
+    solution: |
+      import numpy as np
+
+      def n50(lengths):
+          a = np.sort(np.asarray(lengths))[::-1]
+          cs = np.cumsum(a)
+          i = int(np.argmax(cs >= cs[-1] / 2))
+          return int(a[i])
+
+      print(n50([120, 95, 80, 60, 45, 30, 25, 15, 10, 5]))
+    test: |
+      import numpy as np
+      assert n50([120, 95, 80, 60, 45, 30, 25, 15, 10, 5]) == 80, "worked example: N50 should be 80"
+      assert n50([5, 2, 6, 3, 4]) == 5, "unsorted input: total 20, running totals 6, 11, so N50 = 5"
+      assert n50([10]) == 10, "a single contig is its own N50"
+      assert n50([5, 5]) == 5, "reaching exactly half counts"
+      assert n50([1, 1, 1, 1, 1, 1, 100]) == 100, "one huge contig holds more than half the assembly"
+  - id: debruijn-assembly
+    title: 'Assembling a string from its k-mers'
+    prompt: 'Implement `assemble(kmers)` that rebuilds a string from a list of its overlapping k-mers (in any order) with a de Bruijn graph: each k-mer is an edge from its first $k-1$ letters to its last $k-1$ letters. Find an Eulerian path with Hierholzer''s algorithm, starting at the vertex whose out-degree exceeds its in-degree (if any), and spell the string from the path.'
+    starter: |
+      import numpy as np
+      from collections import defaultdict
+
+      def assemble(kmers):
+          out = defaultdict(list)
+          indeg = defaultdict(int)
+          for km in kmers:
+              out[km[:-1]].append(km[1:])
+              indeg[km[1:]] += 1
+          # TODO: pick the start vertex, run Hierholzer's algorithm
+          # (a stack-based walk that uses each edge once), then spell the path
+          pass
+    solution: |
+      import numpy as np
+      from collections import defaultdict
+
+      def assemble(kmers):
+          out = defaultdict(list)
+          indeg = defaultdict(int)
+          for km in kmers:
+              out[km[:-1]].append(km[1:])
+              indeg[km[1:]] += 1
+          nodes = set(out) | set(indeg)
+          start = next((v for v in nodes if len(out[v]) - indeg[v] == 1), kmers[0][:-1])
+          stack, path = [start], []
+          while stack:
+              v = stack[-1]
+              if out[v]:
+                  stack.append(out[v].pop())
+              else:
+                  path.append(stack.pop())
+          path = path[::-1]
+          return path[0] + "".join(v[-1] for v in path[1:])
+    test: |
+      import numpy as np
+      from collections import Counter
+      def kmers_of(s, k):
+          return [s[i:i + k] for i in range(len(s) - k + 1)]
+      rng = np.random.default_rng(0)
+      s = "ATGGCGTGCA"
+      km = kmers_of(s, 4)
+      rng.shuffle(km)
+      got = assemble(list(km))
+      assert got == s, f"with k = 4 every 3-mer is unique, so the answer is unique; got {got}"
+      for _ in range(3):
+          g = "".join(rng.choice(list("ACGT"), 300))
+          k = 15
+          assert len(set(kmers_of(g, k - 1))) == len(g) - k + 2
+          km = kmers_of(g, k)
+          rng.shuffle(km)
+          assert assemble(list(km)) == g, "failed to rebuild a random 300-base sequence from shuffled 15-mers"
+      amb = assemble(kmers_of(s, 3))
+      assert amb in ("ATGGCGTGCA", "ATGCGTGGCA"), f"with k = 3 the repeat makes two answers possible, got {amb}"
+      assert Counter(kmers_of(amb, 3)) == Counter(kmers_of(s, 3)), "the result must use every 3-mer exactly once"
+---
+
+## The big picture
+
+No machine reads a chromosome from end to end. Sequencers read **fragments**: hundreds of millions of short reads of 100 to 300 bases, or fewer long reads of tens of thousands of bases, taken from random positions and with occasional errors. Assembly is the jigsaw puzzle of putting them back together, with the twist that many pieces look identical.
+
+Two kinds of math run the puzzle. **Probability** answers the planning questions: how many reads do I need so that almost every base is covered, how many gaps will remain, how much should I trust each base? **Graph theory** answers the reconstruction question: build a graph of overlaps and find a path through it. The choice of graph matters enormously: one formulation is NP-hard, a nearly equivalent one is solvable in linear time, and both run into the same wall when the genome repeats itself.
+
+## Recap
+
+### Reads, coverage and the Poisson model
+
+Sequence $N$ reads of length $L$ from a genome of length $G$. The **coverage** (or depth) is
+
+$$
+c = \frac{NL}{G} .
+$$
+
+If read start positions are uniform and independent, a given base is covered by each read with probability $L/G$, so the number of reads covering it is $\operatorname{Binomial}(N, L/G)$, which for large $N$ and small $L/G$ is approximately $\operatorname{Poisson}(c)$.
+
+<KeyIdea title="Lander–Waterman in one line">
+The probability that a base is covered by no read is
+
+$$
+P(\text{uncovered}) \approx e^{-c},
+$$
+
+so about $G e^{-c}$ bases are missed, and the reads form about $N e^{-c}$ separate **contigs** (islands of overlapping reads).
+</KeyIdea>
+
+If a contig join requires an overlap of at least $T$ bases, write $\theta = T/L$; the expected number of contigs becomes $N e^{-c(1 - \theta)}$. The exponential is the important part: each extra unit of coverage divides the number of gaps by about $e \approx 2.7$. Real data are less kind, because GC-rich and GC-poor regions are sequenced less efficiently, so practical projects use more coverage than the formula suggests.
+
+### Phred quality scores
+
+Each base call comes with a **quality** on a logarithmic scale:
+
+$$
+Q = -10 \log_{10} p, \qquad p = 10^{-Q/10},
+$$
+
+where $p$ is the estimated probability that the call is wrong. In FASTQ files $Q$ is stored as one character with ASCII code $Q + 33$, so `5` is Q20, `?` is Q30 and `I` is Q40. The expected number of errors in a read is $\sum_i 10^{-Q_i/10}$: a 150-base read at Q30 throughout expects $0.15$ errors.
+
+### k-mers
+
+The **k-mers** of a sequence are its $n - k + 1$ overlapping substrings of length $k$. A genome of length $G$ has about $G$ k-mers, while there are $4^k$ possible ones; once $4^k \gg G$ (for the human genome, $k$ around 20 or more), a k-mer that appears in the genome usually appears only once, except inside repeats. Counting k-mers in the reads is the first step of most assemblers and error correctors:
+
+- k-mer coverage is $c_k = c\,(L - k + 1)/L$,
+- a sequencing error creates up to $k$ wrong k-mers, which show up with very low counts and can be filtered out,
+- the histogram of k-mer counts (the **k-mer spectrum**) has a peak near $c_k$ whose position reveals the coverage, and from it the genome size.
+
+### Two assembly graphs
+
+**Overlap graph (overlap–layout–consensus).** Each read is a vertex; draw an edge when the end of one read overlaps the start of another. The genome is a path that visits **every vertex once**: a **Hamiltonian path**. Finding one is NP-complete in general, so assemblers use heuristics, and computing all pairwise overlaps is itself expensive. This approach suits fewer, longer reads.
+
+**De Bruijn graph.** Break all reads into k-mers. Each distinct $(k-1)$-mer is a vertex, and each k-mer is an edge from its prefix $(k-1)$-mer to its suffix $(k-1)$-mer. The genome is now a path that uses **every edge once**: an **Eulerian path**.
+
+<KeyIdea title="Euler's theorem (directed version)">
+A connected directed graph has an **Eulerian cycle** if and only if every vertex has in-degree equal to out-degree. It has an **Eulerian path** from $s$ to $t$ if and only if all vertices are balanced except $s$, with one more outgoing edge, and $t$, with one more incoming edge. Hierholzer's algorithm finds such a path in time linear in the number of edges.
+</KeyIdea>
+
+### Repeats
+
+If a stretch of DNA longer than $k$ occurs twice, its k-mers form a shared section of the de Bruijn graph with two ways in and two ways out, and the reads are consistent with more than one genome order. The same holds in the overlap graph for repeats longer than the reads. No algorithm can resolve this from the reads alone: the information is not there. Assemblers therefore stop contigs at ambiguous repeats, and repeats are why long reads (which span them) and paired reads (which jump across them) matter so much.
+
+Build the de Bruijn graph of a small genome, walk an Eulerian path, and see how a small $k$ turns repeats into ambiguity:
+
+<Demo name="de-bruijn" />
+
+### Measuring an assembly: N50
+
+Sort contigs from longest to shortest and add up their lengths. The **N50** is the length of the contig at which the running total first reaches half the total assembly length; the **L50** is the number of contigs needed to get there. A higher N50 means a more contiguous assembly, but it says nothing about correctness: wrongly joining two contigs raises it.
+
+**Facts worth memorizing**
+
+| Quantity | Formula |
+|---|---|
+| Coverage | $c = NL/G$ |
+| Fraction uncovered | $e^{-c}$ |
+| Expected contigs | $N e^{-c}$, or $N e^{-c(1-\theta)}$ with overlap fraction $\theta$ |
+| Phred | $Q = -10\log_{10} p$; Q30 means $p = 0.001$ |
+| k-mers in a read | $L - k + 1$ |
+| k-mer coverage | $c\,(L-k+1)/L$ |
+| Overlap graph | genome = Hamiltonian path (NP-hard) |
+| De Bruijn graph | genome = Eulerian path (linear time) |
+| N50 | contig length where the running total reaches 50% |
+
+<Pitfall title="Reverse complements">
+DNA is double-stranded and a read can come from either strand, so the same region appears as a k-mer and as its reverse complement (`ACG` and `CGT`). Real assemblers store each k-mer together with its reverse complement as one "canonical" k-mer, and their graphs track both orientations. Toy examples, including the ones here, usually ignore this.
+</Pitfall>
+
+<Pitfall title="Coverage is not uniform">
+The $e^{-c}$ formula assumes reads land uniformly at random. In practice coverage dips in GC-extreme regions, near certain sequence patterns and, for amplicon-based protocols, where a primer fails, so the real number of gaps is larger. Treat Lander–Waterman as a lower bound on what will be missing.
+</Pitfall>
+
+## Worked examples
+
+<Example title="Planning a shotgun project">
+A 2-million-base bacterial genome is sequenced with $N = 24{,}000$ reads of $L = 500$ bases (Sanger-era numbers).
+
+- Coverage: $c = 24{,}000 \times 500 / (2 \times 10^6) = 6$.
+- Fraction uncovered: $e^{-6} \approx 0.0025$, i.e. about $0.0025 \times 2 \times 10^6 \approx 4960$ bases missed.
+- Contigs: $N e^{-c} = 24{,}000 \times 0.00248 \approx 59$. If joining two reads needs a 50-base overlap ($\theta = 0.1$), it is $24{,}000\, e^{-5.4} \approx 108$.
+- Average contig length (no minimum overlap): $L\,(e^{c} - 1)/c = 500 \times 402.4/6 \approx 33{,}500$ bases, consistent with $2 \times 10^6 / 59$.
+
+Doubling the reads to $c = 12$ would leave $24{,}000 \times 2 \times e^{-12} \approx 0.3$ expected gaps, at least on paper.
+</Example>
+
+<Example title="A de Bruijn graph, and a repeat">
+Take the sequence `ATGGCGTGCA` and $k = 4$. Its k-mers are
+
+```
+ATGG  TGGC  GGCG  GCGT  CGTG  GTGC  TGCA
+```
+
+Every 3-mer appears once, so the graph is a single chain ATG → TGG → GGC → GCG → CGT → GTG → TGC → GCA. ATG has out-degree 1 and in-degree 0 (the start), GCA the reverse (the end), and there is exactly one Eulerian path. Reading the first vertex and then the last letter of each next vertex gives back `ATGGCGTGCA`.
+
+Now use $k = 3$. The 3-mers are `ATG TGG GGC GCG CGT GTG TGC GCA`, and the vertices are 2-mers. The 2-mers TG and GC both occur **twice** in the sequence, so vertex TG has two edges in (from AT and GT) and two out (to GG and GC), and similarly for GC. Two Eulerian paths exist:
+
+```
+AT TG GG GC CG GT TG GC CA   spells  ATGGCGTGCA
+AT TG GC CG GT TG GG GC CA   spells  ATGCGTGGCA
+```
+
+Both use all eight 3-mers exactly once, so the reads cannot tell them apart. A repeat of length $k - 1$ or more made the assembly ambiguous; going back to $k = 4$ removed the ambiguity, which is the reason assemblers such as SPAdes combine several values of $k$.
+</Example>
+
+<Example title="N50 and Phred in practice">
+**N50.** An assembly has contigs of 120, 95, 80, 60, 45, 30, 25, 15, 10 and 5 kb, 485 kb in total. Running totals from the top are 120, 215, 295, ... The first one to reach $485/2 = 242.5$ is at the 80 kb contig, so N50 = 80 kb and L50 = 3.
+
+**Quality.** A FASTQ quality string `IIII5555` encodes four bases at Q40 ($p = 10^{-4}$) and four at Q20 ($p = 10^{-2}$). The expected number of errors is $4 \times 0.0001 + 4 \times 0.01 = 0.0404$, almost all from the four Q20 bases. Read trimmers cut such low-quality tails before assembly.
+</Example>
+
+## Where it shows up in BioAI
+
+<MLConnection title="Where this shows up in BioAI">
+- **Assemblers.** Velvet and SPAdes build de Bruijn graphs from short reads, SPAdes with several k-mer sizes at once. For long reads, Canu follows overlap–layout–consensus, Flye uses a repeat graph and hifiasm builds a string graph from accurate PacBio HiFi reads. Long reads from PacBio and Oxford Nanopore were essential to the first truly complete, telomere-to-telomere human genome, published in 2022.
+- **Neural networks make the reads.** Nanopore basecallers such as Dorado are neural networks that turn electrical current traces into bases and Phred qualities, and DeepConsensus uses a transformer to correct PacBio HiFi reads. Variant callers like DeepVariant feed read pileups, including base qualities, to a CNN to decide the genotype at each position.
+- **k-mers as features and tokens.** Kraken2 classifies metagenomic reads by looking up their k-mers (via minimizers) in a database of known genomes. DNA language models tokenize sequence in different ways: DNABERT uses overlapping k-mers, the Nucleotide Transformer uses non-overlapping 6-mers, and HyenaDNA works on single nucleotides to reach very long contexts.
+- **Quality-aware learning.** Base quality scores are inputs to variant calling, to GATK's base quality score recalibration, which re-estimates quality scores empirically from the data, and to filters that drop low-quality reads before a model ever sees them. Coverage depth itself is a key feature for copy-number and structural variant callers.
+- **Graphs all the way down.** Assembly graphs and pangenome graphs (which store many genomes as one graph with alternative paths) are natural inputs for graph algorithms, and recent research trains graph neural networks to choose the correct paths through tangled assembly graphs.
+</MLConnection>
+
+## Going deeper
+
+<DeepDive title="Deriving the Lander–Waterman formulas">
+**Uncovered bases.** A fixed base is covered by a given read if that read starts in the $L$ positions just before it, probability $L/G$. With $N$ independent reads,
+
+$$
+P(\text{uncovered}) = \Big(1 - \frac{L}{G}\Big)^{N} = \Big(1 - \frac{c}{N}\Big)^{N} \longrightarrow e^{-c} \quad (N \to \infty).
+$$
+
+**Number of contigs.** Count contigs by their last read. A read is the last one of its contig exactly when no other read starts in the $L - T$ positions after its start that would still give an overlap of at least $T$. That has probability $(1 - (L - T)/G)^{N-1} \approx e^{-c(1 - \theta)}$. Summing over all $N$ reads, the expected number of contig ends, and hence of contigs, is $N e^{-c(1 - \theta)}$.
+
+**Contig length.** Viewed along the genome, read starts form a Poisson process with rate $N/G = c/L$, so the spacing between consecutive starts is exponential with mean $L/c$, and gaps between contigs have the same mean length because of memorylessness. The number of reads in a contig is geometric, which gives the average contig length $L(e^c - 1)/c$ when $\theta = 0$.
+</DeepDive>
+
+<DeepDive title="Why Euler's condition is enough, and why Hamilton's problem is hard">
+**Necessity.** Every time an Eulerian cycle passes through a vertex it uses one incoming and one outgoing edge, so in-degree equals out-degree. For a path, the start uses one extra outgoing edge and the end one extra incoming edge.
+
+**Sufficiency (Hierholzer).** Start at $s$ and keep walking along unused edges. Because every vertex other than the start is balanced, whenever you enter a vertex there is an unused edge to leave by, so you can only get stuck at the end vertex. If unused edges remain, some vertex on your walk still has one (the graph is connected); start a new walk there, which must return to the same vertex since everything is balanced, and splice it in. Each edge is pushed and popped once, so the running time is $O(\lvert E \rvert)$.
+
+**The Hamiltonian contrast.** Visiting every *vertex* once has no local test like degree counting: whether a partial path can be completed depends on the whole graph. Hamiltonian path is NP-complete, one of Richard Karp's original 21 NP-complete problems from 1972. The two problems look almost the same, but the de Bruijn graph moves the information from vertices to edges, turning a hard problem into an easy one. The catch is that the de Bruijn graph throws away which k-mers came from the same read, and the details of real data (errors, uneven coverage, repeats) still make assembly hard.
+</DeepDive>
+
+<DeepDive title="Repeats set the limit, not the algorithm">
+Suppose the genome has the form $A\,R\,B\,R\,C\,R\,D$ with three copies of a repeat $R$ that is longer than every read. Every read lies inside one segment, inside one copy of $R$, or across exactly one junction such as "end of $A$, start of $R$". The genome $A\,R\,C\,R\,B\,R\,D$, with $B$ and $C$ swapped, has exactly the same junctions, so it produces the same collection of reads with the same probabilities. No method that uses only those reads can tell the two genomes apart.
+
+This is an information limit, and it predicts what helps: reads longer than the longest repeat (long-read sequencing), **paired** reads whose two ends are a known distance apart and can straddle a repeat, or extra data such as chromosome contact maps (Hi-C) that tell you which contigs are near each other. It is also why the most repetitive parts of the human genome, such as centromeres and the arrays of ribosomal DNA, were the last to be assembled.
+</DeepDive>
+
+## Practice problems
+
+<Problem level="warm-up">
+(a) What error probability does Q25 mean? (b) What Phred quality does an error probability of $0.05$ have? (c) What is the quality of the FASTQ character `+` (ASCII 43)?
+
+<Solution>
+(a) $p = 10^{-2.5} \approx 0.0032$. (b) $Q = -10\log_{10} 0.05 \approx 13.0$. (c) $Q = 43 - 33 = 10$, an error probability of $0.1$.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+The human genome has about $G = 3.1 \times 10^9$ bases. Under the uniform Lander–Waterman model, what coverage makes the expected number of uncovered bases less than $1$?
+
+<Hint>Solve $G e^{-c} = 1$.</Hint>
+<Solution>
+$c = \ln G = \ln(3.1 \times 10^9) \approx 21.9$. So about $22\times$ coverage would leave less than one base uncovered on average if reads were truly uniform. Standard human resequencing uses about $30\times$, partly because real coverage is uneven and partly because calling a heterozygous variant needs several reads of each allele, not just one.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+For a genome of $G = 10^6$ bases you have reads of $L = 1000$ bases. How many reads do you need for the expected number of contigs to drop below $1$, ignoring minimum overlaps? Try $c = 8$, $c = 10$ and $c = 12$.
+
+<Solution>
+With $N = cG/L = 1000c$, the expected number of contigs is $N e^{-c} = 1000c\, e^{-c}$:
+
+- $c = 8$: $8000 \times e^{-8} \approx 2.7$,
+- $c = 10$: $10{,}000 \times e^{-10} \approx 0.45$,
+- $c = 12$: $12{,}000 \times e^{-12} \approx 0.074$.
+
+So $c = 10$ (10,000 reads) brings the expectation below 1. Note how the $c$ in front grows only linearly while $e^{-c}$ shrinks exponentially.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Build the de Bruijn graph of the k-mers `GAT ATT TTA TAC ACA CAG AGG GGC` (vertices are 2-mers). Check Euler's condition and reconstruct the sequence.
+
+<Solution>
+Edges: GA→AT, AT→TT, TT→TA, TA→AC, AC→CA, CA→AG, AG→GG, GG→GC. GA has out-degree 1 and in-degree 0, GC the reverse, and all other vertices have one edge in and one out. So there is an Eulerian path from GA to GC, and here only one. Spelling it gives `GATTACAGGC`.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Reads of length $150$ are sequenced at $40\times$ coverage, and the per-base error rate is $0.5\%$. (a) What is the k-mer coverage for $k = 31$? (b) What is the probability that a given 31-mer in a read contains no error? (c) Why do erroneous k-mers usually stand out in the k-mer spectrum?
+
+<Solution>
+(a) $c_k = 40 \times (150 - 31 + 1)/150 = 40 \times 120/150 = 32$.
+
+(b) $(1 - 0.005)^{31} \approx 0.856$, so about 14% of the k-mers in the reads contain at least one error.
+
+(c) An error-containing k-mer almost always occurs in just one read (a second read would need the same error at the same position), so it appears with count 1 or 2, while true k-mers appear around $32$ times. The spectrum shows a spike of low-count k-mers well separated from the main peak, and a count threshold removes most errors.
+</Solution>
+</Problem>
+
+<Problem level="challenge">
+Show that the number of reads covering a base is approximately Poisson with mean $c$, and use it to find the fraction of the genome covered by **at least 3** reads at $c = 5$.
+
+<Hint>Write the binomial probability of exactly $j$ covering reads and let $N \to \infty$ with $NL/G = c$ fixed.</Hint>
+<Solution>
+Each of $N$ reads covers the base independently with probability $\rho = L/G = c/N$, so
+
+$$
+P(j) = \binom{N}{j} \rho^j (1 - \rho)^{N - j} = \frac{N(N-1)\cdots(N-j+1)}{N^j} \cdot \frac{c^j}{j!} \cdot \Big(1 - \frac{c}{N}\Big)^{N-j} \longrightarrow \frac{c^j e^{-c}}{j!},
+$$
+
+since the first factor tends to $1$ and the last to $e^{-c}$. At $c = 5$:
+
+$$
+P(\ge 3) = 1 - e^{-5}\Big(1 + 5 + \tfrac{25}{2}\Big) = 1 - 18.5\, e^{-5} \approx 1 - 0.1247 = 0.875 .
+$$
+
+So even at $5\times$ average coverage, about 12.5% of the genome is covered by fewer than 3 reads, which is why variant calling needs higher depth than assembly.
+</Solution>
+</Problem>
+
+<Problem level="challenge">
+A de Bruijn sequence of order $n$ over an alphabet of size $\sigma$ is a cyclic string in which every length-$n$ string appears exactly once. (a) Explain why the de Bruijn graph with vertices the length-$(n-1)$ strings and edges the length-$n$ strings has an Eulerian cycle. (b) How long is the cycle, and how many key presses does the keypad attack need for 4-digit codes?
+
+<Solution>
+(a) Each vertex $v = v_1 \dots v_{n-1}$ has exactly $\sigma$ outgoing edges ($v$ followed by any letter) and exactly $\sigma$ incoming edges (any letter followed by $v$), so every vertex is balanced. The graph is strongly connected, because from any vertex you can reach any other by appending its $n-1$ letters one at a time. By Euler's theorem an Eulerian cycle exists, and walking it emits one new letter per edge, visiting every length-$n$ string once.
+
+(b) There are $\sigma^n$ edges, so the cyclic sequence has length $\sigma^n$. Written as a linear string you must repeat the first $n - 1$ letters at the end, giving $\sigma^n + n - 1$. For $\sigma = 10$ and $n = 4$: $10{,}000 + 3 = 10{,}003$ presses.
+</Solution>
+</Problem>

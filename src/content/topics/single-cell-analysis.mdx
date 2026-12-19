@@ -1,0 +1,411 @@
+---
+title: 'Single-Cell Analysis Math'
+tier: bio
+area: 'BioAI'
+order: 54
+summary: 'From a sparse cells-by-genes count matrix to a labelled map of cell types: normalization and log1p, PCA, kNN graphs and modularity clustering, what t-SNE and UMAP really optimize, and scVI as a VAE with a negative-binomial likelihood.'
+minutes: 60
+prerequisites: [svd-and-pca, graphs-and-spectral-methods, entropy-cross-entropy-kl]
+origins:
+  - term: 't-SNE'
+    era: '2002; 2008'
+    name: '*t-distributed Stochastic Neighbor Embedding*. The "t" is the Student t-distribution, the pen name "Student" belonging to William Sealy Gosset, who published it in 1908 while working as a chemist for the Guinness brewery.'
+    story: 'Geoffrey Hinton and Sam Roweis introduced Stochastic Neighbor Embedding (SNE) in 2002, matching neighbour probabilities in the data and in a low-dimensional map. Laurens van der Maaten and Hinton published t-SNE in 2008, symmetrizing the probabilities and giving the map a heavy-tailed Student t kernel to fix the "crowding problem" of the original. It became the standard picture of single-cell data in the 2010s.'
+  - term: 'UMAP'
+    era: '2018'
+    name: '*Uniform Manifold Approximation and Projection*: it assumes the data are spread uniformly on a manifold and builds a fuzzy graph of local neighbourhoods to approximate it.'
+    story: 'Leland McInnes, John Healy and James Melville released UMAP in 2018, motivating it with Riemannian geometry and fuzzy simplicial sets. In practice it optimizes a cross-entropy between a weighted kNN graph and a low-dimensional similarity, using negative sampling, which made it fast enough for millions of cells. It quickly joined t-SNE as a default visualization in single-cell toolkits.'
+  - term: 'Modularity $Q$, Louvain and Leiden'
+    era: '2004–2019'
+    name: '*Modularity* measures how *modular* a network is: how much more densely it is wired inside groups than chance predicts. The Louvain and Leiden algorithms are named after the universities of their authors, the Université catholique de Louvain in Belgium and Leiden University in the Netherlands.'
+    story: 'Mark Newman and Michelle Girvan proposed modularity as a score for community structure in 2004. Vincent Blondel, Jean-Loup Guillaume, Renaud Lambiotte and Etienne Lefebvre published the fast, greedy Louvain method in 2008. In 2019 Vincent Traag, Ludo Waltman and Nees Jan van Eck showed that Louvain can return badly connected communities and proposed the Leiden algorithm, which guarantees connected ones; it is now the default in many single-cell pipelines.'
+  - term: 'Negative binomial distribution'
+    era: '1920; 2018'
+    name: 'Its probabilities are the terms of a binomial series with a *negative* exponent, the expansion of $(1-q)^{-r}$, hence the name.'
+    story: 'Major Greenwood and George Udny Yule derived it in 1920 as a Poisson distribution whose rate itself varies from person to person according to a gamma distribution, to model accident counts. The same gamma–Poisson mixture describes sequencing counts that vary more than Poisson noise allows. In 2018 Romain Lopez, Jeffrey Regier, Michael Cole, Michael Jordan and Nir Yosef put it at the heart of scVI, a variational autoencoder for single-cell transcriptomics.'
+  - term: 'Pseudotime'
+    era: '2014–2016'
+    name: 'Not real clock time but a *pseudo* time: a position along an inferred developmental trajectory, estimated from a single snapshot of many cells caught at different stages.'
+    story: 'Cole Trapnell and colleagues introduced pseudotime with the Monocle software in 2014, ordering differentiating cells along a path. Ronald Coifman and Stéphane Lafon had developed diffusion maps in 2006, embedding data through the eigenvectors of a random walk, and in 2016 Laleh Haghverdi, Fabian Theis and colleagues built diffusion pseudotime on them, measuring progress as a random-walk distance from a root cell.'
+realLife:
+  - icon: '🩸'
+    title: 'CD4 counts in HIV care'
+    text: 'A flow cytometer measures a few fluorescent markers on each of thousands of cells per second, then sorts cells into types with thresholds, a hand-made version of clustering. HIV clinics track CD4 T cells per microlitre of blood; a count below 200 is one of the criteria for AIDS.'
+  - icon: '🗺️'
+    title: 'Why Greenland looks huge'
+    text: 'On a Mercator map Greenland looks about as big as Africa, yet Africa has roughly 14 times its area. Any flat map of a curved surface distorts something, and t-SNE and UMAP maps of cells do too: neighbourhoods are kept, but sizes and long distances are not.'
+  - icon: '📰'
+    title: 'Rates per 100,000'
+    text: 'A town of 20,000 with 30 cases and a city of 2 million with 1,500 cases are compared per 100,000 people: 150 versus 75. Library-size normalization is the same move: express each gene as counts per 10,000 of that cell''s reads before comparing cells.'
+  - icon: '🔬'
+    title: 'Hunting rare cells'
+    text: 'Checking for leftover leukemia after treatment means finding perhaps 1 abnormal cell in 10,000. To expect even 10 of them you must measure about 100,000 cells, which is why single-cell methods that profile many cells cheaply matter in medicine.'
+flashcards:
+  - front: 'What is in a single-cell count matrix, and why is it sparse?'
+    back: 'Entry $x_{cg}$ is the number of captured molecules (UMIs) of gene $g$ in cell $c$. Each cell yields only a few thousand molecules spread over about 20,000 genes, so most entries are $0$.'
+  - front: 'Standard log-normalization of counts'
+    back: '$\tilde x_{cg} = \log\!\big(1 + T\, x_{cg}/s_c\big)$ with library size $s_c = \sum_g x_{cg}$ and a target $T$ such as $10^4$ or the median $s_c$.'
+  - front: 'Modularity of a partition'
+    back: '$Q = \frac{1}{2m}\sum_{ij}\big(A_{ij} - \frac{k_i k_j}{2m}\big)\,\delta(c_i, c_j)$: within-community edge weight minus what a random graph with the same degrees would give.'
+  - front: 'Perplexity in t-SNE'
+    back: '$\operatorname{Perp}(P_i) = 2^{H(P_i)}$ with $H$ in bits: the effective number of neighbours of point $i$. Each bandwidth $\sigma_i$ is tuned by binary search to hit the user''s perplexity.'
+  - front: 't-SNE low-dimensional similarity'
+    back: '$q_{ij} = \dfrac{(1 + \lVert y_i - y_j \rVert^2)^{-1}}{\sum_{k \ne l} (1 + \lVert y_k - y_l \rVert^2)^{-1}}$, a Student t kernel with one degree of freedom (Cauchy).'
+  - front: 't-SNE objective'
+    back: '$\operatorname{KL}(P \Vert Q) = \sum_{i \ne j} p_{ij} \log \frac{p_{ij}}{q_{ij}}$, minimized over the map points $y_i$ by gradient descent.'
+  - front: 'Why not read distances between t-SNE clusters?'
+    back: 'KL$(P\Vert Q)$ heavily punishes putting true neighbours far apart, but barely cares where non-neighbours go ($p_{ij} \approx 0$). Gaps and relative cluster sizes are not preserved.'
+  - front: 'Negative binomial mean and variance'
+    back: 'Mean $\mu$, variance $\mu + \mu^2/\theta$. It is a Poisson whose rate is gamma-distributed; $\theta \to \infty$ recovers the Poisson.'
+  - front: 'scVI in one line'
+    back: 'A VAE: latent $z \sim \mathcal N(0, I)$, decoder gives gene proportions $\rho_g(z, \text{batch})$, counts $x_g \sim \operatorname{NB}(\ell\,\rho_g, \theta_g)$ with library size $\ell$; trained by maximizing the ELBO.'
+quiz:
+  - q: 'A cell has $2{,}000$ total counts, $5$ of them for gene $g$. With target $T = 10^4$, what is $\log(1 + T x_{cg}/s_c)$ (natural log)?'
+    numeric: 3.258
+    tol: 0.002
+    explain: '$10^4 \cdot 5 / 2000 = 25$, and $\ln 26 \approx 3.258$.'
+  - q: 'Two clusters sit far apart on a t-SNE plot and two others are close. What can you safely conclude?'
+    choices: ['The far pair are more different in gene expression than the close pair', 'The bigger cluster contains more varied cells', 'Cells within each cluster are similar; the gaps between clusters carry little reliable information', 'Nothing at all, t-SNE is random']
+    answer: 2
+    explain: 't-SNE preserves local neighbourhoods. Because far-apart points have $p_{ij} \approx 0$, the objective hardly constrains between-cluster gaps, and per-point bandwidths equalize densities, so cluster sizes are not meaningful either.'
+  - q: 'Point $i$ has a neighbour distribution $P_i$ that is uniform over exactly 30 points. What is its perplexity?'
+    numeric: 30
+    explain: 'The entropy is $\log_2 30$ bits, so $2^{H} = 30$. Perplexity is the effective number of neighbours.'
+  - q: 'Why does t-SNE use a Student t kernel in the map but a Gaussian in the data space?'
+    choices: ['It makes the optimization convex', 'It is faster to evaluate', 'It guarantees that global distances are preserved', 'Its heavy tail lets moderately distant points sit far apart in 2D, relieving the crowding problem']
+    answer: 3
+    explain: 'In two dimensions there is not enough room for all moderately distant points. The heavy tail of $(1+d^2)^{-1}$ allows them to be placed far away at little cost, which separates clusters. The objective is not convex, and global distances are still not preserved.'
+  - q: 'Two triangles are joined by one edge (7 edges in total). What is the modularity of the split into the two triangles?'
+    numeric: 0.357
+    tol: 0.002
+    explain: 'Each triangle holds 3 of the 7 edges and has total degree $7$. $Q = \sum_c \big(\tfrac{e_c}{m} - (\tfrac{d_c}{2m})^2\big) = 2\big(\tfrac37 - \tfrac14\big) = \tfrac{5}{14} \approx 0.357$.'
+  - q: 'What does the Leiden algorithm guarantee that Louvain does not?'
+    choices: ['That every community is internally connected', 'The global maximum of modularity', 'Exactly $k$ communities', 'A partition that ignores the resolution parameter']
+    answer: 0
+    explain: 'Louvain can produce communities that are internally disconnected. Leiden adds a refinement step so that communities are guaranteed connected. Both are heuristics: maximizing modularity exactly is NP-hard.'
+  - q: 'A gene has negative-binomial counts with mean $\mu = 4$ and dispersion $\theta = 2$. What is the variance?'
+    numeric: 12
+    explain: '$\mu + \mu^2/\theta = 4 + 16/2 = 12$, three times the Poisson variance of $4$.'
+exercises:
+  - id: tsne-affinity-row
+    title: 'A perplexity-calibrated t-SNE row'
+    prompt: 'Write `tsne_row(d2, perplexity, n_iter=100)` that takes the squared distances `d2` from point $i$ to the other points and returns the row $p_{j\mid i} \propto e^{-\beta d^2_j}$ (summing to 1) whose perplexity $2^{H}$ equals `perplexity`. Find $\beta = 1/(2\sigma_i^2)$ by bisection on $\log \beta$; subtract `d2.min()` before exponentiating for stability.'
+    starter: |
+      import numpy as np
+
+      def tsne_row(d2, perplexity, n_iter=100):
+          # TODO: bisect on log(beta) until 2**H(p) matches perplexity
+          pass
+
+      print(tsne_row(np.array([1.0, 4.0, 9.0, 16.0]), 2.0))
+    solution: |
+      import numpy as np
+
+      def row_and_perp(d2, beta):
+          w = np.exp(-beta * (d2 - d2.min()))
+          p = w / w.sum()
+          nz = p[p > 0]
+          return p, 2.0 ** (-(nz * np.log2(nz)).sum())
+
+      def tsne_row(d2, perplexity, n_iter=100):
+          lo, hi = -20.0, 20.0              # bounds on log(beta)
+          for _ in range(n_iter):
+              mid = 0.5 * (lo + hi)
+              p, perp = row_and_perp(d2, np.exp(mid))
+              if perp > perplexity:          # too flat: sharpen (raise beta)
+                  lo = mid
+              else:
+                  hi = mid
+          return row_and_perp(d2, np.exp(0.5 * (lo + hi)))[0]
+
+      print(tsne_row(np.array([1.0, 4.0, 9.0, 16.0]), 2.0))
+    test: |
+      import numpy as np
+      def perp_of(p):
+          nz = p[p > 0]
+          return 2.0 ** (-(nz * np.log2(nz)).sum())
+      p = tsne_row(np.array([1.0, 4.0, 9.0, 16.0]), 2.0)
+      assert p is not None and abs(p.sum() - 1) < 1e-9, "the row must sum to 1"
+      assert abs(perp_of(p) - 2.0) < 1e-4, f"perplexity should be 2, got {perp_of(p)}"
+      assert np.allclose(p, [0.7336, 0.2306, 0.0335, 0.0023], atol=1e-3), f"unexpected row {p}"
+      q = tsne_row(np.full(5, 3.0), 4.0)
+      assert np.allclose(q, 0.2), "equal distances must give a uniform row"
+      rng = np.random.default_rng(0)
+      d2 = rng.uniform(0, 50, 40)
+      r = tsne_row(d2, 10.0)
+      assert abs(perp_of(r) - 10.0) < 1e-3, "perplexity 10 not matched on the random row"
+      assert r[np.argmin(d2)] == r.max(), "the nearest point must get the largest probability"
+  - id: modularity
+    title: 'Modularity of a clustering'
+    prompt: 'Write `modularity(A, labels)` for a symmetric (possibly weighted) adjacency matrix `A` and an integer label per node. Return $Q = \frac{1}{2m}\sum_{ij}\big(A_{ij} - \frac{k_i k_j}{2m}\big)\delta(c_i, c_j)$ with $k = A\mathbf 1$ and $2m = \sum_{ij} A_{ij}$.'
+    starter: |
+      import numpy as np
+
+      def modularity(A, labels):
+          # TODO
+          pass
+    solution: |
+      import numpy as np
+
+      def modularity(A, labels):
+          A = np.asarray(A, dtype=float)
+          labels = np.asarray(labels)
+          k = A.sum(axis=1)
+          two_m = A.sum()
+          same = labels[:, None] == labels[None, :]
+          B = A - np.outer(k, k) / two_m
+          return (B * same).sum() / two_m
+    test: |
+      import numpy as np
+      A = np.zeros((6, 6))
+      for i, j in [(0, 1), (0, 2), (1, 2), (3, 4), (3, 5), (4, 5), (2, 3)]:
+          A[i, j] = A[j, i] = 1
+      q = modularity(A, [0, 0, 0, 1, 1, 1])
+      assert q is not None and abs(q - 5 / 14) < 1e-12, f"two triangles should give 5/14, got {q}"
+      assert abs(modularity(A, [0] * 6)) < 1e-12, "one big community has Q = 0"
+      assert abs(modularity(A, range(6)) + 34 / 196) < 1e-12, "all singletons should give -34/196"
+      assert modularity(A, [0, 0, 1, 1, 1, 1]) < q, "a worse split must score lower"
+---
+
+## The big picture
+
+A single-cell RNA-seq experiment hands you a table with one row per cell and one column per gene: how many messenger-RNA molecules of each gene were captured from each cell. Tens of thousands of cells, about 20,000 genes, and mostly zeros. The biological question is simple to state (which cell types are here, and how do they relate?), and the standard answer is a pipeline built from math you already know: **normalize and log-transform** the counts, keep the informative genes, run **PCA**, build a **k-nearest-neighbour graph**, **cluster** it by modularity, and draw it in 2D with **t-SNE or UMAP**.
+
+Each step has a modelling choice hiding in it, and most mistakes in single-cell papers come from forgetting what a step assumes, above all reading too much into the distances on a t-SNE plot. The last part of the topic replaces the hand-built pipeline with a probabilistic model: **scVI** is a variational autoencoder whose decoder outputs a negative-binomial distribution for each count.
+
+## Recap
+
+### The count matrix and normalization
+
+The data are $X \in \mathbb N^{n \times g}$, with $x_{cg}$ the number of unique molecular identifiers (UMIs) for gene $g$ in cell $c$. Droplet-based data are often more than 90% zeros: a cell yields only a few thousand molecules, spread over many genes. The **library size** $s_c = \sum_g x_{cg}$ varies a lot between cells for technical reasons (capture efficiency, sequencing depth), so raw counts are not comparable across cells.
+
+<KeyIdea title="Log-normalization">
+Scale every cell to the same total $T$, then take $\log(1 + \cdot)$:
+
+$$
+\tilde x_{cg} = \log\!\Big(1 + T\,\frac{x_{cg}}{s_c}\Big).
+$$
+
+Seurat's `LogNormalize` uses $T = 10^4$ by default; Scanpy's `normalize_total` uses the median library size unless you set `target_sum`. The $+1$ keeps zeros at zero, and the log turns multiplicative fold changes into differences and tames the variance of large counts.
+</KeyIdea>
+
+**Highly variable genes.** Most genes barely change between cell types. Pipelines rank genes by a dispersion statistic (variance relative to what their mean predicts) and keep the top few thousand, commonly 2,000. **PCA** then runs on the centered (often also scaled) log-normalized matrix of those genes, keeping around 30–50 components. This denoises: biological programmes involve many co-varying genes, and they load on the top PCs, while independent per-gene sampling noise spreads thinly over all directions.
+
+### The kNN graph and clustering
+
+In PC space each cell is linked to its $k$ nearest neighbours ($k$ around 15–30). Seurat additionally reweights edges by the overlap of neighbour sets (a shared-nearest-neighbour graph). Clusters are then found as **communities** of this graph by maximizing modularity:
+
+$$
+Q = \frac{1}{2m}\sum_{i,j}\Big(A_{ij} - \gamma\,\frac{k_i k_j}{2m}\Big)\,\delta(c_i, c_j),
+$$
+
+where $k_i$ is the degree, $2m = \sum_{ij} A_{ij}$, and $\gamma$ is the **resolution** ($\gamma = 1$ is Newman–Girvan modularity). The term $k_i k_j / 2m$ is the expected weight between $i$ and $j$ in a random graph with the same degrees, so $Q$ rewards communities that are denser than chance. Grouped by community $c$ with $e_c$ internal edges and total degree $d_c$, at $\gamma = 1$ it reads $Q = \sum_c \big(e_c/m - (d_c/2m)^2\big)$. Larger $\gamma$ gives more, smaller clusters.
+
+**Louvain** maximizes $Q$ greedily: move single nodes to the neighbouring community that most increases $Q$, then collapse each community into a super-node and repeat. **Leiden** adds a refinement phase that splits communities which have become internally disconnected. Exact maximization is NP-hard, and different random seeds and resolutions give different answers, so clusters are hypotheses, checked against marker genes.
+
+Try it on toy data: raising $k$ merges communities and changes $Q$, and the affinity view shows how perplexity sets the width of one cell's neighbourhood.
+
+<Demo name="knn-clusters" />
+
+### t-SNE
+
+In the data (PC) space, each cell $i$ gets a Gaussian distribution over the other cells,
+
+$$
+p_{j\mid i} = \frac{\exp\!\big(-\lVert x_i - x_j \rVert^2 / 2\sigma_i^2\big)}{\sum_{k \ne i} \exp\!\big(-\lVert x_i - x_k \rVert^2 / 2\sigma_i^2\big)}, \qquad \operatorname{Perp}(P_i) = 2^{H(P_i)} ,
+$$
+
+with $H$ in bits. Each $\sigma_i$ is set by binary search so that the **perplexity** (effective number of neighbours) equals a user value, typically 30. Dense regions get small $\sigma_i$ and sparse ones large $\sigma_i$. The affinities are symmetrized as $p_{ij} = (p_{j\mid i} + p_{i\mid j}) / 2n$, so they sum to 1 over all pairs. In the 2D map with points $y_i$,
+
+$$
+q_{ij} = \frac{(1 + \lVert y_i - y_j \rVert^2)^{-1}}{\sum_{k \ne l} (1 + \lVert y_k - y_l \rVert^2)^{-1}}, \qquad
+C = \operatorname{KL}(P \Vert Q) = \sum_{i \ne j} p_{ij}\log\frac{p_{ij}}{q_{ij}} .
+$$
+
+The gradient is $\partial C / \partial y_i = 4\sum_j (p_{ij} - q_{ij})(y_i - y_j)(1 + \lVert y_i - y_j \rVert^2)^{-1}$: pairs with $p_{ij} \gt q_{ij}$ attract, the others repel.
+
+<KeyIdea title="What a t-SNE plot does and does not show">
+KL$(P \Vert Q)$ is large when a true neighbour ($p_{ij}$ big) is placed far away ($q_{ij}$ small), and almost indifferent to where non-neighbours ($p_{ij} \approx 0$) go. So **local neighbourhoods are trustworthy; distances between clusters, cluster sizes and densities are not.** Two clusters far apart in t-SNE may be close in expression, and a tight cluster may be a diverse population.
+</KeyIdea>
+
+**UMAP** in one paragraph: build a kNN graph with weights $w_{j\mid i} = \exp\!\big(-(d_{ij} - \rho_i)/\sigma_i\big)$, where $\rho_i$ is the distance to the nearest neighbour and $\sigma_i$ is calibrated per point (like perplexity, but by $\sum_j w_{j\mid i} = \log_2 k$). Symmetrize with a fuzzy union $w_{ij} = a + b - ab$. In the map use $v_{ij} = (1 + a\lVert y_i - y_j \rVert^{2b})^{-1}$ with $a, b$ fitted from a `min_dist` setting, and minimize the binary cross-entropy $\sum w\log\frac{w}{v} + (1 - w)\log\frac{1-w}{1-v}$. The second term actively repels non-neighbours; it is estimated with negative sampling. UMAP tends to keep more global structure than t-SNE, mostly thanks to its spectral initialization, but the same warning about distances applies.
+
+### Trajectories, batches and generative models
+
+**Diffusion maps and pseudotime.** For developing tissues, a continuum is a better description than clusters. Build a Markov matrix $P = D^{-1}K$ from a Gaussian kernel $K$ on the cells. Its eigenvectors $\psi_k$ (with eigenvalues $1 = \lambda_0 \gt \lambda_1 \ge \dots$) give diffusion coordinates $\big(\lambda_1^t\psi_1(i), \lambda_2^t\psi_2(i), \dots\big)$, in which Euclidean distance measures how easily a random walk travels between cells. Diffusion pseudotime orders cells by such a distance from a chosen root cell. This is the random-walk side of the graph topic, now used to order cells rather than split them.
+
+**Batch effects.** Samples processed on different days or with different kits differ systematically. **Harmony** works in PC space: it softly clusters cells with a penalty that favours clusters mixing all batches, estimates a batch-specific shift for each cluster, subtracts it, and iterates until the embedding stops changing. Other methods (Seurat's anchors, scVI's batch covariate, below) attack the same problem differently. Over-correction is a real risk: if a cell type exists in only one batch, a method that forces mixing can erase it.
+
+**scVI** treats the counts directly instead of log-normalizing them:
+
+$$
+z_c \sim \mathcal N(0, I), \qquad \rho_c = \operatorname{softmax}\big(f_\theta(z_c, b_c)\big), \qquad x_{cg} \sim \operatorname{NB}\big(\mu = \ell_c \rho_{cg},\ \theta_g\big),
+$$
+
+where $b_c$ is the batch, $\ell_c$ the library size and $\theta_g$ a per-gene dispersion. An encoder $q_\phi(z_c \mid x_c)$ and the ELBO from the variational-inference topic train both networks. The latent $z_c$ replaces PCA for neighbours and clustering, and conditioning the decoder on $b_c$ lets $z$ ignore batch. (scVI also offers a zero-inflated NB; for UMI data the plain NB usually fits zeros well.)
+
+**Facts worth memorizing**
+
+| Quantity | Formula |
+|---|---|
+| Log-normalization | $\log(1 + T x_{cg}/s_c)$ |
+| Modularity | $Q = \sum_c \big(e_c/m - (d_c/2m)^2\big)$ |
+| t-SNE input affinity | Gaussian, $\sigma_i$ set by $2^{H(P_i)} = $ perplexity |
+| t-SNE map similarity | $(1 + d^2)^{-1}$, normalized over all pairs |
+| t-SNE loss | $\operatorname{KL}(P \Vert Q)$ |
+| NB variance | $\mu + \mu^2/\theta$ |
+| NB zero probability | $\big(\theta/(\theta + \mu)\big)^\theta$ |
+
+<Pitfall title="Normalization can manufacture signal">
+Scaling a cell with only 2 counts up to the median library size multiplies its counts many times, so a single stray molecule becomes a large log-expression value. Quality control (removing cells with very few counts or genes, or a high fraction of mitochondrial reads) comes before normalization for this reason. Likewise, $\log(1 + \cdot)$ makes the result depend on the arbitrary target $T$: changing $T$ shifts small and large values by different amounts.
+</Pitfall>
+
+## Worked examples
+
+<Example title="Normalizing a tiny count matrix">
+Three cells, four genes:
+
+$$
+X = \begin{bmatrix} 4 & 0 & 1 & 5 \\ 8 & 0 & 2 & 10 \\ 0 & 1 & 0 & 1 \end{bmatrix}, \qquad s = (10, 20, 2).
+$$
+
+A third of the entries are zero. Cell 2 is cell 1 sequenced twice as deeply. With the median target $T = 10$, the scaled rows are $(4, 0, 1, 5)$, $(4, 0, 1, 5)$ and $(0, 5, 0, 5)$, and after $\log(1 + \cdot)$:
+
+$$
+\tilde X \approx \begin{bmatrix} 1.609 & 0 & 0.693 & 1.792 \\ 1.609 & 0 & 0.693 & 1.792 \\ 0 & 1.792 & 0 & 1.792 \end{bmatrix}.
+$$
+
+Normalization made cells 1 and 2 identical, as it should. Cell 3 was multiplied by 5 on the strength of just two molecules, the situation the pitfall above warns about.
+</Example>
+
+<Example title="One t-SNE affinity row, and the role of perplexity">
+Point $i$ has four neighbours at distances $1, 2, 3, 4$. With $\sigma_i = 1$ the unnormalized weights $e^{-d^2/2}$ are $0.607, 0.135, 0.011, 0.0003$, giving
+
+$$
+P_i \approx (0.805,\ 0.180,\ 0.015,\ 0.0004), \qquad H \approx 0.791 \text{ bits}, \qquad \operatorname{Perp} \approx 1.73 .
+$$
+
+With $\sigma_i = 2$ the row flattens to $(0.453, 0.311, 0.167, 0.069)$ with perplexity $\approx 3.34$. Asking for perplexity $2$, bisection finds $\sigma_i \approx 1.139$ and $P_i \approx (0.734, 0.231, 0.034, 0.002)$. Perplexity is just a smooth, dial-able number of neighbours.
+
+Now compare kernels at map distances $1$ and $3$. The Gaussian ratio is $e^{-9/2}/e^{-1/2} = e^{-4} \approx 0.018$, while the Student t ratio is $(1 + 1)/(1 + 9) = 0.2$. The heavy tail decays more than ten times more slowly, so placing a moderately distant point far away costs little.
+</Example>
+
+<Example title="Modularity of two triangles">
+Take the graph of two triangles $\{0, 1, 2\}$ and $\{3, 4, 5\}$ joined by the edge $2 - 3$: $m = 7$ edges, degrees $(2, 2, 3, 3, 2, 2)$.
+
+- **Split into the triangles.** Each side has $e_c = 3$ edges and total degree $d_c = 7$: $Q = 2\big(\tfrac37 - (\tfrac{7}{14})^2\big) = \tfrac{5}{14} \approx 0.357$.
+- **Everything in one community.** $Q = \tfrac77 - 1^2 = 0$, always: one community is never better than chance.
+- **Every node alone.** No internal edges, so $Q = -\sum_i k_i^2/4m^2 = -34/196 \approx -0.173$.
+- **A bad split** $\{0, 1\}$ versus $\{2, 3, 4, 5\}$: $Q = \tfrac17 - (\tfrac{4}{14})^2 + \tfrac47 - (\tfrac{10}{14})^2 = \tfrac{6}{49} \approx 0.122$.
+
+The natural split wins clearly, which is what Louvain and Leiden would find.
+</Example>
+
+## Where it shows up in BioAI
+
+<MLConnection title="Where this shows up in BioAI">
+- **The standard toolkits.** Scanpy (Python, built on the AnnData format) and Seurat (R) implement this whole pipeline: `normalize_total` and `log1p`, highly variable genes, PCA, `neighbors`, Leiden or Louvain clustering, and UMAP or t-SNE. Knowing the math tells you which defaults matter (target sum, number of PCs, $k$, resolution, perplexity).
+- **scVI and scvi-tools.** scVI is a VAE with a negative-binomial decoder and a batch covariate; scANVI extends it semi-supervised with cell-type labels, and totalVI models RNA and surface proteins together. Their latent spaces feed the same kNN-graph and clustering steps.
+- **Integration and atlases.** Harmony, Seurat's anchor-based integration and scVI are routinely used to merge many donors and labs into reference atlases, such as those of the Human Cell Atlas project, so that new data can be mapped onto known cell types.
+- **Trajectories.** Monocle's pseudotime, Scanpy's diffusion pseudotime and PAGA graph abstraction, and RNA velocity (scVelo) model development as paths through expression space rather than as discrete clusters.
+- **Foundation models.** Transformer models such as Geneformer and scGPT are pretrained on millions of cells, treating a cell's genes as tokens, and then fine-tuned for cell-type annotation or perturbation tasks. Their embeddings are again judged with kNN graphs, clustering and UMAP plots, so the caveats here apply to them too.
+</MLConnection>
+
+## Going deeper
+
+<DeepDive title="The negative binomial as a gamma–Poisson mixture, and why log1p stabilizes variance">
+Suppose a cell's true expression rate $\lambda$ varies across cells as $\operatorname{Gamma}$ with shape $\theta$ and mean $\mu$ (so $\operatorname{Var}\lambda = \mu^2/\theta$), and the measured count is $x \mid \lambda \sim \operatorname{Poisson}(\lambda)$. By the laws of total expectation and variance,
+
+$$
+\mathbb E[x] = \mathbb E[\lambda] = \mu, \qquad \operatorname{Var}(x) = \mathbb E[\operatorname{Var}(x \mid \lambda)] + \operatorname{Var}(\mathbb E[x \mid \lambda]) = \mu + \frac{\mu^2}{\theta}.
+$$
+
+The first term is Poisson sampling noise, the second is real cell-to-cell variation. Integrating out $\lambda$ gives the negative binomial, with $P(x = 0) = \big(\theta/(\theta + \mu)\big)^\theta$. For $\mu = 2$, $\theta = 0.5$ that is $0.447$, against $e^{-2} \approx 0.135$ for a Poisson: heavy overdispersion produces many zeros without any extra "dropout" mechanism.
+
+For the log, the delta method gives $\operatorname{Var}(\log x) \approx \operatorname{Var}(x)/\mu^2 = 1/\mu + 1/\theta$. For large $\mu$ this tends to the constant $1/\theta$, independent of the mean. That is the sense in which logging roughly stabilizes the variance, so highly expressed genes do not dominate PCA just by being large. For small $\mu$ the $1/\mu$ term and the $+1$ pseudocount make the approximation poor, which is one motivation for count-based models like scVI.
+</DeepDive>
+
+<DeepDive title="Deriving the t-SNE gradient">
+Write $u_{ij} = (1 + \lVert y_i - y_j \rVert^2)^{-1}$ and $Z = \sum_{k \ne l} u_{kl}$, so $q_{ij} = u_{ij}/Z$. Since $\sum p_{ij}\log p_{ij}$ does not depend on $y$,
+
+$$
+C = -\sum_{k \ne l} p_{kl}\log u_{kl} + \log Z \qquad \Big(\text{using } \textstyle\sum_{k \ne l} p_{kl} = 1\Big).
+$$
+
+Only pairs containing $i$ depend on $y_i$, and each unordered pair appears twice (as $kl$ and $lk$). With $\partial u_{ij}/\partial y_i = -2u_{ij}^2 (y_i - y_j)$:
+
+$$
+\frac{\partial C}{\partial y_i} = \sum_j 2p_{ij}\cdot 2u_{ij}(y_i - y_j) - \frac{1}{Z}\sum_j 2\cdot 2u_{ij}^2 (y_i - y_j) = 4\sum_j (p_{ij} - q_{ij})\,u_{ij}\,(y_i - y_j).
+$$
+
+The $p$ term is an attraction along every true-neighbour pair, the $q$ term a repulsion between all pairs. The repulsion involves all $n^2$ pairs, which is why practical implementations approximate it (Barnes–Hut trees or FFT-based interpolation), and why UMAP's negative sampling is cheaper.
+</DeepDive>
+
+<DeepDive title="Where the null model $k_i k_j/2m$ comes from">
+Cut every edge in half, giving $2m$ half-edges ("stubs"), with node $i$ holding $k_i$ of them. Pair the stubs uniformly at random (the configuration model). A given stub of $i$ lands on one of $j$'s $k_j$ stubs with probability about $k_j/(2m)$, so the expected number of edges between $i$ and $j$ is about $k_i k_j/(2m)$. Modularity compares the observed $A_{ij}$ with this expectation, so a hub's many edges are not mistaken for community structure.
+
+One known limit follows from the formula. Modularity has a **resolution limit**: in a large graph, the gain from merging two small, well-separated communities can be positive simply because $(d_c/2m)^2$ is tiny, so small cell types can be absorbed into larger ones. The resolution parameter $\gamma$ is the practical workaround.
+</DeepDive>
+
+## Practice problems
+
+<Problem level="warm-up">
+A $5{,}000 \times 20{,}000$ count matrix has $8 \times 10^6$ nonzero entries. What fraction is zero, and roughly how much memory does a sparse format storing a 4-byte value and a 4-byte column index per nonzero need, compared with a dense float32 matrix?
+
+<Solution>
+There are $10^8$ entries, so $1 - 8\times 10^6/10^8 = 92\%$ are zero. Sparse storage needs about $8 \times 10^6 \times 8$ bytes $= 64$ MB (plus a small row-pointer array); dense float32 needs $10^8 \times 4$ bytes $= 400$ MB.
+</Solution>
+</Problem>
+
+<Problem level="warm-up">
+What is the perplexity of the neighbour distribution $(0.5, 0.25, 0.25)$?
+
+<Hint>Compute the entropy in bits first.</Hint>
+<Solution>
+$H = 0.5 \cdot 1 + 2 \cdot 0.25 \cdot 2 = 1.5$ bits, so the perplexity is $2^{1.5} = 2\sqrt2 \approx 2.83$: between 2 and 3 effective neighbours.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Show that the perplexity of a row $P_i$ over $n - 1$ other points lies between $1$ and $n - 1$, and say when each bound is reached. What happens to the perplexity as $\sigma_i \to 0$ and as $\sigma_i \to \infty$?
+
+<Solution>
+Entropy satisfies $0 \le H \le \log_2(n - 1)$, with $0$ for a point mass and the maximum for the uniform distribution, so $1 \le 2^H \le n - 1$. As $\sigma_i \to 0$, all the mass goes to the nearest neighbour (perplexity $\to 1$, assuming a unique nearest neighbour). As $\sigma_i \to \infty$, all weights tend to $1$ and the row becomes uniform (perplexity $\to n - 1$). Perplexity increases monotonically in $\sigma_i$ in between, which is why bisection works.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Show that putting every node in one community always gives $Q = 0$, and that putting every node in its own community gives $Q \lt 0$ for any graph with at least one edge and no self-loops.
+
+<Hint>Use $Q = \sum_c \big(e_c/m - (d_c/2m)^2\big)$.</Hint>
+<Solution>
+One community: $e_c = m$ and $d_c = 2m$, so $Q = 1 - 1 = 0$. Singletons: without self-loops $e_c = 0$, so $Q = -\sum_i (k_i/2m)^2$, which is negative as soon as some $k_i \gt 0$. Good partitions must beat both: more internal edges than the degree-preserving null model predicts.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+A gene has mean $\mu = 0.5$ counts per cell. Compare the probability of a zero count under a Poisson and under a negative binomial with $\theta = 0.5$. Which model makes "excess zeros" less surprising?
+
+<Solution>
+Poisson: $e^{-0.5} \approx 0.607$. NB: $\big(0.5/(0.5 + 0.5)\big)^{0.5} = \sqrt{0.5} \approx 0.707$. The NB, with variance $0.5 + 0.25/0.5 = 1.0$ instead of $0.5$, predicts more zeros at the same mean, because some cells have a low underlying rate. Many apparent "dropouts" are explained by overdispersion alone.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Two cells have counts $(10, 0, 30)$ and $(1, 0, 3)$ for three genes. After normalizing to $T = 100$, are they identical? Are their raw log1p values $\log(1 + x)$ proportional? Why does the second fact matter if you skip normalization?
+
+<Solution>
+Libraries are $40$ and $4$, and both normalize to $(25, 0, 75)$: identical. Without normalization, $\log(1 + x)$ gives $(2.398, 0, 3.434)$ and $(0.693, 0, 1.386)$. These are not proportional (the ratios are $3.46$ and $2.48$), and they differ by much more than a constant shift. PCA on unnormalized log counts would place the two cells far apart because of sequencing depth alone; often PC1 then tracks library size instead of biology.
+</Solution>
+</Problem>
+
+<Problem level="challenge">
+In t-SNE, suppose a pair has $p_{ij} = 0.01$ but the map places it so that $q_{ij} = 0.0001$; another pair has $p_{kl} = 0.0001$ but $q_{kl} = 0.01$. Compute each pair's contribution $p\log(p/q)$ to the KL cost. What does the asymmetry say about which errors t-SNE tolerates?
+
+<Hint>Natural logs: $\ln 100 \approx 4.605$.</Hint>
+<Solution>
+First pair: $0.01 \ln(0.01/0.0001) = 0.01 \ln 100 \approx 0.0461$. Second pair: $0.0001 \ln(0.0001/0.01) = -0.0001 \ln 100 \approx -0.00046$. The terms of the sum can be negative; only the total KL is nonnegative.
+
+Pulling true neighbours apart costs about 100 times more than pushing non-neighbours together, so the optimizer cares far more about keeping neighbours close than about distances between dissimilar points. That is why t-SNE preserves local structure but can place unrelated groups at arbitrary distances. (The total of $q$ is fixed at 1, so wrongly large $q$ values are penalized only indirectly, by taking mass from pairs where $p$ is large.)
+</Solution>
+</Problem>

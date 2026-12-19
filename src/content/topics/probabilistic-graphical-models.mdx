@@ -239,6 +239,10 @@ Recall that $A \perp C \mid B$ means $p(a, c \mid b) = p(a \mid b)\, p(c \mid b)
 - **Fork**: ice-cream sales $\leftarrow$ temperature $\to$ drownings. The two are correlated, but not once you condition on the temperature. The common cause is a **confounder**.
 - **Collider**: burglary $\to$ alarm $\leftarrow$ earthquake. Burglaries and earthquakes are independent, but once the alarm rings, learning there was an earthquake makes a burglary *less* likely. One cause **explains away** the evidence for the other. Observing a *descendant* of the collider (a neighbour phoning about the alarm) opens the path too.
 
+Both networks below are colliders. Observe the common effect, then one cause, and watch the other cause's posterior fall.
+
+<Demo name="bayes-net" />
+
 <KeyIdea title="d-separation (the intuitive version)">
 A path between $X$ and $Y$ is **blocked** by an observed set $Z$ if it passes through some node $m$ where either
 

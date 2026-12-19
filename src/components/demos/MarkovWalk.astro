@@ -1,0 +1,186 @@
+<div class="demo" data-demo="markov-walk">
+  <div class="demo-title">🎲 Markov chains and sampling</div>
+  <div class="muted small" data-help></div>
+  <canvas></canvas>
+  <div class="controls">
+    <label><span class="lbl">Mode</span><select data-mode>
+      <option value="chain">3-state chain → stationary π</option>
+      <option value="mh">Metropolis sampling of a bimodal density</option>
+    </select></label>
+    <label><span class="lbl">Walk</span><span class="row"><button type="button" class="btn small" data-run>▶ Run</button><button type="button" class="btn small" data-add>+1000 steps</button><button type="button" class="btn small ghost" data-reset>Reset</button></span></label>
+    <label><span class="lbl">Steps per tick = <span data-o="speed"></span></span><input type="range" min="0" max="2.5" step="0.05" value="0" data-speed /></label>
+    <label data-only="mh"><span class="lbl">Proposal width σ = <span data-o="sig"></span></span><input type="range" min="-1.3" max="1.3" step="0.02" value="0" data-sig /></label>
+    <div class="mw-matrix" data-only="chain">
+      <div class="mw-head">Transition weights (each row is renormalised to sum to 1)</div>
+    </div>
+  </div>
+  <div class="readout" data-readout></div>
+</div>
+<style>
+  .mw-matrix { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.2rem 0.8rem; }
+  .mw-head { grid-column: 1 / -1; color: var(--muted); }
+</style>
+<script>
+  import { setupCanvas, view, css, onResize } from '../../scripts/canvas';
+  const NAMES = ['A', 'B', 'C'];
+  const W0 = [[0.5, 0.4, 0.1], [0.2, 0.5, 0.3], [0.3, 0.2, 0.5]];
+  // Bimodal target for Metropolis: 0.35·N(−2, 0.55²) + 0.65·N(2, 0.9²)
+  const MIX = [[0.35, -2, 0.55], [0.65, 2, 0.9]];
+  const target = (x: number) => MIX.reduce((s, [w, m, sd]) => s + (w * Math.exp(-((x - m) ** 2) / (2 * sd * sd))) / (sd * Math.sqrt(2 * Math.PI)), 0);
+  const TRUE_MEAN = MIX.reduce((s, [w, m]) => s + w * m, 0);
+  function rng(seed: number) { return () => { seed |= 0; seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+  // Solve π(P − I) = 0 with Σπ = 1 (Gaussian elimination with partial pivoting). Returns null if not unique.
+  function stationary(P: number[][]) {
+    const n = P.length; const M = Array.from({ length: n }, (_, i) => [...Array.from({ length: n }, (_, j) => P[j][i] - (i === j ? 1 : 0)), 0]);
+    M[n - 1] = [...new Array(n).fill(1), 1];
+    for (let k = 0; k < n; k++) {
+      let piv = k; for (let i = k + 1; i < n; i++) if (Math.abs(M[i][k]) > Math.abs(M[piv][k])) piv = i;
+      if (Math.abs(M[piv][k]) < 1e-12) return null;
+      [M[k], M[piv]] = [M[piv], M[k]];
+      for (let i = 0; i < n; i++) if (i !== k) { const f = M[i][k] / M[k][k]; for (let j = k; j <= n; j++) M[i][j] -= f * M[k][j]; }
+    }
+    return M.map((row, i) => row[n] / row[i]);
+  }
+  for (const root of document.querySelectorAll<HTMLElement>('[data-demo="markov-walk"]')) {
+    const c = root.querySelector('canvas')!;
+    const modeIn = root.querySelector<HTMLSelectElement>('[data-mode]')!, spIn = root.querySelector<HTMLInputElement>('[data-speed]')!, sigIn = root.querySelector<HTMLInputElement>('[data-sig]')!;
+    const runBtn = root.querySelector<HTMLButtonElement>('[data-run]')!;
+    const mat = root.querySelector<HTMLElement>('.mw-matrix')!;
+    const wIn: HTMLInputElement[][] = W0.map((row, i) => row.map((val, j) => {
+      const lab = document.createElement('label');
+      const sp = document.createElement('span'); sp.className = 'lbl';
+      const inp = document.createElement('input'); Object.assign(inp, { type: 'range', min: '0', max: '1', step: '0.05', value: String(val) });
+      lab.append(sp, inp); mat.appendChild(lab); inp.addEventListener('input', () => { resetChain(); draw(); });
+      return inp;
+    }));
+    const R = rng(1234);
+    let state = 0, last = -1, counts = [0, 0, 0], steps = 0;
+    let x = 0, samples: number[] = [], acc = 0, tries = 0, switches = 0;
+    let timer = 0;
+    const getP = () => wIn.map((row, i) => { const ws = row.map((inp) => Number(inp.value)); const sum = ws.reduce((a, b) => a + b, 0); return sum > 0 ? ws.map((v) => v / sum) : ws.map((_, j) => (j === i ? 1 : 0)); });
+    function resetChain() { state = 0; last = -1; counts = [0, 0, 0]; steps = 0; }
+    function resetMH() { x = 0; samples = []; acc = 0; tries = 0; switches = 0; }
+    function hop(k: number) {
+      if (modeIn.value === 'chain') {
+        const P = getP();
+        for (let t = 0; t < k; t++) { const u = R(); let j = 0, cum = P[state][0]; while (u >= cum && j < 2) cum += P[state][++j]; last = state; state = j; counts[state]++; steps++; }
+      } else {
+        const sig = 10 ** Number(sigIn.value);
+        for (let t = 0; t < k; t++) {
+          const u1 = R(), u2 = R(); const prop = x + sig * Math.sqrt(-2 * Math.log(1 - u1)) * Math.cos(2 * Math.PI * u2);
+          tries++;
+          if (R() < Math.min(1, target(prop) / target(x))) { if (Math.sign(prop) !== Math.sign(x) && x !== 0) switches++; x = prop; acc++; }
+          samples.push(x);
+        }
+      }
+    }
+    const speed = () => Math.round(10 ** Number(spIn.value));
+    function stop() { clearInterval(timer); timer = 0; runBtn.textContent = '▶ Run'; }
+    function draw() {
+      const mode = modeIn.value;
+      root.querySelectorAll<HTMLElement>('[data-only]').forEach((el) => (el.style.display = el.dataset.only === mode ? '' : 'none'));
+      root.querySelector('[data-help]')!.textContent = mode === 'chain'
+        ? 'A walker hops between A, B and C using the transition matrix P (edit the weights below). Its visit frequencies converge to the stationary distribution π, which solves πP = π exactly.'
+        : 'Metropolis: propose x′ = x + σε and accept with probability min(1, p(x′)/p(x)). Too small a σ crawls and rarely crosses between modes; too large a σ is rejected almost every time.';
+      root.querySelector('[data-o="speed"]')!.textContent = String(speed());
+      const narrow = (c.clientWidth || 600) < 560;
+      const { ctx, w, h } = setupCanvas(c, narrow ? 1.35 : 0.5);
+      ctx.clearRect(0, 0, w, h);
+      const txt = (s: string, x0: number, y0: number, col = css('--muted'), align: CanvasTextAlign = 'center', font = '11px system-ui') => { ctx.fillStyle = col; ctx.font = font; ctx.textAlign = align; ctx.textBaseline = 'middle'; ctx.fillText(s, x0, y0); };
+      if (mode === 'chain') {
+        const P = getP(); const pi = stationary(P);
+        wIn.forEach((row, i) => row.forEach((inp, j) => ((inp.previousElementSibling as HTMLElement).textContent = `${NAMES[i]}→${NAMES[j]}: ${P[i][j].toFixed(2)}`)));
+        // diagram
+        const dw = narrow ? w : w * 0.52, dh = narrow ? h * 0.6 : h;
+        const cx = dw / 2, cy = dh / 2 + (narrow ? 22 : 12), rad = Math.min(dw, dh) * (narrow ? 0.3 : 0.32);
+        const pos = [0, 1, 2].map((i) => [cx + rad * Math.cos(-Math.PI / 2 + (2 * Math.PI * i) / 3), cy + rad * Math.sin(-Math.PI / 2 + (2 * Math.PI * i) / 3)]);
+        const nr = 22;
+        for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
+          const p = P[i][j]; if (p <= 0) continue;
+          const hot = last === i && state === j && steps > 0;
+          ctx.strokeStyle = hot ? css('--warn') : css('--muted'); ctx.fillStyle = ctx.strokeStyle; ctx.lineWidth = 1 + 5 * p; ctx.globalAlpha = hot ? 1 : 0.75;
+          if (i === j) {
+            const ox = pos[i][0] - cx, oy = pos[i][1] - cy, L = Math.hypot(ox, oy); const lx = pos[i][0] + (ox / L) * (nr + 12), ly = pos[i][1] + (oy / L) * (nr + 12);
+            ctx.beginPath(); ctx.arc(lx, ly, 13, 0, 7); ctx.stroke(); ctx.globalAlpha = 1;
+            txt(p.toFixed(2), lx - (oy / L) * 34, ly + (ox / L) * 34, css('--text'));
+            continue;
+          }
+          const [x1, y1] = pos[i], [x2, y2] = pos[j]; const dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy);
+          const nx = -dy / L, ny = dx / L, bend = 26;
+          const mx = (x1 + x2) / 2 + nx * bend, my = (y1 + y2) / 2 + ny * bend;
+          const sx = x1 + (dx / L) * nr + nx * 8, sy = y1 + (dy / L) * nr + ny * 8, ex = x2 - (dx / L) * (nr + 4) + nx * 8, ey = y2 - (dy / L) * (nr + 4) + ny * 8;
+          ctx.beginPath(); ctx.moveTo(sx, sy); ctx.quadraticCurveTo(mx, my, ex, ey); ctx.stroke();
+          const ang = Math.atan2(ey - my, ex - mx); ctx.beginPath(); ctx.moveTo(ex, ey); ctx.lineTo(ex - 11 * Math.cos(ang - 0.45), ey - 11 * Math.sin(ang - 0.45)); ctx.lineTo(ex - 11 * Math.cos(ang + 0.45), ey - 11 * Math.sin(ang + 0.45)); ctx.fill();
+          ctx.globalAlpha = 1; const tl = 0.3, q0 = (1 - tl) ** 2, q1 = 2 * tl * (1 - tl), q2 = tl * tl; // label near the arrow's source
+          txt(p.toFixed(2), q0 * sx + q1 * mx + q2 * ex + nx * 12, q0 * sy + q1 * my + q2 * ey + ny * 12, css('--text'));
+        }
+        const cols = [css('--t-core'), css('--t-next'), css('--t-bio')];
+        pos.forEach(([px, py], i) => {
+          ctx.fillStyle = cols[i]; ctx.beginPath(); ctx.arc(px, py, nr, 0, 7); ctx.fill();
+          if (i === state && steps > 0) { ctx.strokeStyle = css('--warn'); ctx.lineWidth = 4; ctx.stroke(); }
+          txt(NAMES[i], px, py + 1, '#fff', 'center', 'bold 15px system-ui');
+        });
+        // bars: empirical vs π
+        const bx = narrow ? 30 : w * 0.56, by = narrow ? h * 0.66 : 30, bw = narrow ? w - 50 : w * 0.42, bh = narrow ? h * 0.27 : h - 70;
+        txt('visit frequency (bars) vs π (◆)', bx, by - 14, css('--text'), 'left', '12px system-ui');
+        const base = by + bh, gw = bw / 3;
+        ctx.strokeStyle = css('--line'); ctx.lineWidth = 1; ctx.beginPath();
+        for (const t of [0, 0.5, 1]) { ctx.moveTo(bx, base - t * bh); ctx.lineTo(bx + bw, base - t * bh); } ctx.stroke();
+        for (const t of [0.5, 1]) txt(String(t), bx - 4, base - t * bh, css('--muted'), 'right');
+        const emp = counts.map((n) => (steps ? n / steps : 0));
+        for (let i = 0; i < 3; i++) {
+          const x0 = bx + i * gw + gw * 0.2, bwi = gw * 0.6;
+          ctx.fillStyle = cols[i]; ctx.globalAlpha = 0.8; ctx.fillRect(x0, base - emp[i] * bh, bwi, emp[i] * bh); ctx.globalAlpha = 1;
+          if (pi) { const yy = base - pi[i] * bh; ctx.fillStyle = css('--text'); ctx.beginPath(); ctx.moveTo(x0 + bwi / 2, yy - 7); ctx.lineTo(x0 + bwi / 2 + 7, yy); ctx.lineTo(x0 + bwi / 2, yy + 7); ctx.lineTo(x0 + bwi / 2 - 7, yy); ctx.fill(); }
+          txt(NAMES[i], x0 + bwi / 2, base + 10, css('--muted'));
+        }
+        const tv = pi ? 0.5 * emp.reduce((s, e, i) => s + Math.abs(e - pi[i]), 0) : NaN;
+        root.querySelector('[data-readout]')!.innerHTML = [
+          `P = [${P.map((r) => '[' + r.map((v) => v.toFixed(2)).join(', ') + ']').join(', ')}]`,
+          pi ? `exact π = (${pi.map((v) => v.toFixed(4)).join(', ')})  ·  check πP = (${[0, 1, 2].map((j) => pi.reduce((s, p, i) => s + p * P[i][j], 0).toFixed(4)).join(', ')})` : 'π is not unique: the chain is reducible (it has more than one closed class).',
+          `${steps} steps  ·  visit frequencies (${emp.map((v) => v.toFixed(4)).join(', ')})${pi && steps ? `  ·  total variation distance to π = ${tv.toFixed(4)}` : ''}`,
+        ].map((s) => `<div>${s}</div>`).join('');
+      } else {
+        const sig = 10 ** Number(sigIn.value);
+        root.querySelector('[data-o="sig"]')!.textContent = sig < 1 ? sig.toFixed(2) : sig.toFixed(1);
+        const X0 = -6, X1 = 6, nb = 60, bwid = (X1 - X0) / nb;
+        const bins = new Array(nb).fill(0); for (const s of samples) { const k = Math.floor((s - X0) / bwid); if (k >= 0 && k < nb) bins[k]++; }
+        const dens = bins.map((b) => (samples.length ? b / (samples.length * bwid) : 0));
+        const ymax = Math.max(0.35, ...dens) * 1.1;
+        const h1 = h * 0.62;
+        const v = view(w - 20, h1 - 20, X0, X1, 0, ymax); const X = (u: number) => 10 + v.X(u), Y = (y: number) => 10 + v.Y(y);
+        ctx.fillStyle = css('--t-core'); ctx.globalAlpha = 0.45;
+        dens.forEach((d, k) => ctx.fillRect(X(X0 + k * bwid) + 0.5, Y(d), X(X0 + (k + 1) * bwid) - X(X0 + k * bwid) - 1, Y(0) - Y(d))); ctx.globalAlpha = 1;
+        ctx.strokeStyle = css('--accent'); ctx.lineWidth = 2.5; ctx.beginPath();
+        for (let i = 0; i <= 300; i++) { const u = X0 + ((X1 - X0) * i) / 300; i ? ctx.lineTo(X(u), Y(target(u))) : ctx.moveTo(X(u), Y(target(u))); } ctx.stroke();
+        ctx.strokeStyle = css('--muted'); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(X(X0), Y(0)); ctx.lineTo(X(X1), Y(0)); ctx.stroke();
+        for (let t = -6; t <= 6; t += 2) txt(String(t), X(t), Y(0) + 9);
+        ctx.fillStyle = css('--warn'); ctx.beginPath(); ctx.arc(X(Math.max(X0, Math.min(X1, x))), Y(0), 5, 0, 7); ctx.fill();
+        txt('target p(x) (line) vs histogram of samples', 14, 12, css('--text'), 'left', '12px system-ui');
+        // trace plot
+        const t0 = h1 + 16, th = h - t0 - 8, last = samples.slice(-400);
+        txt('trace: last 400 samples', 14, t0, css('--text'), 'left', '12px system-ui');
+        const TY = (u: number) => t0 + 10 + ((X1 - Math.max(X0, Math.min(X1, u))) / (X1 - X0)) * (th - 10);
+        ctx.strokeStyle = css('--line'); ctx.beginPath(); ctx.moveTo(10, TY(0)); ctx.lineTo(w - 10, TY(0)); ctx.stroke();
+        ctx.strokeStyle = css('--t-next'); ctx.lineWidth = 1.3; ctx.beginPath();
+        last.forEach((u, i) => { const px = 10 + ((w - 20) * i) / 399; i ? ctx.lineTo(px, TY(u)) : ctx.moveTo(px, TY(u)); }); ctx.stroke();
+        const n = samples.length, mean = n ? samples.reduce((a, b) => a + b, 0) / n : NaN;
+        root.querySelector('[data-readout]')!.innerHTML = [
+          `${n} samples  ·  acceptance rate = ${tries ? ((100 * acc) / tries).toFixed(1) + '%' : '—'}  ·  mode switches = ${switches}`,
+          `sample mean = ${n ? mean.toFixed(3) : '—'}  ·  true mean = ${TRUE_MEAN.toFixed(3)}  ·  target: 0.35·N(−2, 0.55²) + 0.65·N(2, 0.9²)`,
+        ].map((s) => `<div>${s}</div>`).join('');
+      }
+    }
+    runBtn.addEventListener('click', () => {
+      if (timer) return stop();
+      runBtn.textContent = '⏸ Pause';
+      timer = window.setInterval(() => { hop(speed()); draw(); }, 110);
+    });
+    root.querySelector('[data-add]')!.addEventListener('click', () => { hop(1000); draw(); });
+    root.querySelector('[data-reset]')!.addEventListener('click', () => { stop(); resetChain(); resetMH(); draw(); });
+    modeIn.addEventListener('change', () => { stop(); draw(); });
+    spIn.addEventListener('input', draw);
+    sigIn.addEventListener('input', () => { resetMH(); draw(); });
+    onResize(c, draw);
+  }
+</script>

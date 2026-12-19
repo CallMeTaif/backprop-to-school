@@ -1,0 +1,127 @@
+<div class="demo" data-demo="poly-fit">
+  <div class="demo-title">🪢 Under- and overfitting</div>
+  <div class="muted small">Fourteen noisy samples of sin(πx) are fitted with a degree-d polynomial by ridge regression. Raise the degree until the curve chases the noise, then add L2 penalty λ to calm it down. The lower plot tracks train and test error for every degree.</div>
+  <canvas data-fit></canvas>
+  <canvas data-curve class="pf-curve"></canvas>
+  <div class="controls">
+    <label><span class="lbl">Degree d = <span data-o="d"></span></span><input type="range" min="0" max="12" step="1" value="3" data-d /></label>
+    <label><span class="lbl">Ridge λ = <span data-o="lam"></span></span><input type="range" min="-9" max="2" step="0.1" value="-9" data-lam /></label>
+    <label><span class="lbl">Data</span><span class="row"><button type="button" class="btn small" data-new>New sample</button><button type="button" class="btn small ghost" data-reset>Reset</button></span></label>
+  </div>
+  <div class="readout" data-readout></div>
+</div>
+<style>
+  .pf-curve { margin-top: 0.5rem; }
+</style>
+<script>
+  import { setupCanvas, view, css, onResize } from '../../scripts/canvas';
+  const NTR = 14, NTE = 200, SIG = 0.3, DMAX = 12;
+  const truth = (x: number) => Math.sin(Math.PI * x);
+  function rng(seed: number) { return () => { seed |= 0; seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+  function sample(seed: number, n: number): [number[], number[]] { // stratified x: one point per slice of [-1, 1]
+    const r = rng(seed); const xs: number[] = [], ys: number[] = [];
+    for (let i = 0; i < n; i++) { const x = -1 + (2 * (i + r())) / n; const g = Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r()); xs.push(x); ys.push(truth(x) + SIG * g); }
+    return [xs, ys];
+  }
+  // Least squares by Householder QR: minimizes ‖Aw − b‖. Used on the stacked system [Φ; √λ·P] w ≈ [y; 0],
+  // whose normal equations are exactly (ΦᵀΦ + λP)w = Φᵀy, but without squaring the condition number.
+  function lstsq(A: number[][], b: number[]) {
+    const m = A.length, n = A[0].length; A = A.map((r) => [...r]); b = [...b];
+    for (let k = 0; k < n; k++) {
+      let nrm = 0; for (let i = k; i < m; i++) nrm += A[i][k] ** 2; nrm = Math.sqrt(nrm);
+      if (nrm === 0) continue;
+      const alpha = A[k][k] > 0 ? -nrm : nrm;
+      const v = new Array(m).fill(0); for (let i = k; i < m; i++) v[i] = A[i][k]; v[k] -= alpha;
+      const vv = v.reduce((s, x) => s + x * x, 0); if (vv === 0) continue;
+      for (let j = k; j < n; j++) { let s = 0; for (let i = k; i < m; i++) s += v[i] * A[i][j]; s = (2 * s) / vv; for (let i = k; i < m; i++) A[i][j] -= s * v[i]; }
+      let s = 0; for (let i = k; i < m; i++) s += v[i] * b[i]; s = (2 * s) / vv; for (let i = k; i < m; i++) b[i] -= s * v[i];
+    }
+    const w = new Array(n).fill(0);
+    for (let k = n - 1; k >= 0; k--) { let s = b[k]; for (let j = k + 1; j < n; j++) s -= A[k][j] * w[j]; w[k] = Math.abs(A[k][k]) < 1e-13 ? 0 : s / A[k][k]; }
+    return w;
+  }
+  const powers = (x: number, d: number) => { const p = [1]; for (let j = 1; j <= d; j++) p.push(p[j - 1] * x); return p; };
+  const evalP = (w: number[], x: number) => { let s = 0; for (let j = w.length - 1; j >= 0; j--) s = s * x + w[j]; return s; };
+  function fit(xs: number[], ys: number[], d: number, lam: number) {
+    const A = xs.map((x) => powers(x, d)), b = [...ys];
+    if (lam > 0) for (let j = 1; j <= d; j++) { const row = new Array(d + 1).fill(0); row[j] = Math.sqrt(lam); A.push(row); b.push(0); } // intercept not penalized
+    return lstsq(A, b);
+  }
+  const mse = (w: number[], xs: number[], ys: number[]) => xs.reduce((s, x, i) => s + (evalP(w, x) - ys[i]) ** 2, 0) / xs.length;
+  for (const root of document.querySelectorAll<HTMLElement>('[data-demo="poly-fit"]')) {
+    const c1 = root.querySelector<HTMLCanvasElement>('[data-fit]')!, c2 = root.querySelector<HTMLCanvasElement>('[data-curve]')!;
+    const dIn = root.querySelector<HTMLInputElement>('[data-d]')!, lIn = root.querySelector<HTMLInputElement>('[data-lam]')!;
+    let seed = 11;
+    let tr = sample(seed, NTR), te = sample(seed + 1000, NTE);
+    function draw() {
+      const d = Number(dIn.value), lv = Number(lIn.value), lam = lv <= -9 ? 0 : 10 ** lv;
+      root.querySelector('[data-o="d"]')!.textContent = String(d);
+      root.querySelector('[data-o="lam"]')!.textContent = lam === 0 ? '0' : lam < 0.01 ? lam.toExponential(1) : lam.toPrecision(2);
+      const w = fit(tr[0], tr[1], d, lam);
+      const errs = Array.from({ length: DMAX + 1 }, (_, k) => { const wk = fit(tr[0], tr[1], k, lam); return [mse(wk, tr[0], tr[1]), mse(wk, te[0], te[1])]; });
+      // fit plot
+      let { ctx, w: W, h: H } = setupCanvas(c1, 0.5);
+      const v = view(W, H, -1.08, 1.08, -2.2, 2.2);
+      ctx.clearRect(0, 0, W, H);
+      ctx.strokeStyle = css('--line'); ctx.lineWidth = 1; ctx.beginPath();
+      for (const y of [-2, -1, 1, 2]) { ctx.moveTo(0, v.Y(y)); ctx.lineTo(W, v.Y(y)); }
+      for (const x of [-1, -0.5, 0.5, 1]) { ctx.moveTo(v.X(x), 0); ctx.lineTo(v.X(x), H); }
+      ctx.stroke();
+      ctx.strokeStyle = css('--muted'); ctx.beginPath(); ctx.moveTo(0, v.Y(0)); ctx.lineTo(W, v.Y(0)); ctx.moveTo(v.X(0), 0); ctx.lineTo(v.X(0), H); ctx.stroke();
+      ctx.fillStyle = css('--muted'); ctx.globalAlpha = 0.35;
+      te[0].forEach((x, i) => { ctx.beginPath(); ctx.arc(v.X(x), v.Y(te[1][i]), 2, 0, 7); ctx.fill(); }); ctx.globalAlpha = 1;
+      const curve = (f: (x: number) => number, color: string, lw: number, dash: number[] = []) => {
+        ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip();
+        ctx.strokeStyle = color; ctx.lineWidth = lw; ctx.setLineDash(dash); ctx.beginPath();
+        for (let i = 0; i <= 300; i++) { const x = -1.08 + (2.16 * i) / 300; const y = Math.max(-50, Math.min(50, f(x))); i ? ctx.lineTo(v.X(x), v.Y(y)) : ctx.moveTo(v.X(x), v.Y(y)); }
+        ctx.stroke(); ctx.restore();
+      };
+      curve(truth, css('--muted'), 1.5, [6, 5]);
+      curve((x) => evalP(w, x), css('--t-next'), 2.5);
+      ctx.fillStyle = css('--accent');
+      tr[0].forEach((x, i) => { ctx.beginPath(); ctx.arc(v.X(x), v.Y(tr[1][i]), 5, 0, 7); ctx.fill(); });
+      ctx.fillStyle = css('--bg-soft'); ctx.globalAlpha = 0.85; ctx.fillRect(4, 3, 190, 36); ctx.globalAlpha = 1;
+      ctx.font = '12px system-ui'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+      ctx.fillStyle = css('--t-next'); ctx.fillText(`— degree-${d} fit`, 8, 6);
+      ctx.fillStyle = css('--muted'); ctx.fillText('- - true sin(πx)   · test points', 8, 22);
+      // error curves (log scale)
+      ({ ctx, w: W, h: H } = setupCanvas(c2, (c2.clientWidth || 600) < 560 ? 0.48 : 0.26));
+      ctx.clearRect(0, 0, W, H);
+      const L = 40, Rm = 12, T = 22, B = 22;
+      const all = errs.flat().map((e) => Math.log10(Math.max(e, 1e-6)));
+      const lo = Math.floor(Math.min(...all, Math.log10(SIG * SIG)) - 0.1), hi = Math.min(2, Math.ceil(Math.max(...all) + 0.05)); // clip the axis at 10²
+      const X = (k: number) => L + ((W - L - Rm) * k) / DMAX, Y = (le: number) => T + ((H - T - B) * (hi - le)) / (hi - lo);
+      ctx.strokeStyle = css('--line'); ctx.lineWidth = 1; ctx.beginPath();
+      for (let e = lo; e <= hi; e++) { ctx.moveTo(L, Y(e)); ctx.lineTo(W - Rm, Y(e)); }
+      ctx.stroke();
+      ctx.fillStyle = css('--muted'); ctx.font = '11px system-ui'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+      for (let e = lo; e <= hi; e++) ctx.fillText(`10${e < 0 ? '⁻' : ''}${String(Math.abs(e)).split('').map((ch) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[+ch]).join('')}`, L - 4, Y(e));
+      ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+      for (let k = 0; k <= DMAX; k += 2) ctx.fillText(k ? String(k) : 'd = 0', X(k) + (k ? 0 : 8), H - B + 4);
+      ctx.strokeStyle = css('--muted'); ctx.setLineDash([3, 4]); ctx.beginPath(); ctx.moveTo(L, Y(Math.log10(SIG * SIG))); ctx.lineTo(W - Rm, Y(Math.log10(SIG * SIG))); ctx.stroke(); ctx.setLineDash([]);
+      ctx.strokeStyle = css('--warn'); ctx.globalAlpha = 0.5; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(X(d), T - 4); ctx.lineTo(X(d), H - B); ctx.stroke(); ctx.globalAlpha = 1;
+      const line = (j: number, color: string) => {
+        ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = 2; ctx.beginPath();
+        const yy = (e: number) => Y(Math.min(hi, Math.log10(Math.max(e, 1e-6))));
+        errs.forEach((e, k) => { k ? ctx.lineTo(X(k), yy(e[j])) : ctx.moveTo(X(k), yy(e[j])); }); ctx.stroke();
+        errs.forEach((e, k) => { ctx.beginPath(); if (Math.log10(e[j]) > hi) { ctx.moveTo(X(k), yy(e[j]) - 2); ctx.lineTo(X(k) - 4, yy(e[j]) + 5); ctx.lineTo(X(k) + 4, yy(e[j]) + 5); } else ctx.arc(X(k), yy(e[j]), 3, 0, 7); ctx.fill(); });
+      };
+      line(0, css('--t-core')); line(1, css('--bad'));
+      ctx.textAlign = 'left'; ctx.font = '12px system-ui'; ctx.textBaseline = 'top';
+      ctx.fillStyle = css('--t-core'); ctx.fillText('train MSE', L + 4, 3);
+      ctx.fillStyle = css('--bad'); ctx.fillText('test MSE', L + 75, 3);
+      ctx.fillStyle = css('--muted'); ctx.fillText('- - noise σ²', L + 150, 3);
+      const [etr, ete] = errs[d];
+      const best = errs.reduce((b, e, k) => (e[1] < errs[b][1] ? k : b), 0);
+      const norm = Math.hypot(...w.slice(1));
+      root.querySelector('[data-readout]')!.innerHTML = [
+        `degree ${d}, λ = ${lam === 0 ? '0' : lam.toPrecision(2)}: train MSE = ${etr.toFixed(4)} · test MSE = ${ete < 1000 ? ete.toFixed(4) : ete.toExponential(2)} (noise floor σ² = ${(SIG * SIG).toFixed(2)})`,
+        `‖w‖ (excluding intercept) = ${norm < 1e4 ? norm.toFixed(2) : norm.toExponential(2)} · best test degree at this λ: ${best} ${ete > 2 * etr + 0.05 && d > best ? '→ overfitting: train error keeps falling, test error rises' : d < best && ete > errs[best][1] * 1.3 ? '→ underfitting: too simple to follow the curve' : ''}`,
+      ].map((s) => `<div>${s}</div>`).join('');
+    }
+    [dIn, lIn].forEach((el) => el.addEventListener('input', draw));
+    root.querySelector('[data-new]')!.addEventListener('click', () => { seed += 1; tr = sample(seed, NTR); te = sample(seed + 1000, NTE); draw(); });
+    root.querySelector('[data-reset]')!.addEventListener('click', () => { seed = 11; tr = sample(seed, NTR); te = sample(seed + 1000, NTE); dIn.value = '3'; lIn.value = '-9'; draw(); });
+    onResize(c1, draw);
+  }
+</script>

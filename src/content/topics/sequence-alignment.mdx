@@ -1,0 +1,470 @@
+---
+title: 'Sequence Alignment & Dynamic Programming'
+tier: bio
+area: 'Sequence Analysis'
+order: 43
+summary: 'How to line up two DNA or protein sequences optimally in O(mn) time with dynamic programming, why substitution scores are log-odds ratios, and how BLAST turns a raw score into an E-value.'
+minutes: 60
+prerequisites: [exponents-and-logarithms, probability-and-bayes]
+origins:
+  - term: 'Dynamic programming'
+    era: '1950s'
+    name: 'Coined by the American mathematician Richard Bellman (1920–1984) at the RAND Corporation. *Programming* meant planning or scheduling, as in linear programming, not writing code.'
+    story: 'Bellman developed the method for multistage decision problems, built on his principle of optimality: an optimal plan is made of optimal sub-plans. In his 1984 autobiography he recalled picking the word *dynamic* partly because it sounded impressive and could hardly be used in a negative sense, at a time when the Secretary of Defense disliked the word "research". Historians have noted that parts of this account do not fit the dates neatly, so treat it as his own later recollection.'
+  - term: 'Needleman–Wunsch global alignment'
+    era: '1970'
+    name: 'Named after Saul B. Needleman and Christian D. Wunsch, who published it in the *Journal of Molecular Biology*.'
+    story: 'Their paper described a general method for finding similarities between the amino acid sequences of two proteins by filling in a matrix of partial scores, which is dynamic programming applied to sequences. Before it, comparisons were largely done by eye or by sliding one sequence along the other without gaps. The cleaner recurrence with explicit gap penalties used today was refined by several authors over the following decade.'
+  - term: 'Smith–Waterman local alignment'
+    era: '1981'
+    name: 'Named after the American physicist-turned-biologist Temple F. Smith and the mathematician Michael S. Waterman.'
+    story: 'In a famously short paper titled "Identification of common molecular subsequences", they added one small change to the global recurrence: a floor at zero, so that an alignment can start fresh anywhere. That turns the search for the best *whole-sequence* match into the search for the best matching *pieces*. In 1982 Osamu Gotoh showed how to handle affine gap penalties in the same $O(mn)$ time with three matrices.'
+  - term: 'PAM and BLOSUM substitution matrices'
+    era: '1978; 1992'
+    name: 'PAM stands for *point accepted mutation*. BLOSUM stands for *BLOcks SUbstitution Matrix*, and the number in BLOSUM62 is a sequence-identity threshold in percent.'
+    story: 'Margaret Oakley Dayhoff, a pioneer of bioinformatics who compiled the *Atlas of Protein Sequence and Structure*, built the PAM matrices from substitutions observed between closely related proteins and extrapolated them to larger evolutionary distances; the widely used 1978 version appeared in the *Atlas*. Steven and Jorja Henikoff instead counted substitutions directly in conserved, gap-free blocks of distantly related proteins, and published BLOSUM in 1992. BLOSUM62 became the default protein matrix of BLAST. In 2008 researchers found that a software bug had slightly miscalculated the original BLOSUM62, yet the buggy matrix searched a little better than the corrected one.'
+  - term: 'BLAST and the E-value $E = K m n e^{-\lambda S}$'
+    era: '1990'
+    name: 'BLAST is the *Basic Local Alignment Search Tool*. The formula is named after Samuel Karlin and Stephen Altschul.'
+    story: 'Stephen Altschul, Warren Gish, Webb Miller, Eugene Myers and David Lipman described BLAST in 1990: instead of a full Smith–Waterman pass over the database, find short exact or high-scoring word hits and extend only those. The same year Karlin and Altschul proved that the best ungapped local scores between random sequences follow an extreme value distribution, which gave the E-value its formula. The BLAST paper became one of the most cited scientific papers of the 1990s.'
+realLife:
+  - icon: '⌨️'
+    title: 'Spell checkers'
+    text: 'The edit distance behind "did you mean...?" is a global alignment with match $0$ and mismatch and gap $-1$. Turning *kitten* into *sitting* takes 3 edits (two substitutions and one insertion), so the alignment score is $-3$, and a spell checker suggests dictionary words with the smallest distance.'
+  - icon: '📝'
+    title: 'Comparing two versions of a file'
+    text: 'The `diff` tool and the change view in version control line up two files line by line, essentially a longest common subsequence problem: an alignment where matching lines score $1$, gaps score $0$ and mismatches are forbidden. The unmatched lines are shown as deleted or added.'
+  - icon: '🐟'
+    title: 'Catching seafood fraud'
+    text: 'Food inspectors sequence a short standard stretch of a mitochondrial gene (a "DNA barcode") from a fish fillet and align it against reference barcodes of known species. Studies of fish bought in shops and restaurants have repeatedly found cheaper species sold under the name of more expensive ones.'
+  - icon: '🦠'
+    title: 'Tracing a food-poisoning outbreak'
+    text: 'Public health labs sequence bacteria from patients and from suspect foods, align the genomes to a reference and count single-letter differences. Isolates only a handful of differences apart out of millions of bases very likely share a recent source, which can point investigators to one farm or factory.'
+flashcards:
+  - front: 'Needleman–Wunsch recurrence (linear gap penalty $g$, usually negative)'
+    back: '$F(i,j) = \max\{F(i-1,j-1) + s(x_i,y_j),\ F(i-1,j) + g,\ F(i,j-1) + g\}$, with $F(i,0) = ig$ and $F(0,j) = jg$. The answer is $F(m,n)$.'
+  - front: 'What changes for Smith–Waterman local alignment?'
+    back: 'Add $0$ to the max (start fresh anywhere), set the first row and column to $0$, and take the answer as the **largest cell** in the table; traceback stops at the first $0$.'
+  - front: 'Time and memory of pairwise DP alignment'
+    back: '$O(mn)$ time and $O(mn)$ memory for the table. The score alone needs only $O(\min(m,n))$ memory (keep two rows); Hirschberg''s trick recovers the alignment itself in linear space too.'
+  - front: 'Affine gap penalty'
+    back: 'A gap of length $k$ costs $d + (k-1)e$ with opening cost $d$ larger than extension cost $e$. One long gap is cheaper than many short ones. Gotoh''s three-matrix DP keeps it $O(mn)$.'
+  - front: 'Substitution score as a log-odds ratio'
+    back: '$s(a,b) = \log \frac{p_{ab}}{q_a q_b}$: how much more often $a$ and $b$ are aligned in true homologs ($p_{ab}$) than by chance ($q_a q_b$). Positive means "more than chance".'
+  - front: 'Units of BLOSUM62'
+    back: 'Half-bits: $s(a,b) = \operatorname{round}\big(2 \log_2 \frac{p_{ab}}{q_a q_b}\big)$.'
+  - front: 'Karlin–Altschul E-value'
+    back: '$E = K m n e^{-\lambda S}$: the expected number of local alignments scoring at least $S$ between random sequences of lengths $m$ and $n$. It is linear in the search space $mn$ and falls exponentially with $S$.'
+  - front: 'Bit score $S''$'
+    back: '$S'' = \frac{\lambda S - \ln K}{\ln 2}$, which gives $E = m n\, 2^{-S''}$. Each extra bit halves $E$.'
+  - front: 'Why local alignment needs a negative expected score'
+    back: 'If $\sum_{a,b} q_a q_b\, s(a,b) \ge 0$, random sequences gain score just by being longer, so the "best local alignment" grows to cover everything and stops being local.'
+quiz:
+  - q: 'With match $+1$, mismatch $-1$ and gap $-2$, what is the score of the global alignment `GATCA` over `GA-CA`?'
+    numeric: 2
+    explain: 'Four matches give $+4$ and one gap gives $-2$, so the score is $2$. The DP table in the worked example confirms that nothing scores higher.'
+  - q: 'You rerun a BLAST search against a database 10 times larger. For a hit with the same score, what happens to its E-value?'
+    choices: ['It stays the same', 'It is divided by 10', 'It is multiplied by 10', 'It is multiplied by $e^{10}$']
+    answer: 2
+    explain: '$E = K m n e^{-\lambda S}$ is linear in the database length $n$, so the E-value grows tenfold. The same score is less surprising when you have looked in more places.'
+  - q: 'With affine gaps, opening cost $d = 10$ and extension cost $e = 1$, what does a single gap of length 4 cost?'
+    numeric: 13
+    explain: 'A gap of length $k$ costs $d + (k-1)e = 10 + 3 = 13$. Four separate gaps of length 1 would cost $40$. (BLAST quotes gap costs as "existence" and "extension" with a length-$k$ gap costing existence $+\, k \times$ extension, so check which convention a tool uses.)'
+  - q: 'In Smith–Waterman, where does the traceback of the best local alignment start?'
+    choices: ['At the bottom-right cell', 'At the cell with the largest value anywhere in the table', 'At the top-left cell', 'At the largest value in the last row']
+    answer: 1
+    explain: 'A local alignment can end anywhere, so you start from the overall maximum and trace back until you hit a $0$. The bottom-right cell is the answer only for global alignment; the last row or column is used for semi-global ("glocal") variants.'
+  - q: 'In trusted alignments a pair $(a,b)$ occurs with frequency $p_{ab} = 0.02$, while $q_a = 0.1$ and $q_b = 0.05$. What is $s(a,b)$ in bits?'
+    numeric: 2
+    explain: 'Under chance the pair would occur with frequency $q_a q_b = 0.005$, so the ratio is $4$ and $\log_2 4 = 2$ bits. In BLOSUM62''s half-bit units it would be $4$.'
+  - q: 'Raising a hit''s bit score by 10 bits changes its E-value by a factor of about…'
+    choices: ['$1/10$', '$1/20$', '$1/1024$', '$1/e^{10}$']
+    answer: 2
+    explain: '$E = m n\, 2^{-S''}$, so $+10$ bits multiplies $E$ by $2^{-10} = 1/1024$. That is the point of bit scores: they are comparable across scoring systems and searches.'
+  - q: 'Why does Smith–Waterman need a scoring scheme whose expected score on random pairs is negative?'
+    choices: ['Otherwise random sequences would build up positive scores and local alignments would stretch over whole sequences', 'Otherwise the DP would no longer run in $O(mn)$ time', 'Because log-odds scores are always negative', 'Because gaps must cost more than mismatches']
+    answer: 0
+    explain: 'With a nonnegative expected score, extending an alignment through random sequence tends to increase its score, so there is no reason to stop. The running time is $O(mn)$ either way.'
+exercises:
+  - id: needleman-wunsch
+    title: 'Global alignment score'
+    prompt: 'Implement `needleman_wunsch(x, y, match=1, mismatch=-1, gap=-2)` that returns the optimal global alignment score (an `int`) of strings `x` and `y` with a linear gap penalty. Fill an $(m+1) \times (n+1)$ table with $F(i,0) = i \cdot$ `gap`, $F(0,j) = j \cdot$ `gap` and the three-way max recurrence.'
+    starter: |
+      import numpy as np
+
+      def needleman_wunsch(x, y, match=1, mismatch=-1, gap=-2):
+          m, n = len(x), len(y)
+          F = np.zeros((m + 1, n + 1), dtype=int)
+          # TODO: initialize the first row and column, then fill the table
+          pass
+
+      print(needleman_wunsch("GATCA", "GACA"))
+    solution: |
+      import numpy as np
+
+      def needleman_wunsch(x, y, match=1, mismatch=-1, gap=-2):
+          m, n = len(x), len(y)
+          F = np.zeros((m + 1, n + 1), dtype=int)
+          F[:, 0] = np.arange(m + 1) * gap
+          F[0, :] = np.arange(n + 1) * gap
+          for i in range(1, m + 1):
+              for j in range(1, n + 1):
+                  s = match if x[i - 1] == y[j - 1] else mismatch
+                  F[i, j] = max(F[i - 1, j - 1] + s, F[i - 1, j] + gap, F[i, j - 1] + gap)
+          return int(F[m, n])
+
+      print(needleman_wunsch("GATCA", "GACA"))
+    test: |
+      import numpy as np
+      assert needleman_wunsch("GATCA", "GACA") == 2, "GATCA vs GACA should score 2 (GA-CA)"
+      assert needleman_wunsch("TCAGCTAG", "GGAGCTCC") == 0, "TCAGCTAG vs GGAGCTCC should score 0"
+      assert needleman_wunsch("ACCGT", "ACGT") == 2, "ACCGT vs ACGT should score 2"
+      assert needleman_wunsch("", "ACG") == -6, "aligning against an empty string is all gaps: 3 * -2"
+      assert needleman_wunsch("kitten", "sitting", 0, -1, -1) == -3, "with 0/-1/-1 scores you get minus the edit distance (3)"
+      assert needleman_wunsch("ACGT", "ACGT", 2, -1, -2) == 8, "identical sequences score 4 * match"
+  - id: smith-waterman
+    title: 'Local alignment score'
+    prompt: 'Implement `smith_waterman(x, y, match=1, mismatch=-1, gap=-2)` that returns the best local alignment score (an `int`, at least $0$). Use the global recurrence with an extra $0$ in the max, a zero first row and column, and return the largest entry of the table.'
+    starter: |
+      import numpy as np
+
+      def smith_waterman(x, y, match=1, mismatch=-1, gap=-2):
+          # TODO: like Needleman-Wunsch, but floor every cell at 0
+          # and return the maximum over the whole table
+          pass
+
+      print(smith_waterman("TCAGCTAG", "GGAGCTCC"))
+    solution: |
+      import numpy as np
+
+      def smith_waterman(x, y, match=1, mismatch=-1, gap=-2):
+          m, n = len(x), len(y)
+          H = np.zeros((m + 1, n + 1), dtype=int)
+          for i in range(1, m + 1):
+              for j in range(1, n + 1):
+                  s = match if x[i - 1] == y[j - 1] else mismatch
+                  H[i, j] = max(0, H[i - 1, j - 1] + s, H[i - 1, j] + gap, H[i, j - 1] + gap)
+          return int(H.max())
+
+      print(smith_waterman("TCAGCTAG", "GGAGCTCC"))
+    test: |
+      import numpy as np
+
+      def _global(x, y, ma, mi, g):
+          F = np.zeros((len(x) + 1, len(y) + 1), dtype=int)
+          F[:, 0] = np.arange(len(x) + 1) * g
+          F[0, :] = np.arange(len(y) + 1) * g
+          for i in range(1, len(x) + 1):
+              for j in range(1, len(y) + 1):
+                  s = ma if x[i - 1] == y[j - 1] else mi
+                  F[i, j] = max(F[i - 1, j - 1] + s, F[i - 1, j] + g, F[i, j - 1] + g)
+          return F[-1, -1]
+
+      def _brute_local(x, y, ma, mi, g):
+          best = 0
+          for a in range(len(x)):
+              for b in range(a + 1, len(x) + 1):
+                  for c in range(len(y)):
+                      for d in range(c + 1, len(y) + 1):
+                          best = max(best, _global(x[a:b], y[c:d], ma, mi, g))
+          return best
+
+      assert smith_waterman("TCAGCTAG", "GGAGCTCC") == 4, "the shared core AGCT should score 4"
+      assert smith_waterman("AAAA", "TTTT") == 0, "no similarity at all should give 0, never a negative score"
+      rng = np.random.default_rng(0)
+      for _ in range(5):
+          x = "".join(rng.choice(list("ACGT"), 6))
+          y = "".join(rng.choice(list("ACGT"), 5))
+          assert smith_waterman(x, y, 2, -1, -2) == _brute_local(x, y, 2, -1, -2), f"wrong local score for {x}, {y}"
+---
+
+## The big picture
+
+Two genes that descend from a common ancestor drift apart by **substitutions** (one letter changes into another) and **insertions or deletions** (indels). To see how related they are, you line them up so that letters with a shared origin sit in the same column, inserting gaps where one sequence gained or lost letters. That is an **alignment**, and choosing the best one is an optimization problem over an astronomically large set: two sequences of length 100 have more than $10^{75}$ possible alignments.
+
+**Dynamic programming** makes this easy. The best alignment of two prefixes can only end in three ways (a pair of letters, or a letter against a gap on either side), so you can fill a table of best prefix scores cell by cell and read off the answer in $O(mn)$ time. The scores themselves are not arbitrary either: a good substitution score is a **log-odds ratio** comparing "related" to "random", and that probabilistic reading is what lets BLAST attach an **E-value** to every hit.
+
+## Recap
+
+### Scoring an alignment
+
+An alignment of $x = x_1 \dots x_m$ and $y = y_1 \dots y_n$ writes both sequences in rows of equal length with gap symbols `-` inserted, never putting two gaps in the same column. Its score is a sum over columns: $s(a,b)$ for a column with letters $a$ and $b$, and a **gap penalty** for each gap. With a **linear** penalty every gap symbol scores $g$ (a negative number, e.g. $g = -2$).
+
+### Global alignment: Needleman–Wunsch
+
+Let $F(i,j)$ be the best score for aligning the prefixes $x_1 \dots x_i$ and $y_1 \dots y_j$. The last column of that alignment is either $x_i$ over $y_j$, $x_i$ over a gap, or a gap over $y_j$, and whatever comes before it must itself be optimal.
+
+<KeyIdea title="The alignment recurrence">
+
+$$
+F(i,j) = \max \begin{cases} F(i-1,\,j-1) + s(x_i, y_j) & \text{align } x_i \text{ with } y_j \\ F(i-1,\,j) + g & x_i \text{ against a gap} \\ F(i,\,j-1) + g & y_j \text{ against a gap} \end{cases}
+$$
+
+with $F(0,0) = 0$, $F(i,0) = ig$ and $F(0,j) = jg$. The global score is $F(m,n)$. Filling the $(m+1) \times (n+1)$ table costs $O(mn)$ time.
+</KeyIdea>
+
+**Traceback.** Record which of the three cases won in each cell (or recompute it), then walk back from $(m,n)$ to $(0,0)$: a diagonal step emits a letter pair, an up step $x_i$ over a gap, a left step a gap over $y_j$. Ties mean several optimal alignments.
+
+### Local alignment: Smith–Waterman
+
+Often only part of two sequences is related, such as one shared domain in two otherwise different proteins. Local alignment finds the best-scoring pair of **substrings**:
+
+$$
+H(i,j) = \max\{\,0,\ H(i-1,j-1) + s(x_i,y_j),\ H(i-1,j) + g,\ H(i,j-1) + g\,\}, \qquad H(i,0) = H(0,j) = 0 .
+$$
+
+The $0$ means "a bad prefix is never worth keeping: start over here". The answer is the **largest** cell anywhere, and traceback runs from that cell until it reaches a $0$.
+
+Try both recurrences on your own sequences: fill the table cell by cell, then watch the traceback.
+
+<Demo name="alignment-dp" />
+
+### Affine gaps: Gotoh
+
+One indel event usually removes or inserts several letters at once, so a length-$k$ gap should cost less than $k$ separate gaps. The **affine** penalty charges
+
+$$
+\gamma(k) = -\big(d + (k-1)e\big), \qquad d > e > 0
+$$
+
+(opening cost $d$, extension cost $e$). A single table can no longer tell whether a gap is being opened or extended, so Gotoh's algorithm keeps three tables: $M(i,j)$ for alignments ending in a letter pair, $I_x(i,j)$ for those ending with $x_i$ over a gap and $I_y(i,j)$ for those ending with a gap over $y_j$:
+
+$$
+\begin{aligned}
+M(i,j) &= s(x_i,y_j) + \max\{M(i-1,j-1),\ I_x(i-1,j-1),\ I_y(i-1,j-1)\},\\
+I_x(i,j) &= \max\{M(i-1,j) - d,\ I_x(i-1,j) - e\},\\
+I_y(i,j) &= \max\{M(i,j-1) - d,\ I_y(i,j-1) - e\}.
+\end{aligned}
+$$
+
+Still $O(mn)$ time, just three times the constant.
+
+### Substitution matrices are log-odds scores
+
+Compare two hypotheses for an aligned pair of letters $(a,b)$: **related** (they descend from a common ancestor), with pair frequency $p_{ab}$, versus **random** (drawn independently), with frequency $q_a q_b$. The natural score is the log of the likelihood ratio:
+
+<KeyIdea title="Scores are log-odds">
+
+$$
+s(a,b) = \log \frac{p_{ab}}{q_a\, q_b} .
+$$
+
+Summing column scores multiplies the ratios, so the alignment score is the log-likelihood ratio of "related" versus "random" for the whole alignment, assuming independent columns.
+</KeyIdea>
+
+- **PAM** matrices start from substitutions between very close relatives (PAM1: about 1% of positions changed) and extrapolate to larger distances by matrix powers, $\text{PAM}k \approx (\text{PAM1})^k$. Larger numbers mean *more* distant relatives.
+- **BLOSUM** matrices count pairs directly in conserved blocks of distantly related proteins; for BLOSUM62, sequences more than 62% identical are clustered so that near-duplicates do not dominate the counts. Smaller numbers mean *more* distant relatives. Entries are in half-bits: $s = \operatorname{round}(2\log_2(p_{ab}/(q_a q_b)))$.
+
+### BLAST: seed, extend, evaluate
+
+Running Smith–Waterman against a database of billions of letters is slow, so **BLAST** uses a heuristic. It (1) lists short words of the query (length 3 for proteins by default) and all similar words that score at least a threshold $T$ against them, (2) finds exact occurrences of those words in the database (**seeds**), and (3) extends each seed in both directions, keeping extensions that score well. It can miss alignments that contain no seed, but it is orders of magnitude faster.
+
+For local alignments of random sequences, the number of distinct hits scoring at least $S$ is approximately Poisson with mean
+
+$$
+E = K\, m\, n\, e^{-\lambda S},
+$$
+
+where $m$ and $n$ are the query and database lengths and $\lambda, K$ depend on the scoring system and letter frequencies. The probability of at least one such hit is $P = 1 - e^{-E}$, which is about $E$ when $E$ is small. The **bit score** $S' = (\lambda S - \ln K)/\ln 2$ rescales $S$ so that $E = mn\, 2^{-S'}$.
+
+**Facts worth memorizing**
+
+| Fact | Formula |
+|---|---|
+| Global (NW) | answer $F(m,n)$; borders $ig$ and $jg$ |
+| Local (SW) | add $0$ to the max; answer $\max_{i,j} H(i,j)$ |
+| Cost | $O(mn)$ time; score in $O(\min(m,n))$ memory |
+| Affine gap of length $k$ | $d + (k-1)e$, three DP tables |
+| Log-odds score | $s(a,b) = \log \frac{p_{ab}}{q_a q_b}$ |
+| E-value | $E = K m n e^{-\lambda S} = mn\, 2^{-S'}$ |
+| One extra bit | halves $E$ |
+
+<Pitfall title="Gap conventions differ between tools">
+Some texts write a length-$k$ gap as $d + (k-1)e$; BLAST and many others write it as $a + bk$ ("gap existence 11, extension 1" means a length-3 gap costs $11 + 3 = 14$). Signs differ too: some tools subtract positive penalties, others add negative scores. The algorithm is the same; the numbers are not interchangeable.
+</Pitfall>
+
+<Pitfall title="A small E-value is not a percent identity">
+The E-value depends on the length of the alignment and on the size of the database you searched. A short, perfect 15-letter match can have a worse E-value than a long alignment at 30% identity, and the same hit gets a different E-value against a different database. Report it together with the database and its version.
+</Pitfall>
+
+## Worked examples
+
+<Example title="Filling a global alignment table">
+Align $x = $ `GATCA` with $y = $ `GACA` using match $+1$, mismatch $-1$ and gap $g = -2$. Rows are letters of $x$, columns are letters of $y$:
+
+| | – | G | A | C | A |
+|---|---|---|---|---|---|
+| **–** | 0 | −2 | −4 | −6 | −8 |
+| **G** | −2 | 1 | −1 | −3 | −5 |
+| **A** | −4 | −1 | 2 | 0 | −2 |
+| **T** | −6 | −3 | 0 | 1 | −1 |
+| **C** | −8 | −5 | −2 | 1 | 0 |
+| **A** | −10 | −7 | −4 | −1 | 2 |
+
+One cell in detail, row T and column A, i.e. $F(3,2)$:
+
+$$
+F(3,2) = \max\{F(2,1) + s(T,A),\ F(2,2) + g,\ F(3,1) + g\} = \max\{-1 - 1,\ 2 - 2,\ -3 - 2\} = 0,
+$$
+
+and the winner is the step down from $F(2,2)$, so T sits over a gap.
+
+**Traceback** from $F(5,4) = 2$: diagonal (A/A) to $F(4,3) = 1$, diagonal (C/C) to $F(3,2) = 0$, up (T over a gap) to $F(2,2) = 2$, then two diagonals (A/A, G/G) to $F(0,0)$. Reading forwards:
+
+```
+GATCA
+GA-CA
+```
+
+Four matches and one gap: $4 - 2 = 2$. ✓
+</Example>
+
+<Example title="Local beats global when only a core is shared">
+Take $x = $ `TCAGCTAG` and $y = $ `GGAGCTCC` with the same scores. The best gapless global alignment pairs the sequences letter by letter: the middle `AGCT` matches ($+4$) but the four flanking columns are mismatches ($-4$), so the global score is $0$, and the DP confirms nothing better exists.
+
+In the Smith–Waterman table the flanks are cut off by the zero floor. Along the diagonal through the shared core the cells read
+
+$$
+H(2,2) = 0,\quad H(3,3) = 1,\quad H(4,4) = 2,\quad H(5,5) = 3,\quad H(6,6) = 4,
+$$
+
+and $4$ is the largest entry in the whole table. Tracing back from $(6,6)$ until the $0$ at $(2,2)$ gives the local alignment `AGCT` over `AGCT` with score $4$. The global alignment was dragged down by unrelated ends; the local one reports just the region that is actually similar.
+</Example>
+
+<Example title="A log-odds score and an E-value">
+**Score.** Suppose tryptophan (W), a rare amino acid, has background frequency $q_W = 0.013$, and in trusted alignments of related proteins the pair W/W makes up a fraction $p_{WW} = 0.0065$ of aligned pairs (illustrative round numbers). By chance you would expect $q_W^2 = 0.000169$, so
+
+$$
+\frac{p_{WW}}{q_W^2} \approx 38.5, \qquad \log_2 38.5 \approx 5.27 \text{ bits} = 10.5 \text{ half-bits}.
+$$
+
+Rare letters that are conserved earn big scores; BLOSUM62's W/W entry is in fact $11$.
+
+**Significance.** BLAST reports $\lambda \approx 0.267$ and $K \approx 0.041$ for BLOSUM62 with gap costs 11/1. For a 300-residue query against a database of $5 \times 10^8$ residues, a raw score of $S = 100$ gives
+
+$$
+E = 0.041 \times 300 \times 5 \times 10^8 \times e^{-26.7} \approx 0.016, \qquad S' = \frac{26.7 - \ln 0.041}{\ln 2} \approx 43.1 \text{ bits}.
+$$
+
+A score of $80$ would give $E \approx 3.3$: you would expect about three such hits from pure chance. (Real BLAST output is slightly different because it shortens $m$ and $n$ to correct for edge effects.)
+</Example>
+
+## Where it shows up in BioAI
+
+<MLConnection title="Where this shows up in BioAI">
+- **Homology search as a data pipeline.** BLAST, the profile-based JackHMMER and HHblits, and the much faster MMseqs2 and DIAMOND are how new sequences get annotated and how training sets get built. They are seed-and-extend or profile versions of the alignment DP in this lesson.
+- **MSAs as input to structure prediction.** AlphaFold2 starts by building multiple sequence alignments of the query against large sequence databases (with JackHMMER and HHblits), and its network reads co-evolution signals from those alignments; ColabFold replaced that search with MMseqs2 to make it much faster. Single-sequence models such as ESMFold, built on the ESM-2 protein language model, skip the alignment step entirely.
+- **Honest train/test splits.** If a test protein is 90% identical to a training protein, a model can score well by memorizing. BioAI benchmarks therefore cluster sequences by alignment identity (with tools such as MMseqs2 or CD-HIT) and split by cluster, so that no test sequence has a close relative in training.
+- **Read mapping.** Aligners such as BWA and minimap2 place millions of short or long sequencing reads on a reference genome with the same seed, chain and extend strategy, using banded DP so that only cells near the diagonal are filled.
+- **Structure and learned alignment.** Foldseek encodes protein 3D structures as sequences over a 20-letter structural alphabet and aligns them with Smith–Waterman-style DP, which makes structure search almost as fast as sequence search. Replacing the max in the recurrence by a smooth log-sum-exp makes the whole DP differentiable (as in soft-DTW for time series), so substitution scores can be learned end to end inside a neural network.
+</MLConnection>
+
+## Going deeper
+
+<DeepDive title="Why the recurrence is correct (optimal substructure)">
+Take an optimal alignment $\mathcal A$ of $x_{1..i}$ and $y_{1..j}$ and look at its last column. It is one of three kinds: $(x_i, y_j)$, $(x_i, -)$ or $(-, y_j)$. Remove it. What remains is an alignment of the shorter prefixes, say $x_{1..i-1}$ and $y_{1..j-1}$ in the first case.
+
+That remainder must be **optimal** for its own prefixes. If some other alignment of $x_{1..i-1}$ and $y_{1..j-1}$ scored higher, gluing the column $(x_i, y_j)$ back onto it would beat $\mathcal A$, a contradiction. So $\operatorname{score}(\mathcal A) = F(i-1,j-1) + s(x_i,y_j)$ in the first case, and similarly for the other two. Since $\mathcal A$ is one of the three kinds and each kind is achievable, the optimum is the max of the three options. This only works because the score is a **sum over columns**; a score that depended on the whole alignment at once (say, a penalty on the total number of gaps squared) would break the decomposition.
+
+Counting the work: each of the $(m+1)(n+1)$ cells looks at three neighbours, so the time is $O(mn)$. Filling row $i$ needs only row $i-1$, so the score alone takes $O(n)$ memory.
+</DeepDive>
+
+<DeepDive title="What a scoring matrix secretly assumes">
+Any scoring matrix with a negative expected score $\sum_{a,b} q_a q_b\, s(a,b)$ and at least one positive entry has a unique $\lambda > 0$ solving
+
+$$
+\sum_{a,b} q_a\, q_b\, e^{\lambda s(a,b)} = 1 .
+$$
+
+The numbers $p_{ab} = q_a q_b e^{\lambda s(a,b)}$ are then nonnegative and sum to $1$, and $s(a,b) = \frac{1}{\lambda} \log \frac{p_{ab}}{q_a q_b}$. So **every** such matrix is a log-odds matrix for some implied target frequencies $p_{ab}$, with $\lambda$ the unit conversion; Karlin and Altschul showed that these are the pair frequencies you will see in high-scoring local alignments.
+
+Example: DNA with uniform $q = 1/4$, match $+1$ and mismatch $-1$. The equation is $\tfrac14 e^{\lambda} + \tfrac34 e^{-\lambda} = 1$. With $u = e^\lambda$ this is $u^2 - 4u + 3 = 0$, so $u = 3$ and $\lambda = \ln 3 \approx 1.099$. The implied fraction of identical columns is $4 \cdot \tfrac1{16} \cdot 3 = 0.75$: the $+1/-1$ scheme is tuned to find alignments that are about 75% identical. The same calculation gives about 95% for $+1/-2$ and about 99% for $+1/-3$, which is why near-identical searches use the harsher mismatch scores.
+</DeepDive>
+
+<DeepDive title="Why E-values have that exponential form">
+The best local score between two random sequences is a **maximum** over many roughly independent stretches. For a random walk with negative drift, the chance that one excursion climbs to height at least $S$ decays geometrically, like $C e^{-\lambda S}$. There are about $mn$ places where an alignment can start, so the expected number of excursions reaching $S$ is about $K m n e^{-\lambda S}$, and when such events are rare and nearly independent, their count is approximately Poisson.
+
+The maximum $S_{\max}$ then satisfies $P(S_{\max} \lt S) \approx \exp(-K m n e^{-\lambda S})$, a **Gumbel** (extreme value) distribution, rather than the normal distribution you might expect from a sum. Karlin and Altschul proved this for ungapped alignments; for gapped alignments no closed-form proof is known, and $\lambda$ and $K$ are estimated by aligning large numbers of random sequences, which is where BLAST's tabulated values come from.
+</DeepDive>
+
+## Practice problems
+
+<Problem level="warm-up">
+In a Needleman–Wunsch table with match $+1$, mismatch $-1$ and gap $-2$, the cell $F(i,j)$ has diagonal neighbour $F(i-1,j-1) = 3$, upper neighbour $F(i-1,j) = 4$ and left neighbour $F(i,j-1) = 1$, and $x_i \neq y_j$. What is $F(i,j)$, and which move wins?
+
+<Hint>Compute all three candidates.</Hint>
+<Solution>
+The candidates are $3 - 1 = 2$ (diagonal, mismatch), $4 - 2 = 2$ (up) and $1 - 2 = -1$ (left). So $F(i,j) = 2$, with a **tie** between the diagonal and the up move. Both lead to optimal alignments, and a traceback can take either.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Align `ACCGT` with `ACGT` globally (match $+1$, mismatch $-1$, gap $-2$). What is the optimal score, and how many optimal alignments are there?
+
+<Hint>One `C` of the first sequence has no partner. Which one?</Hint>
+<Solution>
+The score is $2$: four matches and one gap, $4 - 2 = 2$. There are **two** optimal alignments, because either `C` can sit over the gap:
+
+```
+ACCGT      ACCGT
+A-CGT      AC-GT
+```
+
+The DP table shows this as a tie in the traceback. Repeated letters next to a gap are the classic source of equally good alignments, and tools break such ties by a fixed rule (for example, preferring gaps on the left).
+</Solution>
+</Problem>
+
+<Problem level="standard">
+With affine penalties $d = 5$ and $e = 1$, compare the cost of one gap of length 3 with three separate gaps of length 1. What would a linear penalty of $2$ per gap symbol say about the same choice?
+
+<Solution>
+Affine: one gap of length 3 costs $5 + 2 \cdot 1 = 7$; three separate gaps cost $3 \cdot 5 = 15$. Linear: both cost $3 \cdot 2 = 6$, so the linear model is indifferent and will happily scatter gaps. Biologically one indel event of three letters is far more likely than three independent one-letter events, which is exactly what the affine penalty encodes.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Your protein search uses $\lambda = 0.267$ and $K = 0.041$, a 200-residue query and a database of $10^9$ residues. (a) What raw score $S$ is needed for $E = 0.001$? (b) What is $E$ for a hit with $S = 70$?
+
+<Hint>Solve $E = Kmn e^{-\lambda S}$ for $S$: $S = \frac{1}{\lambda}\ln\frac{Kmn}{E}$.</Hint>
+<Solution>
+(a) $Kmn = 0.041 \times 200 \times 10^9 = 8.2 \times 10^9$, so $S = \ln(8.2 \times 10^{12}) / 0.267 \approx 29.74 / 0.267 \approx 111.4$. You need a raw score of about $112$.
+
+(b) $E = 8.2 \times 10^9 \times e^{-0.267 \times 70} = 8.2 \times 10^9 \times e^{-18.69} \approx 63$. About 63 hits that good are expected by chance, so $S = 70$ means nothing in this database.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Show that the edit (Levenshtein) distance between two strings is minus the optimal global alignment score for match $0$, mismatch $-1$ and gap $-1$. Use it to find the edit distance between `kitten` and `sitting`.
+
+<Solution>
+An edit script that turns $x$ into $y$ with substitutions, insertions and deletions corresponds to an alignment: a substitution is a mismatched column, a deletion is a letter of $x$ over a gap, an insertion is a gap over a letter of $y$, and unchanged letters are matched columns. Under these scores every edit costs exactly $1$ and matches cost nothing, so the alignment score is minus the number of edits, and maximizing the score minimizes the number of edits.
+
+For `kitten` and `sitting`: k→s, e→i, and insert g. That is 3 edits, and the DP gives the score $-3$, so no shorter script exists. The distance is $3$.
+</Solution>
+</Problem>
+
+<Problem level="challenge">
+An alignment of $x$ (length $m$) and $y$ (length $n$) is a path in the DP grid from $(0,0)$ to $(m,n)$ using steps $(1,1)$, $(1,0)$ and $(0,1)$. Let $D(m,n)$ count these paths. (a) Write a recurrence for $D$. (b) Compute $D(3,3)$. (c) It is known that $D(n,n)$ grows like $(3 + 2\sqrt2)^n \approx 5.83^n$ up to a polynomial factor. Use this to explain why "enumerate every alignment" is hopeless for $n = 100$, while the DP needs only about $10^4$ cell updates.
+
+<Hint>The last step of a path is one of the three moves. Paths along the border can only go straight.</Hint>
+<Solution>
+(a) Splitting by the last step, $D(m,n) = D(m-1,n) + D(m,n-1) + D(m-1,n-1)$, with $D(m,0) = D(0,n) = 1$. These are the **Delannoy numbers**. Notice that this is itself a dynamic program, with the same shape as the alignment table, only with sums instead of maxes.
+
+(b) Row by row: $D(1,1) = 3$, $D(1,2) = D(2,1) = 5$, $D(2,2) = 5 + 5 + 3 = 13$, $D(1,3) = 7$, $D(2,3) = 13 + 7 + 5 = 25$, and $D(3,3) = 25 + 25 + 13 = 63$.
+
+(c) $D(100,100) \approx 2 \times 10^{75}$, far beyond any computer. The DP never lists alignments; it shares the work, because every alignment through cell $(i,j)$ reuses the same best prefix score $F(i,j)$. That cuts $10^{75}$ candidates down to $101 \times 101 \approx 10^4$ cells with three comparisons each.
+</Solution>
+</Problem>
+
+<Problem level="challenge">
+For DNA with uniform background frequencies, match $+1$ and mismatch $-1$: (a) compute the expected score of a random column, (b) find $\lambda$ from $\sum_{a,b} q_a q_b e^{\lambda s(a,b)} = 1$, and (c) find the implied fraction of identities $p_{\text{match}}$ in high-scoring alignments.
+
+<Hint>A random column is a match with probability $1/4$.</Hint>
+<Solution>
+(a) $\tfrac14 (+1) + \tfrac34 (-1) = -\tfrac12$. It is negative, so local alignment is well behaved.
+
+(b) $\tfrac14 e^{\lambda} + \tfrac34 e^{-\lambda} = 1$. Multiply by $4u$ with $u = e^\lambda$: $u^2 - 4u + 3 = 0$, so $u = 1$ (the trivial root $\lambda = 0$) or $u = 3$. Hence $\lambda = \ln 3 \approx 1.099$.
+
+(c) $p_{\text{match}} = \sum_a q_a^2 e^{\lambda} = 4 \cdot \tfrac1{16} \cdot 3 = 0.75$. The scheme is "optimal" for alignments that are about 75% identical, and the score of a column is $\frac1\lambda\log\frac{p_{ab}}{q_aq_b}$: $\log_3 \frac{0.75/4}{1/16} = \log_3 3 = 1$ for a match and $\log_3 \frac{0.25/12}{1/16} = \log_3 \tfrac13 = -1$ for a mismatch. ✓
+</Solution>
+</Problem>

@@ -1,0 +1,297 @@
+<div class="demo" data-demo="kabsch-rmsd">
+  <div class="demo-title">🧬 Superposition and RMSD</div>
+  <div class="muted small">A 12-atom Cα helix (blue) and a copy of it that was rotated, translated and jiggled (orange). Drag the picture to turn the camera. Press Align to centre both and apply the Kabsch rotation, computed here from a 3 × 3 SVD with the reflection fix. The dashed line is the signed torsion of four consecutive atoms.</div>
+  <canvas></canvas>
+  <div class="controls">
+    <label>Noise = <span data-o="noise"></span> Å<input type="range" min="0" max="1.2" step="0.05" value="0.35" data-noise /></label>
+    <label>Torsion atoms i … i+3, i = <span data-o="tor"></span><input type="range" min="1" max="9" step="1" value="4" data-tor /></label>
+    <label><span class="lbl">Action</span><span class="row">
+      <button type="button" class="btn small" data-align>Align (Kabsch)</button>
+      <button type="button" class="btn small" data-reset>Reset</button>
+      <button type="button" class="btn small" data-mirror>Mirror the copy</button>
+    </span></label>
+  </div>
+  <div class="readout" data-readout></div>
+</div>
+<style>
+  .demo[data-demo='kabsch-rmsd'] .lbl { color: var(--muted); }
+</style>
+<script>
+  import { setupCanvas, css, onResize } from '../../scripts/canvas';
+  type V3 = [number, number, number];
+  type M3 = number[][];
+
+  const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+  const add = (a: V3, b: V3): V3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+  const scale = (a: V3, s: number): V3 => [a[0] * s, a[1] * s, a[2] * s];
+  const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const norm = (a: V3) => Math.sqrt(dot(a, a));
+  const apply = (M: M3, v: V3): V3 => [
+    M[0][0] * v[0] + M[0][1] * v[1] + M[0][2] * v[2],
+    M[1][0] * v[0] + M[1][1] * v[1] + M[1][2] * v[2],
+    M[2][0] * v[0] + M[2][1] * v[1] + M[2][2] * v[2],
+  ];
+  const mul = (A: M3, B: M3): M3 => [0, 1, 2].map((i) => [0, 1, 2].map((j) => A[i][0] * B[0][j] + A[i][1] * B[1][j] + A[i][2] * B[2][j]));
+  const transpose = (A: M3): M3 => [0, 1, 2].map((i) => [0, 1, 2].map((j) => A[j][i]));
+  const det3 = (A: M3) =>
+    A[0][0] * (A[1][1] * A[2][2] - A[1][2] * A[2][1]) -
+    A[0][1] * (A[1][0] * A[2][2] - A[1][2] * A[2][0]) +
+    A[0][2] * (A[1][0] * A[2][1] - A[1][1] * A[2][0]);
+
+  /** Eigen-decomposition of a symmetric 3x3 by cyclic Jacobi rotations. */
+  function jacobi(Ain: M3) {
+    const A = Ain.map((r) => r.slice());
+    let V: M3 = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+    for (let sweep = 0; sweep < 24; sweep++) {
+      let off = 0;
+      for (let p = 0; p < 3; p++) for (let qq = p + 1; qq < 3; qq++) off += A[p][qq] * A[p][qq];
+      if (off < 1e-24) break;
+      for (const [p, qq] of [[0, 1], [0, 2], [1, 2]] as [number, number][]) {
+        if (Math.abs(A[p][qq]) < 1e-18) continue;
+        const theta = (A[qq][qq] - A[p][p]) / (2 * A[p][qq]);
+        const t = Math.sign(theta || 1) / (Math.abs(theta) + Math.sqrt(theta * theta + 1));
+        const cth = 1 / Math.sqrt(t * t + 1), sth = t * cth;
+        for (let i = 0; i < 3; i++) {
+          const aip = A[i][p], aiq = A[i][qq];
+          A[i][p] = cth * aip - sth * aiq;
+          A[i][qq] = sth * aip + cth * aiq;
+        }
+        for (let i = 0; i < 3; i++) {
+          const api = A[p][i], aqi = A[qq][i];
+          A[p][i] = cth * api - sth * aqi;
+          A[qq][i] = sth * api + cth * aqi;
+        }
+        for (let i = 0; i < 3; i++) {
+          const vip = V[i][p], viq = V[i][qq];
+          V[i][p] = cth * vip - sth * viq;
+          V[i][qq] = sth * vip + cth * viq;
+        }
+      }
+    }
+    const vals = [A[0][0], A[1][1], A[2][2]];
+    const idx = [0, 1, 2].sort((a, b) => vals[b] - vals[a]);
+    return { vals: idx.map((i) => vals[i]), vecs: idx.map((i) => [V[0][i], V[1][i], V[2][i]] as V3) };
+  }
+
+  /** Kabsch: best proper rotation R with R x_i ≈ y_i for centred coordinates. */
+  function kabsch(X: V3[], Y: V3[]) {
+    const H: M3 = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
+    for (let n = 0; n < X.length; n++)
+      for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) H[i][j] += X[n][i] * Y[n][j];
+    const { vals, vecs } = jacobi(mul(transpose(H), H)); // H^T H = V S^2 V^T
+    const sig = vals.map((l) => Math.sqrt(Math.max(l, 0)));
+    const V = vecs;
+    const U: V3[] = [];
+    for (let i = 0; i < 3; i++) {
+      if (sig[i] > 1e-9) U.push(scale(apply(H, V[i]), 1 / sig[i]));
+      else U.push([0, 0, 0]);
+    }
+    if (sig[2] <= 1e-9) {
+      const u3 = cross(U[0], U[1]);
+      U[2] = norm(u3) > 1e-12 ? scale(u3, 1 / norm(u3)) : [0, 0, 1];
+    }
+    // R0 = V U^T  (columns of V times rows of U^T)
+    const Vm: M3 = [0, 1, 2].map((r) => [V[0][r], V[1][r], V[2][r]]);
+    const Um: M3 = [0, 1, 2].map((r) => [U[0][r], U[1][r], U[2][r]]);
+    const d = det3(mul(Vm, transpose(Um))) < 0 ? -1 : 1;
+    const Vd: M3 = [0, 1, 2].map((r) => [V[0][r], V[1][r], d * V[2][r]]);
+    const R = mul(Vd, transpose(Um));
+    return { R, sig, d };
+  }
+
+  function axisAngle(R: M3) {
+    const tr = R[0][0] + R[1][1] + R[2][2];
+    const ang = Math.acos(Math.max(-1, Math.min(1, (tr - 1) / 2)));
+    let ax: V3 = [R[2][1] - R[1][2], R[0][2] - R[2][0], R[1][0] - R[0][1]];
+    if (norm(ax) < 1e-8) {
+      // angle 0 or pi: take the eigenvector of R + I with the largest column norm
+      const S: M3 = [0, 1, 2].map((i) => [0, 1, 2].map((j) => R[i][j] + (i === j ? 1 : 0)));
+      let best = 0, bn = -1;
+      for (let j = 0; j < 3; j++) {
+        const n = norm([S[0][j], S[1][j], S[2][j]]);
+        if (n > bn) { bn = n; best = j; }
+      }
+      ax = bn > 1e-8 ? [S[0][best], S[1][best], S[2][best]] : [0, 0, 1];
+    }
+    return { axis: scale(ax, 1 / norm(ax)), ang };
+  }
+  function rotAbout(axis: V3, ang: number): M3 {
+    const [x, y, z] = axis, cth = Math.cos(ang), sth = Math.sin(ang), k = 1 - cth;
+    return [
+      [cth + x * x * k, x * y * k - z * sth, x * z * k + y * sth],
+      [y * x * k + z * sth, cth + y * y * k, y * z * k - x * sth],
+      [z * x * k - y * sth, z * y * k + x * sth, cth + z * z * k],
+    ];
+  }
+  function dihedral(p0: V3, p1: V3, p2: V3, p3: V3) {
+    const b1 = sub(p1, p0), b2 = sub(p2, p1), b3 = sub(p3, p2);
+    const n1 = cross(b1, b2), n2 = cross(b2, b3);
+    return (Math.atan2(norm(b2) * dot(b1, n2), dot(n1, n2)) * 180) / Math.PI;
+  }
+  const rmsd = (A: V3[], B: V3[]) => Math.sqrt(A.reduce((s, a, i) => s + dot(sub(a, B[i]), sub(a, B[i])), 0) / A.length);
+  const centroid = (A: V3[]): V3 => scale(A.reduce((s, a) => add(s, a), [0, 0, 0] as V3), 1 / A.length);
+
+  // ---- the reference backbone: an ideal right-handed alpha helix --------------
+  const NA = 12;
+  const REF: V3[] = Array.from({ length: NA }, (_, i) => {
+    const t = (i * 100 * Math.PI) / 180;
+    return [2.3 * Math.cos(t), 2.3 * Math.sin(t), 1.5 * i - 1.5 * (NA - 1) / 2];
+  });
+  function noiseVec(i: number): V3 {
+    // fixed pseudo-random jiggle, so the picture is reproducible
+    const f = (k: number) => Math.sin((i + 1) * 12.9898 + k * 78.233) * 43758.5453;
+    return [f(1) - Math.floor(f(1)) - 0.5, f(2) - Math.floor(f(2)) - 0.5, f(3) - Math.floor(f(3)) - 0.5].map((x) => x * 2) as V3;
+  }
+  const R_TRUE = mul(rotAbout([0.3, 0.8, 0.52], 1.15), rotAbout([1, 0, 0], 0.4));
+  const T_TRUE: V3 = [7, -3, 2];
+
+  for (const root of document.querySelectorAll<HTMLElement>('[data-demo="kabsch-rmsd"]')) {
+    const c = root.querySelector('canvas')!;
+    const q = <T extends Element>(s: string) => root.querySelector<T>(s)!;
+    const nIn = q<HTMLInputElement>('[data-noise]');
+    const tIn = q<HTMLInputElement>('[data-tor]');
+    let yaw = 0.4, pitch = 0.35;
+    let mirrored = false;
+    let anim = 0; // 0 = as given, 1 = fully aligned
+    let timer = 0;
+
+    function target(): V3[] {
+      const noise = Number(nIn.value);
+      return REF.map((p, i) => {
+        const base: V3 = mirrored ? [p[0], p[1], -p[2]] : p;
+        return add(add(apply(R_TRUE, base), T_TRUE), scale(noiseVec(i), noise));
+      });
+    }
+
+    function draw() {
+      const tor = Number(tIn.value);
+      q('[data-o="noise"]').textContent = Number(nIn.value).toFixed(2);
+      q('[data-o="tor"]').textContent = String(tor);
+
+      const Y = target();
+      const cX = centroid(REF), cY = centroid(Y);
+      const Xc = REF.map((p) => sub(p, cX));
+      const Yc = Y.map((p) => sub(p, cY));
+      const { R, sig, d } = kabsch(Xc, Yc);
+      const { axis, ang } = axisAngle(R);
+
+      // animation: first slide the centroid onto the target's, then rotate
+      const tMove = Math.min(1, anim * 2), tRot = Math.max(0, anim * 2 - 1);
+      const Rt = rotAbout(axis, ang * tRot);
+      const shown = REF.map((p) => {
+        const centred = sub(p, cX);
+        const rotated = apply(Rt, centred);
+        const blend: V3 = [0, 1, 2].map((k) => centred[k] * (1 - tRot) + rotated[k] * tRot) as V3;
+        const home = add(blend, cX);
+        const moved = add(blend, cY);
+        return [0, 1, 2].map((k) => home[k] * (1 - tMove) + moved[k] * tMove) as V3;
+      });
+
+      const before = rmsd(REF, Y);
+      const centredOnly = rmsd(Xc, Yc);
+      const after = rmsd(Xc.map((p) => apply(R, p)), Yc);
+
+      // ---- render ----
+      const narrow = (c.clientWidth || 600) < 520;
+      const { ctx, w, h } = setupCanvas(c, narrow ? 0.95 : 0.66);
+      ctx.clearRect(0, 0, w, h);
+      const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+      const cam = (p: V3) => {
+        const x = p[0] * cy + p[2] * sy;
+        const z = -p[0] * sy + p[2] * cy;
+        const y = p[1] * cp - z * sp;
+        const zz = p[1] * sp + z * cp;
+        return { x, y, z: zz };
+      };
+      // bounds from every configuration the animation can show, so the zoom never jumps
+      const aligned = REF.map((p) => add(apply(R, sub(p, cX)), cY));
+      const all = [...shown, ...Y, ...REF, ...aligned].map(cam);
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      for (const p of all) { minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x); minY = Math.min(minY, p.y); maxY = Math.max(maxY, p.y); }
+      const pad = 26;
+      const s = Math.min((w - 2 * pad) / Math.max(maxX - minX, 1e-6), (h - 2 * pad) / Math.max(maxY - minY, 1e-6));
+      const px = (p: { x: number; y: number }) => w / 2 + (p.x - (minX + maxX) / 2) * s;
+      const py = (p: { x: number; y: number }) => h / 2 - (p.y - (minY + maxY) / 2) * s;
+
+      type Item = { z: number; f: () => void };
+      const items: Item[] = [];
+      const chains: [V3[], string][] = [[shown, css('--accent')], [Y, css('--t-bio')]];
+      for (const [pts, col] of chains) {
+        const cp3 = pts.map(cam);
+        for (let i = 0; i < pts.length - 1; i++) {
+          const a = cp3[i], b = cp3[i + 1];
+          items.push({
+            z: (a.z + b.z) / 2 - 0.01,
+            f: () => {
+              ctx.strokeStyle = col; ctx.lineWidth = 3; ctx.globalAlpha = 0.9;
+              ctx.beginPath(); ctx.moveTo(px(a), py(a)); ctx.lineTo(px(b), py(b)); ctx.stroke(); ctx.globalAlpha = 1;
+            },
+          });
+        }
+        cp3.forEach((p, i) => items.push({
+          z: p.z,
+          f: () => {
+            ctx.fillStyle = col;
+            ctx.beginPath(); ctx.arc(px(p), py(p), 5.5, 0, 7); ctx.fill();
+            if (i === 0) {
+              ctx.fillStyle = css('--text'); ctx.font = '600 11px ui-sans-serif, system-ui';
+              ctx.fillText('N', px(p) + 8, py(p) - 7);
+            }
+          },
+        }));
+      }
+      // torsion highlight on the reference chain
+      const quad = [tor - 1, tor, tor + 1, tor + 2].map((i) => shown[i]);
+      const qc = quad.map(cam);
+      items.push({
+        z: Math.max(...qc.map((p) => p.z)) + 0.02,
+        f: () => {
+          ctx.strokeStyle = css('--bad'); ctx.lineWidth = 3; ctx.setLineDash([7, 5]);
+          ctx.beginPath(); qc.forEach((p, i) => (i ? ctx.lineTo(px(p), py(p)) : ctx.moveTo(px(p), py(p)))); ctx.stroke(); ctx.setLineDash([]);
+          ctx.lineWidth = 2.5;
+          for (const p of qc) { ctx.strokeStyle = css('--bad'); ctx.beginPath(); ctx.arc(px(p), py(p), 8, 0, 7); ctx.stroke(); }
+        },
+      });
+      items.sort((a, b) => a.z - b.z).forEach((it) => it.f());
+
+      ctx.font = '600 12px ui-sans-serif, system-ui';
+      ctx.fillStyle = css('--accent'); ctx.fillText('reference', 12, 20);
+      ctx.fillStyle = css('--t-bio'); ctx.fillText('target copy', 12, 38);
+
+      const w0 = dihedral(REF[tor - 1], REF[tor], REF[tor + 1], REF[tor + 2]);
+      q('[data-readout]').textContent =
+        `RMSD: raw ${before.toFixed(2)} Å → centred ${centredOnly.toFixed(2)} Å → after Kabsch ${after.toFixed(3)} Å   ·   singular values ${sig.map((x) => x.toFixed(1)).join(', ')}   ·   d = ${d > 0 ? '+1' : '−1'}, det R = ${det3(R).toFixed(3)}, rotation ${(ang * 180 / Math.PI).toFixed(1)}°   ·   torsion(${tor - 1}…${tor + 2}) = ${w0.toFixed(1)}°`;
+    }
+
+    function animate(to: number) {
+      cancelAnimationFrame(timer);
+      const from = anim, t0 = performance.now(), dur = 900;
+      const step = (now: number) => {
+        const u = Math.min(1, (now - t0) / dur);
+        anim = from + (to - from) * (u < 0.5 ? 2 * u * u : 1 - 2 * (1 - u) ** 2);
+        draw();
+        if (u < 1) timer = requestAnimationFrame(step);
+      };
+      timer = requestAnimationFrame(step);
+    }
+
+    q<HTMLButtonElement>('[data-align]').addEventListener('click', () => animate(1));
+    q<HTMLButtonElement>('[data-reset]').addEventListener('click', () => animate(0));
+    q<HTMLButtonElement>('[data-mirror]').addEventListener('click', () => { mirrored = !mirrored; anim = 0; draw(); });
+    [nIn, tIn].forEach((el) => el.addEventListener('input', draw));
+
+    let dragging = false, lx = 0, ly = 0;
+    c.addEventListener('pointerdown', (e) => { dragging = true; lx = e.clientX; ly = e.clientY; c.setPointerCapture(e.pointerId); });
+    c.addEventListener('pointermove', (e) => {
+      if (!dragging) return;
+      yaw += (e.clientX - lx) * 0.01;
+      pitch = Math.max(-1.4, Math.min(1.4, pitch + (e.clientY - ly) * 0.01));
+      lx = e.clientX; ly = e.clientY; draw();
+    });
+    const stop = () => (dragging = false);
+    c.addEventListener('pointerup', stop);
+    c.addEventListener('pointercancel', stop);
+    onResize(c, draw);
+  }
+</script>

@@ -244,6 +244,10 @@ In **self-attention** all three come from the same sequence $X \in \mathbb{R}^{n
 
 To forbid query $i$ from looking at key $j$, add $-\infty$ to score $(i, j)$ before the softmax; $e^{-\infty} = 0$, so that weight is exactly zero and the remaining weights renormalize. A **causal mask** blocks every $j > i$, so a language model's prediction at position $i$ can only use positions $1, \dots, i$. That is what lets a decoder be trained on all positions of a sequence in parallel without peeking at the answer. **Padding masks** do the same for padded positions in a batch.
 
+Play with one query below: rotate it toward a key, lower the temperature to sharpen the weights, and switch on the causal mask.
+
+<Demo name="attention-heatmap" />
+
 ### Multi-head attention
 
 One softmax produces one weighting per query, which can only focus on one "kind" of relationship. Multi-head attention runs $h$ attentions in parallel on different learned projections:

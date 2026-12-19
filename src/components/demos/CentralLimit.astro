@@ -1,0 +1,127 @@
+<div class="demo" data-demo="clt">
+  <div class="demo-title">🔔 The central limit theorem</div>
+  <div class="muted small">The top strip is the source distribution, which can be far from normal. One sample mean averages n draws from it, and the histogram shows 1,000 such means. As n grows, the histogram hugs the normal curve 𝒩(μ, σ²/n) more and more closely.</div>
+  <canvas></canvas>
+  <div class="controls">
+    <label>Source<select data-d>
+      <option value="exp">Exponential(1), skewed</option>
+      <option value="unif">Uniform(0, 1)</option>
+      <option value="bern">Bernoulli(0.2)</option>
+      <option value="bimodal">Bimodal: 0.7·𝒩(0, 0.4²) + 0.3·𝒩(3, 0.4²)</option>
+    </select></label>
+    <label><span>Sample size n = <span data-o="n"></span></span><input type="range" min="1" max="100" step="1" value="2" data-n /></label>
+    <label>Means<span class="row"><button type="button" class="btn small" data-draw>Draw 1,000 sample means</button></span></label>
+  </div>
+  <div class="readout" data-readout></div>
+</div>
+<script>
+  import { setupCanvas, view, css, onResize } from '../../scripts/canvas';
+  // one <div> per line; short items (separated by three spaces) never break inside
+  const keep = (t: string) => t.split('   ').map((s) => (s.length < 40 ? s.replace(/ /g, '\u00a0') : s)).join('   ');
+  const out = (root: HTMLElement, lines: string[]) => root.querySelector('[data-readout]')!.replaceChildren(...lines.filter(Boolean).map((t) => { const d = document.createElement('div'); d.style.whiteSpace = 'pre-wrap'; d.textContent = keep(t); return d; }));
+  // small seeded generator so every draw is reproducible
+  function mulberry32(a: number) { return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+  type Src = { name: string; mu: number; var: number; skew: number; sample: (r: () => number) => number; pdf: (x: number) => number; win: [number, number]; support: [number, number]; discrete?: boolean };
+  const gauss = (x: number, m: number, s: number) => Math.exp(-0.5 * ((x - m) / s) ** 2) / (s * Math.sqrt(2 * Math.PI));
+  const randn = (r: () => number) => { let u = 0; while (!u) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r()); };
+  // bimodal mixture moments
+  const BW = 0.7, BS = 0.4, BM = 0.3 * 3, BV = BS * BS + BW * 0.3 * 9;
+  const B3 = BW * ((0 - BM) ** 3 + 3 * (0 - BM) * BS * BS) + 0.3 * ((3 - BM) ** 3 + 3 * (3 - BM) * BS * BS);
+  const SRC: Record<string, Src> = {
+    exp: { name: 'Exponential(1)', mu: 1, var: 1, skew: 2, sample: (r) => -Math.log(1 - r()), pdf: (x) => (x < 0 ? 0 : Math.exp(-x)), win: [-0.3, 5], support: [0, Infinity] },
+    unif: { name: 'Uniform(0, 1)', mu: 0.5, var: 1 / 12, skew: 0, sample: (r) => r(), pdf: (x) => (x >= 0 && x <= 1 ? 1 : 0), win: [-0.3, 1.3], support: [0, 1] },
+    bern: { name: 'Bernoulli(0.2)', mu: 0.2, var: 0.16, skew: 0.6 / 0.4, sample: (r) => (r() < 0.2 ? 1 : 0), pdf: () => 0, win: [-0.3, 1.3], support: [0, 1], discrete: true },
+    bimodal: { name: 'Bimodal mixture', mu: BM, var: BV, skew: B3 / BV ** 1.5, sample: (r) => (r() < BW ? 0 : 3) + BS * randn(r), pdf: (x) => BW * gauss(x, 0, BS) + 0.3 * gauss(x, 3, BS), win: [-1.5, 4.5], support: [-Infinity, Infinity] },
+  };
+  const M = 1000;
+  for (const root of document.querySelectorAll<HTMLElement>('[data-demo="clt"]')) {
+    const c = root.querySelector('canvas')!;
+    const dSel = root.querySelector<HTMLSelectElement>('[data-d]')!;
+    const nIn = root.querySelector<HTMLInputElement>('[data-n]')!;
+    let seed = 7;
+    let means: Float64Array = new Float64Array(M), key = '';
+    function sampleMeans(S: Src, n: number) {
+      const r = mulberry32(seed * 7919 + n * 31 + dSel.selectedIndex);
+      for (let i = 0; i < M; i++) { let s = 0; for (let j = 0; j < n; j++) s += S.sample(r); means[i] = s / n; }
+    }
+    function draw() {
+      const S = SRC[dSel.value], n = Number(nIn.value);
+      root.querySelector('[data-o="n"]')!.textContent = String(n);
+      const k = `${dSel.value}|${n}|${seed}`;
+      if (k !== key) { sampleMeans(S, n); key = k; }
+      const narrow = (c.clientWidth || 600) < 500;
+      const { ctx, w, h } = setupCanvas(c, narrow ? 0.95 : 0.62);
+      ctx.clearRect(0, 0, w, h);
+      const text = css('--text'), muted = css('--muted');
+      // ---- source strip ----
+      const sh = Math.round(h * 0.26), gap = 14;
+      const vs = view(w, sh, S.win[0], S.win[1], 0, 1);
+      ctx.strokeStyle = css('--line'); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(0, sh - 1); ctx.lineTo(w, sh - 1); ctx.stroke();
+      const src = css('--t-next');
+      ctx.fillStyle = src; ctx.strokeStyle = src; ctx.lineWidth = 2;
+      if (S.discrete) {
+        const bwp = Math.max(8, w * 0.04);
+        for (const [x, p] of [[0, 0.8], [1, 0.2]]) { const y = (sh - 18) * p; ctx.globalAlpha = 0.6; ctx.fillRect(vs.X(x) - bwp / 2, sh - 1 - y, bwp, y); ctx.globalAlpha = 1; }
+      } else {
+        let pmax = 0; for (let i = 0; i <= 300; i++) pmax = Math.max(pmax, S.pdf(S.win[0] + ((S.win[1] - S.win[0]) * i) / 300));
+        ctx.beginPath(); ctx.moveTo(0, sh - 1);
+        for (let i = 0; i <= 600; i++) { const x = S.win[0] + ((S.win[1] - S.win[0]) * i) / 600; ctx.lineTo(vs.X(x), sh - 1 - ((sh - 18) * S.pdf(x)) / pmax); }
+        ctx.lineTo(w, sh - 1); ctx.globalAlpha = 0.22; ctx.fill(); ctx.globalAlpha = 1; ctx.stroke();
+      }
+      ctx.setLineDash([4, 4]); ctx.strokeStyle = text; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(vs.X(S.mu), 22); ctx.lineTo(vs.X(S.mu), sh - 1); ctx.stroke(); ctx.setLineDash([]);
+      ctx.font = `${narrow ? 11 : 12}px ui-sans-serif, system-ui`; ctx.fillStyle = muted; ctx.textAlign = 'right'; ctx.textBaseline = 'top';
+      ctx.fillText(`source: ${S.name}   μ = ${S.mu.toFixed(2)}, σ = ${Math.sqrt(S.var).toFixed(3)}`, w - 6, 4);
+      // ---- histogram of means ----
+      const y0 = sh + gap, hh = h - y0 - 20;
+      const sd = Math.sqrt(S.var / n);
+      let lo = Math.max(S.mu - 4.2 * sd, S.support[0]), hi = Math.min(S.mu + 4.2 * sd, S.support[1]);
+      const nb = narrow ? 30 : 44;
+      type Bin = { x0: number; x1: number; cnt: number };
+      const bins: Bin[] = [];
+      if (S.discrete) {
+        const m = Math.max(1, Math.round(((hi - lo) / nb) * n));
+        const kLo = Math.max(0, Math.floor(lo * n)), kHi = Math.min(n, Math.ceil(hi * n));
+        for (let kk = kLo; kk <= kHi; kk += m) bins.push({ x0: (kk - 0.5) / n, x1: (kk + m - 0.5) / n, cnt: 0 });
+        for (const v of means) { const kk = Math.round(v * n); const i = Math.floor((kk - kLo) / m); if (i >= 0 && i < bins.length) bins[i].cnt++; }
+        lo = bins[0].x0; hi = bins[bins.length - 1].x1;
+      } else {
+        const bw = (hi - lo) / nb;
+        for (let i = 0; i < nb; i++) bins.push({ x0: lo + i * bw, x1: lo + (i + 1) * bw, cnt: 0 });
+        for (const v of means) { const i = Math.floor((v - lo) / bw); if (i >= 0 && i < nb) bins[i].cnt++; }
+      }
+      const pad = (hi - lo) * 0.04;
+      const bwid = bins[0].x1 - bins[0].x0;
+      const peak = (M * bwid) / (sd * Math.sqrt(2 * Math.PI));
+      const ymax = Math.max(peak, ...bins.map((b) => b.cnt)) * 1.12;
+      const vh = view(w, hh, lo - pad, hi + pad, 0, ymax);
+      const Y = (y: number) => y0 + vh.Y(y);
+      ctx.fillStyle = css('--t-core'); ctx.globalAlpha = 0.55;
+      for (const b of bins) { const xa = vh.X(b.x0), xb = vh.X(b.x1); ctx.fillRect(xa + 0.5, Y(b.cnt), Math.max(1, xb - xa - 1), Y(0) - Y(b.cnt)); }
+      ctx.globalAlpha = 1;
+      // normal overlay, scaled to expected counts per bin
+      ctx.strokeStyle = css('--bad'); ctx.lineWidth = 2.5; ctx.beginPath();
+      for (let i = 0; i <= 400; i++) { const x = lo - pad + ((hi - lo + 2 * pad) * i) / 400; const yv = M * bwid * gauss(x, S.mu, sd); i ? ctx.lineTo(vh.X(x), Y(yv)) : ctx.moveTo(vh.X(x), Y(yv)); }
+      ctx.stroke();
+      // baseline and ticks
+      ctx.strokeStyle = muted; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(0, Y(0)); ctx.lineTo(w, Y(0)); ctx.stroke();
+      ctx.fillStyle = muted; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+      for (const t of [-2, -1, 0, 1, 2]) { const x = S.mu + t * sd; if (x < lo - pad || x > hi + pad) continue; ctx.fillText(t === 0 ? 'μ' : narrow ? `${t > 0 ? '+' : '−'}${Math.abs(t)}` : `μ${t > 0 ? '+' : '−'}${Math.abs(t) === 1 ? '' : Math.abs(t)}σ/√n`, vh.X(x), Y(0) + 4); ctx.beginPath(); ctx.moveTo(vh.X(x), Y(0)); ctx.lineTo(vh.X(x), Y(0) + 3); ctx.stroke(); }
+      if (narrow) { ctx.textAlign = 'right'; ctx.fillText('ticks: μ ± k·σ/√n', w - 6, y0); }
+      ctx.textAlign = 'left'; ctx.fillStyle = text;
+      ctx.fillText(`1,000 means of n = ${n}`, 6, y0); ctx.fillStyle = css('--bad'); ctx.fillText(`𝒩(μ, σ²/n)`, 6, y0 + 16);
+      // empirical stats
+      let s1 = 0; for (const v of means) s1 += v; const em = s1 / M;
+      let s2 = 0, s3 = 0; for (const v of means) { s2 += (v - em) ** 2; s3 += (v - em) ** 3; }
+      const esd = Math.sqrt(s2 / (M - 1)), eskew = s3 / M / (s2 / M) ** 1.5;
+      out(root, [
+        `mean of the means: ${em.toFixed(4)} (theory μ = ${S.mu.toFixed(4)})`,
+        `sd of the means: ${esd.toFixed(4)} (theory σ/√n = ${sd.toFixed(4)})`,
+        `skewness: ${isFinite(eskew) ? eskew.toFixed(2) : '—'} (theory γ/√n = ${(S.skew / Math.sqrt(n)).toFixed(2)}, 0 for a normal)`,
+      ]);
+    }
+    dSel.addEventListener('change', draw);
+    nIn.addEventListener('input', draw);
+    root.querySelector('[data-draw]')!.addEventListener('click', () => { seed++; draw(); });
+    onResize(c, draw);
+  }
+</script>

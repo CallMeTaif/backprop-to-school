@@ -1,0 +1,103 @@
+<div class="demo" data-demo="gaussian-ellipse">
+  <div class="demo-title">🥚 The covariance ellipse</div>
+  <div class="muted small">Set the two standard deviations and the correlation ρ of a zero-mean 2D Gaussian. The ellipses are its 1σ and 2σ contours, and their axes are the eigenvectors of Σ. Turn on the slice to see the conditional distribution of y at x = x₀.</div>
+  <canvas></canvas>
+  <div class="controls">
+    <label><span>σx = <span data-o="sx"></span></span><input type="range" min="0.3" max="2" step="0.05" value="1.5" data-k="sx" /></label>
+    <label><span>σy = <span data-o="sy"></span></span><input type="range" min="0.3" max="2" step="0.05" value="1" data-k="sy" /></label>
+    <label><span>ρ = <span data-o="rho"></span></span><input type="range" min="-0.95" max="0.95" step="0.01" value="0.6" data-k="rho" /></label>
+    <label><span><input type="checkbox" data-slice /> Slice at x₀ = <span data-o="x0"></span></span><input type="range" min="-3" max="3" step="0.05" value="1.5" data-k="x0" /></label>
+    <label>Samples<span class="row"><button type="button" class="btn small" data-resample>Resample 500 points</button></span></label>
+  </div>
+  <div class="readout" data-readout></div>
+</div>
+<script>
+  import { setupCanvas, view, axes, css, onResize } from '../../scripts/canvas';
+  // one <div> per line; short items (separated by three spaces) never break inside
+  const keep = (t: string) => t.split('   ').map((s) => (s.length < 40 ? s.replace(/ /g, '\u00a0') : s)).join('   ');
+  const out = (root: HTMLElement, lines: string[]) => root.querySelector('[data-readout]')!.replaceChildren(...lines.filter(Boolean).map((t) => { const d = document.createElement('div'); d.style.whiteSpace = 'pre-wrap'; d.textContent = keep(t); return d; }));
+  function mulberry32(a: number) { return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+  const NS = 500;
+  for (const root of document.querySelectorAll<HTMLElement>('[data-demo="gaussian-ellipse"]')) {
+    const c = root.querySelector('canvas')!;
+    const inputs = [...root.querySelectorAll<HTMLInputElement>('[data-k]')];
+    const sliceIn = root.querySelector<HTMLInputElement>('[data-slice]')!;
+    let seed = 3;
+    const Z = new Float64Array(2 * NS);
+    function resample() {
+      const r = mulberry32(seed * 104729);
+      for (let i = 0; i < NS; i++) { let u = 0; while (!u) u = r(); const rad = Math.sqrt(-2 * Math.log(u)), th = 2 * Math.PI * r(); Z[2 * i] = rad * Math.cos(th); Z[2 * i + 1] = rad * Math.sin(th); }
+    }
+    resample();
+    function draw() {
+      const P = Object.fromEntries(inputs.map((i) => [i.dataset.k!, Number(i.value)])) as Record<'sx' | 'sy' | 'rho' | 'x0', number>;
+      inputs.forEach((i) => (root.querySelector(`[data-o="${i.dataset.k}"]`)!.textContent = Number(i.value).toFixed(2)));
+      const { sx, sy, rho, x0 } = P;
+      const { ctx, w, h } = setupCanvas(c, (c.clientWidth || 600) < 500 ? 0.9 : 0.6);
+      const Ry = 4.5, Rx = (Ry * w) / h;
+      const v = view(w, h, -Rx, Rx, -Ry, Ry);
+      ctx.clearRect(0, 0, w, h);
+      axes(ctx, v, w, h, -Rx, Rx, -Ry, Ry, 1);
+      // Σ and its eigen-decomposition
+      const a = sx * sx, b = rho * sx * sy, cc = sy * sy;
+      const half = Math.sqrt(((a - cc) / 2) ** 2 + b * b), l1 = (a + cc) / 2 + half, l2 = (a + cc) / 2 - half;
+      const th = 0.5 * Math.atan2(2 * b, a - cc), u1 = [Math.cos(th), Math.sin(th)], u2 = [-Math.sin(th), Math.cos(th)];
+      // samples via the Cholesky factor: x = σx z₁, y = σy(ρ z₁ + √(1−ρ²) z₂)
+      const s2 = Math.sqrt(1 - rho * rho);
+      let in1 = 0, in2 = 0;
+      ctx.fillStyle = css('--t-core'); ctx.globalAlpha = 0.45;
+      for (let i = 0; i < NS; i++) {
+        const z1 = Z[2 * i], z2 = Z[2 * i + 1], x = sx * z1, y = sy * (rho * z1 + s2 * z2);
+        const m2 = z1 * z1 + z2 * z2; // Mahalanobis distance², xᵀΣ⁻¹x
+        if (m2 <= 1) in1++; if (m2 <= 4) in2++;
+        ctx.beginPath(); ctx.arc(v.X(x), v.Y(y), 2.2, 0, 7); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      const ell = (k: number, color: string, lw: number, dash: number[]) => {
+        ctx.strokeStyle = color; ctx.lineWidth = lw; ctx.setLineDash(dash); ctx.beginPath();
+        for (let i = 0; i <= 200; i++) {
+          const t = (2 * Math.PI * i) / 200, p = k * Math.sqrt(l1) * Math.cos(t), q = k * Math.sqrt(l2) * Math.sin(t);
+          const X = v.X(p * u1[0] + q * u2[0]), Y = v.Y(p * u1[1] + q * u2[1]); i ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y);
+        }
+        ctx.stroke(); ctx.setLineDash([]);
+      };
+      ell(1, css('--accent'), 2.5, []); ell(2, css('--accent'), 1.8, [7, 5]);
+      // eigenvector axes, each drawn with length √λ (one standard deviation along that axis)
+      const arrow = (dx: number, dy: number, color: string, label: string) => {
+        const X0 = v.X(0), Y0 = v.Y(0), X1 = v.X(dx), Y1 = v.Y(dy);
+        ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(X0, Y0); ctx.lineTo(X1, Y1); ctx.stroke();
+        const ang = Math.atan2(Y1 - Y0, X1 - X0), L = Math.min(11, Math.hypot(X1 - X0, Y1 - Y0) * 0.5);
+        ctx.beginPath(); ctx.moveTo(X1, Y1); ctx.lineTo(X1 - L * Math.cos(ang - 0.4), Y1 - L * Math.sin(ang - 0.4)); ctx.lineTo(X1 - L * Math.cos(ang + 0.4), Y1 - L * Math.sin(ang + 0.4)); ctx.fill();
+        ctx.font = 'bold 13px ui-sans-serif, system-ui'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(label, X1 + 6, Y1 - 8);
+      };
+      arrow(Math.sqrt(l1) * u1[0], Math.sqrt(l1) * u1[1], css('--bad'), '√λ₁ u₁');
+      arrow(Math.sqrt(l2) * u2[0], Math.sqrt(l2) * u2[1], css('--t-foundations'), '√λ₂ u₂');
+      let slice = '';
+      if (sliceIn.checked) {
+        const slope = (rho * sy) / sx, my = slope * x0, sc = sy * s2, warn = css('--warn');
+        // regression line E[y | x] = ρ(σy/σx) x
+        ctx.strokeStyle = warn; ctx.globalAlpha = 0.6; ctx.lineWidth = 1.2; ctx.setLineDash([3, 4]); ctx.beginPath();
+        ctx.moveTo(v.X(-Rx), v.Y(-Rx * slope)); ctx.lineTo(v.X(Rx), v.Y(Rx * slope)); ctx.stroke(); ctx.globalAlpha = 1;
+        ctx.setLineDash([6, 4]); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(v.X(x0), 0); ctx.lineTo(v.X(x0), h); ctx.stroke(); ctx.setLineDash([]);
+        // conditional density p(y | x₀), drawn sideways
+        ctx.lineWidth = 2.5; ctx.beginPath();
+        for (let i = 0; i <= 200; i++) { const y = my - 3.5 * sc + (7 * sc * i) / 200, d = Math.exp(-0.5 * ((y - my) / sc) ** 2); const X = v.X(x0) + 60 * d, Y = v.Y(y); i ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y); }
+        ctx.stroke();
+        ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(v.X(x0), v.Y(my - sc)); ctx.lineTo(v.X(x0), v.Y(my + sc)); ctx.stroke();
+        ctx.fillStyle = warn; ctx.beginPath(); ctx.arc(v.X(x0), v.Y(my), 5.5, 0, 7); ctx.fill();
+        ctx.font = 'bold 13px ui-sans-serif, system-ui'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText('μ_y|x', v.X(x0) + 66, v.Y(my));
+        slice = `Slice x = ${x0.toFixed(2)}: μ_y|x = ρ(σy/σx)x₀ = ${my.toFixed(3)}, σ_y|x = σy√(1 − ρ²) = ${sc.toFixed(3)} (the orange curve; its width does not depend on x₀)`;
+      }
+      const f3 = (x: number) => x.toFixed(3);
+      out(root, [
+        `Σ = [[${f3(a)}, ${f3(b)}], [${f3(b)}, ${f3(cc)}]]   eigenvalues λ₁ = ${f3(l1)}, λ₂ = ${f3(l2)}   det Σ = λ₁λ₂ = ${f3(l1 * l2)} = σx²σy²(1 − ρ²)`,
+        `major axis at ${((th * 180) / Math.PI).toFixed(1)}°   inside 1σ: ${((100 * in1) / NS).toFixed(1)}% (theory 39.3%)   inside 2σ: ${((100 * in2) / NS).toFixed(1)}% (theory 86.5%)`,
+        slice,
+      ]);
+    }
+    inputs.forEach((i) => i.addEventListener('input', () => { if (i.dataset.k === 'x0') sliceIn.checked = true; draw(); }));
+    sliceIn.addEventListener('change', draw);
+    root.querySelector('[data-resample]')!.addEventListener('click', () => { seed++; resample(); draw(); });
+    onResize(c, draw);
+  }
+</script>

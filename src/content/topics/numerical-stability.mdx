@@ -202,6 +202,10 @@ $$
 All exponents are at most $0$ (no overflow), and the largest term is exactly $1$, so the sum is at least $1$ and the log is safe (no $\log 0$).
 </KeyIdea>
 
+Try it: shift every logit by $+750$ (or switch to float16 and raise the scale) and compare the two versions.
+
+<Demo name="softmax-stability" />
+
 **More stable rewrites.**
 
 | Quantity | Unstable | Stable |

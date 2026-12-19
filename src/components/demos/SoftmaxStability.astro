@@ -1,0 +1,115 @@
+<div class="demo" data-demo="softmax-stability">
+  <div class="demo-title">🧯 Naive vs stable softmax</div>
+  <div class="muted small">The logits are z = scale × ℓ + shift. Push the scale or the shift up until exp overflows: the naive softmax turns into NaN, while subtracting the max first gives the same, correct answer every time.</div>
+  <canvas></canvas>
+  <div class="controls">
+    <label><span class="lbl">ℓ₁ = <span data-o="0"></span></span><input type="range" min="-10" max="10" step="0.1" value="3" data-l="0" /></label>
+    <label><span class="lbl">ℓ₂ = <span data-o="1"></span></span><input type="range" min="-10" max="10" step="0.1" value="1" data-l="1" /></label>
+    <label><span class="lbl">ℓ₃ = <span data-o="2"></span></span><input type="range" min="-10" max="10" step="0.1" value="0.2" data-l="2" /></label>
+    <label><span class="lbl">ℓ₄ = <span data-o="3"></span></span><input type="range" min="-10" max="10" step="0.1" value="-2" data-l="3" /></label>
+    <label><span class="lbl">Scale = <span data-o="scale"></span></span><input type="range" min="-1" max="2" step="0.01" value="0" data-scale /></label>
+    <label><span class="lbl">Shift (added to every logit) = <span data-o="shift"></span></span><input type="range" min="-1000" max="1000" step="5" value="0" data-shift /></label>
+    <label><span class="lbl">Number format</span><select data-prec>
+      <option value="64">float64 (exp overflows past z ≈ 709.8)</option>
+      <option value="32">float32 (overflows past z ≈ 88.7)</option>
+      <option value="16">float16 (overflows past z ≈ 11.1)</option>
+    </select></label>
+  </div>
+  <div class="readout" data-readout></div>
+</div>
+<script>
+  import { setupCanvas, css, onResize } from '../../scripts/canvas';
+  // Round to IEEE half precision (round to nearest, overflow to ±∞, gradual underflow).
+  function f16(x: number) {
+    if (!isFinite(x) || x === 0) return x;
+    const a = Math.abs(x), s = Math.sign(x);
+    if (a >= 65520) return s * Infinity;
+    let e = Math.floor(Math.log2(a)); if (2 ** e > a) e--; if (2 ** (e + 1) <= a) e++;
+    const q = 2 ** (Math.max(e, -14) - 10);
+    return s * Math.round(a / q) * q;
+  }
+  const ROUND: Record<string, (x: number) => number> = { '64': (x) => x, '32': Math.fround, '16': f16 };
+  const MANT: Record<string, [number, number]> = { '64': [52, -1022], '32': [23, -126], '16': [10, -14] };
+  function spacing(x: number, prec: string) {
+    const [m, emin] = MANT[prec]; const a = Math.abs(x);
+    let e = a ? Math.floor(Math.log2(a)) : emin; if (a && 2 ** e > a) e--; if (a && 2 ** (e + 1) <= a) e++;
+    return 2 ** (Math.max(e, emin) - m);
+  }
+  const fmt = (x: number) => {
+    if (Number.isNaN(x)) return 'NaN';
+    if (!isFinite(x)) return x > 0 ? '∞' : '−∞';
+    if (x === 0) return '0';
+    const a = Math.abs(x);
+    return a >= 1e5 || a < 1e-3 ? x.toExponential(2).replace('e+', 'e') : x.toFixed(a >= 100 ? 1 : 3);
+  };
+  for (const root of document.querySelectorAll<HTMLElement>('[data-demo="softmax-stability"]')) {
+    const c = root.querySelector('canvas')!;
+    const ls = [...root.querySelectorAll<HTMLInputElement>('[data-l]')];
+    const scIn = root.querySelector<HTMLInputElement>('[data-scale]')!;
+    const shIn = root.querySelector<HTMLInputElement>('[data-shift]')!;
+    const prIn = root.querySelector<HTMLSelectElement>('[data-prec]')!;
+    function draw() {
+      const prec = prIn.value, r = ROUND[prec];
+      const scale = 10 ** Number(scIn.value), shift = Number(shIn.value);
+      ls.forEach((l, i) => (root.querySelector(`[data-o="${i}"]`)!.textContent = Number(l.value).toFixed(1)));
+      root.querySelector('[data-o="scale"]')!.textContent = scale < 10 ? scale.toFixed(2) : scale.toFixed(1);
+      root.querySelector('[data-o="shift"]')!.textContent = String(shift);
+      const zs = ls.map((l) => r(r(scale * Number(l.value)) + shift));
+      // naive
+      const ez = zs.map((z) => r(Math.exp(z)));
+      let S = 0; for (const e of ez) S = r(S + e);
+      const naive = ez.map((e) => r(e / S));
+      const lseNaive = r(Math.log(S));
+      // stable
+      const m = Math.max(...zs);
+      const ed = zs.map((z) => r(Math.exp(r(z - m))));
+      let S2 = 0; for (const e of ed) S2 = r(S2 + e);
+      const stable = ed.map((e) => r(e / S2));
+      const lseStable = r(m + r(Math.log(S2)));
+
+      const wide = (c.clientWidth || 600) >= 560;
+      const { ctx, w, h } = setupCanvas(c, wide ? 0.42 : 1.05);
+      ctx.clearRect(0, 0, w, h);
+      const panels = wide ? [[0, 0, w / 2, h], [w / 2, 0, w / 2, h]] : [[0, 0, w, h / 2], [0, h / 2, w, h / 2]];
+      const cols = [css('--t-core'), css('--t-next'), css('--t-foundations'), css('--t-bio')];
+      const panel = ([px, py, pw, ph]: number[], vals: number[], title: string, sub: string, ok: boolean) => {
+        const top = py + 44, bot = py + ph - 26, L = px + 34, Rr = px + pw - 12;
+        ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+        ctx.fillStyle = ok ? css('--text') : css('--bad'); ctx.font = 'bold 13px system-ui'; ctx.fillText(title, px + 12, py + 8);
+        ctx.fillStyle = css('--muted'); ctx.font = '11px system-ui'; ctx.fillText(sub, px + 12, py + 25);
+        ctx.strokeStyle = css('--line'); ctx.lineWidth = 1; ctx.beginPath();
+        for (const t of [0, 0.5, 1]) { const y = bot - t * (bot - top); ctx.moveTo(L, y); ctx.lineTo(Rr, y); }
+        ctx.stroke();
+        ctx.fillStyle = css('--muted'); ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+        for (const t of [0, 0.5, 1]) ctx.fillText(String(t), L - 5, bot - t * (bot - top));
+        const bw = (Rr - L) / vals.length;
+        vals.forEach((p, i) => {
+          const x = L + i * bw + bw * 0.18, bwi = bw * 0.64;
+          ctx.textAlign = 'center';
+          if (!isFinite(p)) {
+            ctx.strokeStyle = css('--bad'); ctx.setLineDash([4, 4]); ctx.lineWidth = 1.5; ctx.strokeRect(x, top, bwi, bot - top); ctx.setLineDash([]);
+            ctx.fillStyle = css('--bad'); ctx.font = 'bold 14px system-ui'; ctx.textBaseline = 'middle'; ctx.fillText(fmt(p), x + bwi / 2, (top + bot) / 2);
+          } else {
+            const hh = Math.max(0, Math.min(1, p)) * (bot - top);
+            ctx.fillStyle = cols[i]; ctx.fillRect(x, bot - hh, bwi, hh);
+            ctx.fillStyle = css('--text'); ctx.font = '12px system-ui'; ctx.textBaseline = 'bottom'; ctx.fillText(fmt(p), x + bwi / 2, bot - hh - 2);
+          }
+          ctx.fillStyle = css('--muted'); ctx.font = '11px system-ui'; ctx.textBaseline = 'top'; ctx.fillText(`z${i + 1}=${fmt(zs[i])}`, x + bwi / 2, bot + 6);
+        });
+      };
+      const naiveOk = naive.every(isFinite);
+      panel(panels[0], naive, naiveOk ? 'Naive: eᶻ / Σ eᶻ' : 'Naive: eᶻ / Σ eᶻ  (broken)', `Σ eᶻ = ${fmt(S)}`, naiveOk);
+      panel(panels[1], stable, 'Stable: eᶻ⁻ᵐ / Σ eᶻ⁻ᵐ,  m = max z', `Σ eᶻ⁻ᵐ = ${fmt(S2)}  (always ≥ 1)`, true);
+      const zmax = zs.reduce((a, b) => (Math.abs(b) > Math.abs(a) ? b : a), 0);
+      const why = !naiveOk ? (S === Infinity ? ' ← some eᶻ overflowed to ∞, and ∞/∞ = NaN' : S === 0 ? ' ← every eᶻ underflowed to 0, and 0/0 = NaN' : '') : '';
+      root.querySelector('[data-readout]')!.innerHTML = [
+        `naive eᶻ = [${ez.map(fmt).join(', ')}]${why}`,
+        `log-sum-exp: naive log Σ eᶻ = ${fmt(lseNaive)} · stable m + log Σ eᶻ⁻ᵐ = ${fmt(lseStable)}`,
+        `float${prec} spacing near z = ${fmt(zmax)}: ${spacing(zmax, prec).toExponential(2)} (the gap to the next representable number)`,
+      ].map((s) => `<div>${s}</div>`).join('');
+    }
+    [...ls, scIn, shIn].forEach((el) => el.addEventListener('input', draw));
+    prIn.addEventListener('change', draw);
+    onResize(c, draw);
+  }
+</script>

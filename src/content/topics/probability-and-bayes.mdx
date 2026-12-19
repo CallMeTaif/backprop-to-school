@@ -192,6 +192,10 @@ $$
 
 The denominator uses the **law of total probability**: if $H_1, \dots, H_n$ partition $\Omega$ (exactly one of them is true), then $P(D) = \sum_i P(D \mid H_i) P(H_i)$. In practice you often skip it: compute likelihood times prior for every hypothesis, then normalize so they sum to 1.
 
+The classic test for a rare disease shows why the prior matters so much. Count the dots, then compare with the formula.
+
+<Demo name="bayes-dots" />
+
 **Chain rule.** Repeated conditioning factorizes any joint probability:
 
 $$

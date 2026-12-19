@@ -1,0 +1,454 @@
+---
+title: 'Motifs & Position Weight Matrices'
+tier: bio
+area: 'Sequence Analysis'
+order: 45
+summary: 'How a set of binding sites becomes a probabilistic motif: counts to probabilities to log-odds weights, information content and sequence logos, scanning a genome, and why a PWM is exactly a 1D convolution filter.'
+minutes: 55
+prerequisites: [entropy-cross-entropy-kl, probability-and-bayes]
+origins:
+  - term: 'Consensus sequence and the Pribnow box'
+    era: '1975'
+    name: 'A *consensus* sequence takes the most common letter at each position of a set of aligned sites. The Pribnow box is named after the American molecular biologist David Pribnow.'
+    story: 'In 1975 Pribnow compared the stretches of DNA where bacterial RNA polymerase binds and noticed a shared six-letter pattern close to TATAAT about ten bases before the start of transcription, now called the Pribnow box or the −10 element. Few real promoters match the consensus exactly, which is the main weakness of consensus sequences and the reason for the probabilistic models that followed.'
+  - term: 'Weight matrix'
+    era: '1982'
+    name: 'A table of weights, one per letter per position; the score of a site is the sum of the weights of its letters.'
+    story: 'Gary Stormo, Thomas Schneider, Larry Gold and Andrzej Ehrenfeucht introduced weight matrices in 1982 to recognize translation initiation sites in *E. coli*, and they learned the weights with the perceptron algorithm. So one of the first sequence motif models in biology was, quite literally, a single-layer neural network.'
+  - term: 'Information content $IC = 2 - H$'
+    era: '1948; 1986'
+    name: 'From Claude Shannon''s information theory (1948), which measures information in *bits*; a DNA position can carry at most $\log_2 4 = 2$ bits.'
+    story: 'In 1986 Schneider, Stormo, Gold and Ehrenfeucht measured how many bits of information are present in sets of binding sites. They found it is close to the amount needed to pick out the true sites in a genome of that size, $\log_2(G/\gamma)$ for $\gamma$ sites in $G$ possible positions, roughly as if evolution had tuned sites to be just specific enough.'
+  - term: 'Sequence logo'
+    era: '1990'
+    name: 'A picture of a motif in which each position is a stack of letters, scaled like a typographer''s logo.'
+    story: 'Thomas Schneider and R. Michael Stephens introduced sequence logos in 1990. The height of each stack is the information content of that position, and each letter takes up a share of the stack proportional to its frequency, so conserved positions stand tall and variable ones nearly vanish. Logos are still the standard way to show a motif, including the filters learned by neural networks.'
+  - term: 'MEME and motif discovery by EM'
+    era: '1990–1994'
+    name: 'MEME stands for *Multiple EM for Motif Elicitation*.'
+    story: 'Charles Lawrence and Andrew Reilly used the EM algorithm to find motifs shared by unaligned sequences in 1990, and Lawrence and colleagues introduced a Gibbs sampler for the same problem in 1993. Timothy Bailey and Charles Elkan published MEME in 1994, fitting a two-component mixture of "motif" and "background" by EM from many starting points. The MEME Suite is still one of the most used motif toolkits.'
+realLife:
+  - icon: '✂️'
+    title: 'Restriction enzymes'
+    text: 'The enzyme EcoRI cuts DNA only at the exact six-letter site GAATTC, a motif with the full $6 \times 2 = 12$ bits of information. In random DNA such a site turns up once every $4^6 = 4096$ bases on average, which is why molecular biologists can predict roughly how many pieces an enzyme will cut a plasmid or genome into.'
+  - icon: '🌾'
+    title: 'Gene-edited crops'
+    text: 'The common Cas9 enzyme used in CRISPR editing can only cut next to the short motif NGG (any base, then two Gs). That motif carries just 4 bits, so in random sequence it occurs about once every 16 positions on each strand, and plant breeders can usually find a usable cutting site near almost any gene.'
+  - icon: '🩺'
+    title: 'Splice-site mutations'
+    text: 'Almost every intron starts with GT and ends with AG, inside longer, weaker splice-site motifs. A single-letter change in these positions can make the cell skip an exon or keep part of an intron, and some inherited diseases, including forms of beta-thalassemia, arise exactly this way. Clinical variant tools score how much a change weakens the motif.'
+  - icon: '🔢'
+    title: 'Bits in a PIN'
+    text: 'A random four-digit PIN carries $\log_2 10^4 \approx 13.3$ bits, slightly more than a fully specified six-base DNA site (12 bits). A guesser needs on average about half of the $10{,}000$ possibilities, just as a protein scanning DNA meets its exact 12-bit site about once every 4096 positions.'
+flashcards:
+  - front: 'PFM, PPM and PWM'
+    back: '**PFM**: counts $n_{b,j}$ of letter $b$ at position $j$. **PPM**: probabilities $p_{b,j} = (n_{b,j} + \alpha)/(N + 4\alpha)$ with pseudocount $\alpha$. **PWM**: log-odds weights $w_{b,j} = \log_2(p_{b,j}/q_b)$ against background $q$.'
+  - front: 'Score of a candidate site $s_1 \dots s_L$'
+    back: '$S = \sum_{j=1}^{L} w_{s_j, j} = \log_2 \frac{P(s \mid \text{motif})}{P(s \mid \text{background})}$, assuming independent positions.'
+  - front: 'Why pseudocounts?'
+    back: 'A letter never seen in a small set of sites would get probability $0$ and weight $-\infty$, vetoing any site that contains it. Pseudocounts (a Dirichlet prior) keep every weight finite.'
+  - front: 'Information content of a DNA column (uniform background)'
+    back: '$IC_j = 2 - H_j$ bits, with $H_j = -\sum_b p_{b,j}\log_2 p_{b,j}$. A fully conserved column has $2$ bits, a uniform column $0$.'
+  - front: 'Information content with a non-uniform background'
+    back: 'The relative entropy $\sum_b p_{b,j}\log_2 \frac{p_{b,j}}{q_b} = D_{\mathrm{KL}}(p_j \Vert q)$. For uniform $q$ it reduces to $2 - H_j$.'
+  - front: 'Sequence logo'
+    back: 'Stack height at position $j$ is $IC_j$; letter $b$ gets height $p_{b,j}\, IC_j$, with the most frequent letter on top.'
+  - front: 'PWM scanning as a convolution'
+    back: 'One-hot encode the sequence as a $4 \times n$ matrix $X$. The score of the window at $i$ is $\sum_{b,j} w_{b,j} X_{b,i+j}$: a 1D cross-correlation (what deep learning calls a convolution) with a $4 \times L$ filter.'
+  - front: 'Expected PWM score of a true site'
+    back: 'The relative entropy $\sum_j D_{\mathrm{KL}}(p_j \Vert q)$, which equals the total information content for a uniform background. Background windows average $-\sum_j D_{\mathrm{KL}}(q \Vert p_j)$, which is negative.'
+quiz:
+  - q: 'A DNA motif column has frequencies $A = 0.5$, $G = 0.5$ and no C or T. What is its information content in bits (uniform background)?'
+    numeric: 1
+    explain: 'The entropy is $H = -2 \cdot 0.5 \log_2 0.5 = 1$ bit, so $IC = 2 - 1 = 1$. The position rules out half of the alphabet: one bit.'
+  - q: 'A motif position has $p_A = 0.8$ and the background has $q_A = 0.25$. What is the PWM weight $w_A$ in bits? (2 decimals)'
+    numeric: 1.68
+    tol: 0.01
+    explain: '$\log_2(0.8/0.25) = \log_2 3.2 \approx 1.68$. A letter more common than background gets a positive weight, a rarer one a negative weight.'
+  - q: 'Without pseudocounts, what is the PWM weight of a letter never observed at a position?'
+    choices: ['$0$', '$-2$', '$-\infty$', 'It equals the background weight']
+    answer: 2
+    explain: '$\log_2(0/q) = -\infty$, so any site containing that letter gets score $-\infty$, no matter how well the rest matches. With 10 or 20 training sites, a missing letter is often just bad luck, which is why pseudocounts are standard.'
+  - q: 'A PWM of length 10 is used as a filter on one-hot DNA. As a convolution layer, how many weights does it have (no bias)?'
+    numeric: 40
+    explain: 'One weight per letter per position: $4 \times 10 = 40$. A DeepBind-style first layer is a bank of such filters plus biases, learned from data instead of counted from sites.'
+  - q: 'Which statement about sequence logos is true?'
+    choices: ['Each letter''s height is its frequency, so every stack has height 1', 'Stack height is the column''s information content and letters share it in proportion to their frequency', 'Stack height is the PWM weight of the consensus letter', 'Letters are always drawn in alphabetical order']
+    answer: 1
+    explain: 'The stack height is $IC_j$ (at most 2 bits for DNA) and letter $b$ gets $p_{b,j}\, IC_j$. A plot with all stacks of height 1 is a probability logo, a different and less informative picture.'
+  - q: 'A fully specified 8-base site (16 bits) is searched on both strands of a random 4-million-base genome. About how many matches do you expect by chance? (nearest integer)'
+    numeric: 122
+    tol: 1
+    explain: 'Each position matches with probability $4^{-8} = 2^{-16} = 1/65{,}536$, and there are about $2 \times 4 \times 10^6$ positions on the two strands: $8 \times 10^6 / 65{,}536 \approx 122$.'
+  - q: 'Why do PWMs predict far more binding sites in a genome than are actually bound in living cells?'
+    choices: ['PWMs ignore the reverse strand', 'Background frequencies are always wrong', 'Pseudocounts inflate every score', 'Many high-scoring sites are inaccessible or lack partner factors, and short motifs match often by chance']
+    answer: 3
+    explain: 'A motif with 10 to 15 bits matches somewhere every few thousand to tens of thousands of bases, but binding also depends on chromatin accessibility, cooperating proteins and sequence context. This gap between predicted and real sites has been called the "futility theorem" of PWM scanning.'
+exercises:
+  - id: build-pwm
+    title: 'From sites to a PWM'
+    prompt: 'Implement `build_pwm(sites, pseudocount=0.5, background=None)` for equal-length DNA strings. Return a `(4, L)` NumPy array of log2-odds weights with rows in the order A, C, G, T: count letters per position, add `pseudocount` to every count, normalize each column to probabilities, and divide by the background (uniform $0.25$ if `background` is `None`, otherwise a length-4 array).'
+    starter: |
+      import numpy as np
+
+      def build_pwm(sites, pseudocount=0.5, background=None):
+          alphabet = "ACGT"
+          L = len(sites[0])
+          counts = np.zeros((4, L))
+          # TODO: fill counts, add pseudocounts, normalize columns,
+          # then return log2(probabilities / background)
+          pass
+
+      sites = ["TATAAT", "TATAAT", "TACAAT", "TAAGAT", "GATAAT", "TACGAT", "TAAAAA", "TATAAT"]
+      print(build_pwm(sites))
+    solution: |
+      import numpy as np
+
+      def build_pwm(sites, pseudocount=0.5, background=None):
+          alphabet = "ACGT"
+          L = len(sites[0])
+          counts = np.zeros((4, L))
+          for s in sites:
+              for j, c in enumerate(s):
+                  counts[alphabet.index(c), j] += 1
+          probs = (counts + pseudocount) / (len(sites) + 4 * pseudocount)
+          q = np.full(4, 0.25) if background is None else np.asarray(background, dtype=float)
+          return np.log2(probs / q[:, None])
+
+      sites = ["TATAAT", "TATAAT", "TACAAT", "TAAGAT", "GATAAT", "TACGAT", "TAAAAA", "TATAAT"]
+      print(build_pwm(sites))
+    test: |
+      import numpy as np
+      sites = ["TATAAT", "TATAAT", "TACAAT", "TAAGAT", "GATAAT", "TACGAT", "TAAAAA", "TATAAT"]
+      W = build_pwm(sites)
+      assert W is not None and W.shape == (4, 6), "return a (4, L) array with rows A, C, G, T"
+      assert abs(W[3, 0] - np.log2(0.75 / 0.25)) < 1e-9, "position 1, letter T: p = (7 + 0.5) / 10 = 0.75"
+      assert abs(W[0, 1] - np.log2(0.85 / 0.25)) < 1e-9, "position 2, letter A: p = 0.85"
+      assert abs(W[1, 2]) < 1e-9, "position 3, letter C: p = 0.25 equals the background, so the weight is 0"
+      assert abs(W[np.array([3, 0, 3, 0, 0, 3]), np.arange(6)].sum() - 8.927503) < 1e-5, "consensus TATAAT should score about 8.93 bits"
+      P = 2.0 ** W * 0.25
+      assert np.allclose(P.sum(axis=0), 1), "each column of probabilities must sum to 1"
+      Wb = build_pwm(["AC", "AG"], pseudocount=1.0, background=[0.3, 0.2, 0.2, 0.3])
+      assert abs(Wb[0, 0] - np.log2((3 / 6) / 0.3)) < 1e-9, "non-uniform background not handled"
+      assert abs(Wb[3, 1] - np.log2((1 / 6) / 0.3)) < 1e-9, "pseudocount or background wrong for unseen letters"
+  - id: scan-pwm
+    title: 'Scanning a sequence like a convolution'
+    prompt: 'Implement `scan_pwm(seq, W)` that returns a 1-D NumPy array with the PWM score of every window of length $L$ in `seq` (length $n - L + 1$). One-hot encode `seq` into a `(4, n)` matrix and compute each score as the sum of `W` times a `(4, L)` slice; a loop over the $L$ positions of the motif is enough.'
+    starter: |
+      import numpy as np
+
+      def one_hot(seq):
+          X = np.zeros((4, len(seq)))
+          for i, c in enumerate(seq):
+              X["ACGT".index(c), i] = 1.0
+          return X
+
+      def scan_pwm(seq, W):
+          X = one_hot(seq)
+          L = W.shape[1]
+          # TODO: scores[i] = sum over b, j of W[b, j] * X[b, i + j]
+          pass
+    solution: |
+      import numpy as np
+
+      def one_hot(seq):
+          X = np.zeros((4, len(seq)))
+          for i, c in enumerate(seq):
+              X["ACGT".index(c), i] = 1.0
+          return X
+
+      def scan_pwm(seq, W):
+          X = one_hot(seq)
+          L = W.shape[1]
+          n_win = X.shape[1] - L + 1
+          scores = np.zeros(n_win)
+          for j in range(L):
+              scores += W[:, j] @ X[:, j:j + n_win]
+          return scores
+    test: |
+      import numpy as np
+      counts = np.array([[0, 8, 2, 6, 8, 1], [0, 0, 2, 0, 0, 0], [1, 0, 0, 2, 0, 0], [7, 0, 4, 0, 0, 7]], float)
+      W = np.log2(((counts + 0.5) / 10) / 0.25)
+      seq = "GGTATAATCCTAAAATGC"
+      s = scan_pwm(seq, W)
+      assert s is not None and len(s) == len(seq) - 5, "one score per window: n - L + 1 of them"
+      assert int(np.argmax(s)) == 2, "the best window should be TATAAT at position 2"
+      assert abs(s[2] - 8.927503) < 1e-5 and abs(s[10] - 8.079506) < 1e-5, "scores at positions 2 and 10 are wrong"
+      rng = np.random.default_rng(0)
+      seq2 = "".join(rng.choice(list("ACGT"), 200))
+      W2 = rng.normal(size=(4, 7))
+      naive = np.array([sum(W2["ACGT".index(seq2[i + j]), j] for j in range(7)) for i in range(194)])
+      assert np.allclose(scan_pwm(seq2, W2), naive), "does not match a direct window-by-window sum"
+---
+
+## The big picture
+
+Proteins that control genes, the **transcription factors**, find their targets by binding short stretches of DNA, typically 6 to 20 bases long. The sites a given factor binds are similar but not identical: some positions are nearly always the same letter, others tolerate several. That fuzzy pattern is a **motif**, and the question is how to describe it well enough to find new sites in a genome of millions or billions of letters.
+
+A consensus string like TATAAT throws away too much: it cannot say that the first position is strict while the third is flexible. The fix is a small matrix of probabilities, one column per position, and then a matrix of **log-odds weights** comparing "motif" with "background". Scoring a site becomes a sum, scanning a genome becomes a sliding dot product, and that sliding dot product is precisely the first layer of a convolutional network trained on DNA.
+
+## Recap
+
+### From counts to weights
+
+Align $N$ known sites of length $L$. Three matrices, each with one row per letter $b \in \{A, C, G, T\}$ and one column per position $j$:
+
+- **Position frequency matrix (PFM)**: counts $n_{b,j}$; each column sums to $N$.
+- **Position probability matrix (PPM)**, with a pseudocount $\alpha$ per letter:
+
+$$
+p_{b,j} = \frac{n_{b,j} + \alpha}{N + 4\alpha} .
+$$
+
+- **Position weight matrix (PWM)**, log-odds against background frequencies $q_b$:
+
+$$
+w_{b,j} = \log_2 \frac{p_{b,j}}{q_b} .
+$$
+
+<KeyIdea title="A PWM score is a log-likelihood ratio">
+If positions are independent, the probability of a site $s = s_1 \dots s_L$ under the motif is $\prod_j p_{s_j, j}$ and under the background it is $\prod_j q_{s_j}$. So
+
+$$
+S(s) = \sum_{j=1}^{L} w_{s_j, j} = \log_2 \frac{P(s \mid \text{motif})}{P(s \mid \text{background})} .
+$$
+
+A score of $+10$ bits means the motif explains the window $2^{10} \approx 1000$ times better than background does.
+</KeyIdea>
+
+The highest possible score is the sum of the column maxima (the consensus site), the lowest the sum of the column minima. Pseudocounts matter: without them an unseen letter has $w = -\infty$ and vetoes the whole site. Choosing $\alpha$ is a Bayesian prior (a Dirichlet with parameter $\alpha$); common choices are $\alpha$ between $0.1$ and $1$, or a pseudocount proportional to the background frequencies.
+
+### Information content and logos
+
+How informative is a position? Compare its distribution with the background using relative entropy. For DNA with a uniform background this is
+
+<KeyIdea title="Information content of a column">
+
+$$
+IC_j = \sum_b p_{b,j} \log_2 \frac{p_{b,j}}{1/4} = 2 - H_j, \qquad H_j = -\sum_b p_{b,j} \log_2 p_{b,j} .
+$$
+
+It ranges from $0$ bits (uniform column, says nothing) to $2$ bits (one letter only). The total information of a motif is $\sum_j IC_j$.
+</KeyIdea>
+
+A **sequence logo** draws position $j$ as a stack of height $IC_j$, split among the letters in proportion to $p_{b,j}$, largest on top. A motif with total information $I$ bits behaves, roughly, like a site that occurs by chance about once every $2^{I}$ positions of random sequence, so 12 bits means about once per 4096 bases. Logos are usually computed from frequencies without pseudocounts, often with a small-sample correction, because a handful of sites always looks more conserved than the truth.
+
+### Scanning a sequence
+
+To find candidate sites, slide the PWM along the sequence and score every window, on **both strands** (score the reverse complement too, because a factor binds double-stranded DNA). With the sequence one-hot encoded as a $4 \times n$ matrix $X$,
+
+$$
+S_i = \sum_{j=1}^{L} \sum_{b} w_{b,j}\, X_{b,\,i+j-1}, \qquad i = 1, \dots, n - L + 1,
+$$
+
+which is a 1D cross-correlation of $X$ with the $4 \times L$ filter $W$. Windows above a threshold are reported as hits; tools such as FIMO turn scores into p-values by computing the exact score distribution of the PWM under the background model.
+
+Build a PWM from your own sites, watch the logo change with the pseudocount, and scan a sequence on both strands:
+
+<Demo name="pwm-logo" />
+
+**Facts worth memorizing**
+
+| Quantity | Formula |
+|---|---|
+| PPM with pseudocount | $p_{b,j} = (n_{b,j} + \alpha)/(N + 4\alpha)$ |
+| PWM weight | $w_{b,j} = \log_2(p_{b,j}/q_b)$ |
+| Site score | $S = \sum_j w_{s_j, j}$, a log2 likelihood ratio |
+| Column information (uniform $q$) | $IC_j = 2 - H_j$, between $0$ and $2$ bits |
+| Logo letter height | $p_{b,j}\, IC_j$ |
+| Random occurrence of an exact $L$-mer | once per $4^L$ positions per strand |
+| Scanning | cross-correlation of one-hot DNA with $W$ |
+
+<Pitfall title="Positions are not really independent">
+A PWM assumes each position contributes separately, so it cannot express "A at position 2 *or* G at position 3, but not both". Real binding sometimes has such dependencies, and DNA shape effects span several positions. Extensions add dinucleotide terms or use models such as HMMs and neural networks that capture interactions. The PWM is still the right first model and often surprisingly good.
+</Pitfall>
+
+<Pitfall title="Forgetting the background">
+Log-odds against a uniform background over-rewards A and T in an AT-rich genome, and every AT-rich window will look like a weak site. Use the actual base composition of the genome or region you are scanning as $q$, and compute information content as relative entropy against that $q$.
+</Pitfall>
+
+## Worked examples
+
+<Example title="Building a PWM from eight sites">
+Eight made-up sites, loosely inspired by the bacterial −10 element:
+
+```
+TATAAT  TATAAT  TACAAT  TAAGAT
+GATAAT  TACGAT  TAAAAA  TATAAT
+```
+
+**PFM** (counts):
+
+| | 1 | 2 | 3 | 4 | 5 | 6 |
+|---|---|---|---|---|---|---|
+| **A** | 0 | 8 | 2 | 6 | 8 | 1 |
+| **C** | 0 | 0 | 2 | 0 | 0 | 0 |
+| **G** | 1 | 0 | 0 | 2 | 0 | 0 |
+| **T** | 7 | 0 | 4 | 0 | 0 | 7 |
+
+**PPM** with $\alpha = 0.5$: $p = (n + 0.5)/10$, so counts $0, 1, 2, 4, 6, 7, 8$ become $0.05, 0.15, 0.25, 0.45, 0.65, 0.75, 0.85$.
+
+**PWM** with uniform background, $w = \log_2(p/0.25)$:
+
+| | 1 | 2 | 3 | 4 | 5 | 6 |
+|---|---|---|---|---|---|---|
+| **A** | −2.32 | 1.77 | 0.00 | 1.38 | 1.77 | −0.74 |
+| **C** | −2.32 | −2.32 | 0.00 | −2.32 | −2.32 | −2.32 |
+| **G** | −0.74 | −2.32 | −2.32 | 0.00 | −2.32 | −2.32 |
+| **T** | 1.58 | −2.32 | 0.85 | −2.32 | −2.32 | 1.58 |
+
+**Scores.** The consensus TATAAT scores $1.58 + 1.77 + 0.85 + 1.38 + 1.77 + 1.58 = 8.93$ bits, the maximum. TACGAT, with two letters at weight $0$, scores $6.70$. GCGCGC scores $-12.35$: hopeless.
+</Example>
+
+<Example title="Information content and the logo">
+Using the raw frequencies of the same eight sites:
+
+- Columns 2 and 5 are all A: $H = 0$, so $IC = 2$ bits.
+- Columns 1 and 6 are $7/8$ of one letter and $1/8$ of another: $H = -(0.875 \log_2 0.875 + 0.125 \log_2 0.125) = 0.544$, so $IC = 1.456$ bits.
+- Column 4 is $3/4$ A and $1/4$ G: $H = 0.811$, $IC = 1.189$ bits.
+- Column 3 is $1/2$ T, $1/4$ A, $1/4$ C: $H = 1.5$, $IC = 0.5$ bits.
+
+Total: $2 \cdot 2 + 2 \cdot 1.456 + 1.189 + 0.5 = 8.60$ bits. In the logo, column 3 is a short stack, and in column 1 the T is $0.875 \times 1.456 = 1.27$ bits tall with a small G of $0.18$ bits below it.
+</Example>
+
+<Example title="Scanning a sequence">
+Scan `GGTATAATCCTAAAATGC` (18 bases, so 13 windows) with the PWM above. Most windows score between $-10$ and $-1$. Two stand out:
+
+- position 3, `TATAAT`: $8.93$ bits,
+- position 11, `TAAAAT`: $8.08$ bits (only column 3 differs from the consensus, A instead of T, costing $0.85$ bits).
+
+On the reverse complement strand, `GCATTTTAGGATTATACC`, the best window scores only $4.38$. With a threshold of, say, 6 bits, there are two hits on the forward strand. How common are such scores by chance? Enumerating all $4^6 = 4096$ six-mers, just $8$ score at least 6 bits, so a random window passes with probability about $0.002$: in a million-base genome scanned on both strands you would still expect around $4000$ chance hits. Short motifs are not specific on their own.
+</Example>
+
+## Where it shows up in BioAI
+
+<MLConnection title="Where this shows up in BioAI">
+- **Motif databases.** JASPAR is an open-access collection of curated transcription factor binding profiles, stored as PFMs and drawn as logos; HOCOMOCO and CIS-BP are other widely used collections. These are the reference vocabulary that learned models are compared against.
+- **Classic tools.** The MEME Suite discovers motifs (MEME, STREME), scans for them (FIMO) and compares them with databases (Tomtom). HOMER is a popular package for finding enriched motifs in ChIP-seq and ATAC-seq peaks.
+- **CNN filters are PWMs.** DeepBind (2015) trained convolutional networks on protein binding microarray, ChIP-seq and SELEX data: one-hot DNA, a bank of $4 \times L$ convolution filters, a ReLU, max pooling over positions and a small dense layer. Each first-layer filter is a learned PWM-like detector, its bias acts as a score threshold, and filters are routinely visualized as sequence logos and matched to JASPAR entries.
+- **Deeper sequence-to-function models.** DeepSEA, Basset, Basenji, BPNet and Enformer predict chromatin features or gene expression from long DNA sequences with many layers of convolutions (and, in Enformer, attention). Attribution methods highlight which bases drive a prediction, and TF-MoDISco clusters those highlighted stretches back into motifs, a modern way of discovering PWMs from a trained network.
+- **Variant effect prediction.** The change in PWM score, or in a CNN's output, between the reference and the alternative allele is a standard first estimate of whether a non-coding variant disrupts a binding site.
+</MLConnection>
+
+## Going deeper
+
+<DeepDive title="The average score of a true site is a KL divergence">
+Draw a site from the motif model, letter $b$ at position $j$ with probability $p_{b,j}$. Its expected score is
+
+$$
+\mathbb{E}_{\text{motif}}[S] = \sum_j \sum_b p_{b,j} \log_2 \frac{p_{b,j}}{q_b} = \sum_j D_{\mathrm{KL}}(p_j \Vert q) ,
+$$
+
+which for a uniform background is exactly the total information content $\sum_j IC_j$. For a window drawn from the background instead,
+
+$$
+\mathbb{E}_{\text{background}}[S] = \sum_j \sum_b q_b \log_2 \frac{p_{b,j}}{q_b} = -\sum_j D_{\mathrm{KL}}(q \Vert p_j) \le 0 .
+$$
+
+So information content is literally the average separation, in bits, between true sites and random sequence. In the worked example with pseudocounts, true sites average $+4.93$ bits and background windows $-5.68$ bits. Since KL divergence is not symmetric, the two numbers differ.
+</DeepDive>
+
+<DeepDive title="From PWM to convolution layer">
+Write the one-hot sequence as $X \in \{0,1\}^{4 \times n}$. Then
+
+$$
+S_i = \sum_{j=1}^{L} \sum_{b} W_{b,j}\, X_{b,\,i+j-1} = \langle W,\ X_{:,\, i:i+L-1} \rangle ,
+$$
+
+an inner product of the filter with each window. That is what `conv1d` computes with 4 input channels and kernel width $L$ (deep learning "convolutions" are cross-correlations: the filter is not flipped). A CNN layer adds a bias $c$ and a nonlinearity, $\operatorname{ReLU}(S_i + c)$, which means "report how far the window exceeds the threshold $-c$", and global max pooling then asks "is there a good site anywhere?".
+
+Two differences from a classic PWM: learned weights need not be log-probabilities (they can be any real numbers, and can be rescaled freely), and the network can stack layers to model spacing and combinations of motifs. To read a learned filter as a motif, people collect the windows that activate it most and build a PFM from them, or convert the weights to probabilities with a softmax down each column.
+</DeepDive>
+
+<DeepDive title="Motif discovery by EM, as in MEME">
+Suppose each of several unaligned sequences contains one site of an unknown length-$L$ motif at an unknown position (MEME calls this the OOPS model, "one occurrence per sequence"). The unknown start position $z$ is a hidden variable.
+
+- **E-step.** For each sequence and each start $i$, the likelihood ratio of "site at $i$, background elsewhere" against "all background" is $2^{S_i}$, the PWM score of window $i$. With a uniform prior over starts, the posterior is $P(z = i \mid x) = 2^{S_i} / \sum_{i'} 2^{S_{i'}}$, a softmax of the scores in base 2.
+- **M-step.** Rebuild the PFM from *all* windows, each weighted by its posterior, add pseudocounts, and recompute the PWM.
+
+Repeat until the motif stops changing. EM only finds a local optimum, so MEME starts from many candidate words found in the data and keeps the best result; it also has models for zero or one, or any number of, sites per sequence. The Gibbs sampler of Lawrence and colleagues instead samples $z$ for one sequence at a time from the same posterior, which helps it escape poor local optima.
+</DeepDive>
+
+## Practice problems
+
+<Problem level="warm-up">
+Compute the information content (uniform background) of these DNA columns: (a) all A, (b) uniform over the four bases, (c) $A = 0.5$, $C = 0.25$, $G = 0.25$, $T = 0$.
+
+<Solution>
+(a) $H = 0$, so $IC = 2$ bits. (b) $H = 2$, so $IC = 0$. (c) $H = -(0.5\log_2 0.5 + 2 \cdot 0.25\log_2 0.25) = 0.5 + 1 = 1.5$, so $IC = 0.5$ bits.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+A column has counts $A = 9$, $C = 0$, $G = 1$, $T = 0$ from $N = 10$ sites. Using a pseudocount of $\alpha = 0.25$ per letter and a uniform background, compute the PWM weights for A, C and G. What would the C weight be without the pseudocount?
+
+<Hint>The denominator is $N + 4\alpha = 11$.</Hint>
+<Solution>
+$p_A = 9.25/11 = 0.841$, so $w_A = \log_2(0.841/0.25) = \log_2 3.364 \approx 1.75$.
+$p_C = 0.25/11 = 0.0227$, so $w_C = \log_2 0.0909 \approx -3.46$.
+$p_G = 1.25/11 = 0.114$, so $w_G = \log_2 0.4545 \approx -1.14$.
+
+Without the pseudocount $p_C = 0$ and $w_C = -\infty$: a single C at this position would rule out a site no matter what. With it, a C costs $3.46$ bits, a heavy but survivable penalty.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+A transcription factor recognizes an exact, non-palindromic 6-base site. How many matches do you expect by chance in the 4.6-million-base *E. coli* genome, counting both strands and assuming uniform, independent bases? How much information would the site need for about one chance match per genome?
+
+<Solution>
+Each position matches with probability $4^{-6} = 1/4096$, and there are about $2 \times 4.6 \times 10^6 = 9.2 \times 10^6$ positions on the two strands, so about $9.2 \times 10^6 / 4096 \approx 2246$ matches.
+
+For one chance match you need $2^{-I} \times 9.2 \times 10^6 \approx 1$, so $I = \log_2(9.2 \times 10^6) \approx 23.1$ bits, the equivalent of about 12 fully conserved bases. Real sites usually carry much less, so a factor relies on chromatin, partners and concentration, not on the motif alone.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Using the PWM of the worked example, score `TAAAAT` and `CATAAT`. Which change from the consensus costs more, and why?
+
+<Solution>
+`TAAAAT` differs at column 3 (A instead of T): the weight drops from $0.85$ to $0.00$, a loss of $0.85$ bits, giving $8.93 - 0.85 = 8.08$.
+
+`CATAAT` differs at column 1 (C instead of T): the weight drops from $1.58$ to $-2.32$, a loss of $3.91$ bits, giving $5.02$.
+
+Column 1 is well conserved ($IC \approx 1.46$ bits) and C was never seen there, while column 3 is variable ($IC = 0.5$) and A was seen in two of the eight sites. Mismatches at informative positions cost much more.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Show that the PWM score is a linear function of the one-hot encoding of the window, and explain why adding a constant $c_j$ to every weight in column $j$ does not change which windows rank highest.
+
+<Solution>
+With $X$ the $4 \times L$ one-hot window, exactly one entry per column is $1$, so $S = \sum_j \sum_b w_{b,j} X_{b,j} = \langle W, X \rangle$: linear in $X$.
+
+Adding $c_j$ to column $j$ adds $\sum_b c_j X_{b,j} = c_j$ to every window, because each column of $X$ sums to $1$. All scores shift by the same $\sum_j c_j$, so the ranking is unchanged, only the threshold moves. This is why learned CNN filters are only defined up to such shifts, and why a convolution layer needs a bias.
+</Solution>
+</Problem>
+
+<Problem level="challenge">
+EM step for motif finding: the sequence `TATAAAAT` is known to contain exactly one site of the worked-example motif, at start position 1, 2 or 3 (uniform prior). The PWM scores of the three windows are $6.61$, $-2.24$ and $8.08$ bits. Compute the posterior probability of each start.
+
+<Hint>Each window's likelihood ratio against background is $2^{S_i}$, and the rest of the sequence is background under every hypothesis.</Hint>
+<Solution>
+Under start $i$, $P(x \mid z = i) = P(\text{window } i \mid \text{motif}) \prod_{\text{other}} q$, and dividing by the all-background probability gives the ratio $2^{S_i}$. So
+
+$$
+P(z = i \mid x) = \frac{2^{S_i}}{\sum_{i'} 2^{S_{i'}}}, \qquad 2^{6.61} \approx 97.4, \quad 2^{-2.24} \approx 0.21, \quad 2^{8.08} \approx 270.5 .
+$$
+
+The total is $368.1$, so the posteriors are about $0.265$, $0.001$ and $0.735$. The M-step would add `TATAAA` with weight $0.265$ and `TAAAAT` with weight $0.735$ (and a tiny amount of `ATAAAA`) to the counts, instead of forcing a hard choice.
+</Solution>
+</Problem>
+
+<Problem level="challenge">
+Prove that the total information content $\sum_j IC_j$ (uniform background) equals the expected PWM score of a site drawn from the motif, and that the expected score of a uniformly random window is at most $0$. When is it exactly $0$?
+
+<Solution>
+With $q_b = 1/4$, a motif site has expected score
+
+$$
+\sum_j \sum_b p_{b,j} \log_2 \frac{p_{b,j}}{1/4} = \sum_j \Big(2 + \sum_b p_{b,j}\log_2 p_{b,j}\Big) = \sum_j (2 - H_j) = \sum_j IC_j .
+$$
+
+A random window has expected score $\sum_j \sum_b \tfrac14 \log_2(4 p_{b,j}) = -\sum_j D_{\mathrm{KL}}(q \Vert p_j)$. KL divergence is nonnegative (Gibbs' inequality, or Jensen applied to the concave $\log$), so this is at most $0$, with equality exactly when every column $p_j$ equals the background, i.e. when the "motif" carries no information at all.
+</Solution>
+</Problem>

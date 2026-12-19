@@ -301,6 +301,10 @@ $$
 
 Its global error is $O(h^4)$: halve the step and the error drops about 16-fold, for 4 function evaluations per step instead of 1. When $f$ does not depend on $y$, RK4 reduces to Simpson's rule. Production solvers (such as the Dormand–Prince pair behind many "RK45" routines) also estimate their own error and adapt $h$ on the fly.
 
+In the demo below, launch solutions on a slope field and compare Euler with RK4. On $y' = -y$, push $h$ past $1$ and then past $2$ to see the stability limit.
+
+<Demo name="slope-field" />
+
 <Pitfall title="ODE traps">
 - **Forgetting the constant, or applying it too late.** In $\ln\lvert y \rvert = kt + C$, exponentiate to get $y = \pm e^C e^{kt}$, and only then fit $y(0)$. Writing $y = e^{kt} + C$ is wrong.
 - **Dividing by zero when separating.** Dividing by $h(y)$ loses the constant solutions where $h(y) = 0$ (for the logistic equation, $y = 0$ and $y = K$).

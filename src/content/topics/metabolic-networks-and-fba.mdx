@@ -1,0 +1,447 @@
+---
+title: 'Metabolic Networks & Flux Balance Analysis'
+tier: bio
+area: 'Systems Biology'
+order: 51
+summary: 'A cell''s metabolism as a matrix: steady state is the null space of the stoichiometric matrix, and growth predictions come from a linear program over that space.'
+minutes: 55
+prerequisites: [linear-systems-rank-inverse, lagrange-multipliers, convexity]
+origins:
+  - term: 'Stoichiometry'
+    era: '1792'
+    name: 'From the Greek *stoicheion*, "element", and *metron*, "measure": measuring the proportions in which elements combine. The word was coined in German (*Stöchyometrie*) by the chemist Jeremias Benjamin Richter (1762–1807).'
+    story: 'Richter set out to measure the fixed ratios in which acids and bases neutralize each other, in a multi-volume work from 1792–1794. The idea that reactions consume and produce substances in fixed whole-number proportions is exactly what the columns of a stoichiometric matrix record, two centuries later and with thousands of reactions at once.'
+  - term: 'Linear programming'
+    era: '1939–1947'
+    name: '"Programming" here means planning or scheduling, as in a military "program" of logistics, not writing software. The name was settled in the late 1940s in the US Air Force planning work around George Dantzig.'
+    story: 'Leonid Kantorovich formulated production-planning problems with linear constraints in Leningrad in 1939, work that went largely unnoticed in the West. George Dantzig independently developed the simplex method in 1947 for Air Force planning problems. Kantorovich shared the 1975 economics Nobel prize with Tjalling Koopmans for the theory of optimal allocation of resources.'
+  - term: 'Flux balance analysis'
+    era: '1986–1994'
+    name: '*Flux* is Latin for "a flow"; *balance* refers to the mass balance around each metabolite: at steady state, what is produced must be consumed.'
+    story: 'Linear programming was applied to metabolic stoichiometry in the 1980s; David Fell and J. Rankin Small used it in 1986 to study the limits on fat synthesis in adipose tissue. In 1993–1994 Amit Varma and Bernhard Palsson showed that such a model of *Escherichia coli* could predict growth and the secretion of by-products such as acetate. Palsson''s group went on to build genome-scale models covering essentially all known metabolic genes of an organism.'
+  - term: 'Elementary flux modes'
+    era: '1994'
+    name: '"Elementary" because each mode is a minimal pathway: remove any one of its reactions and no steady-state flow through the rest is possible.'
+    story: 'Stefan Schuster and Claus Hilgetag defined elementary flux modes in 1994 as the minimal steady-state routes through a network that respect reaction directions. Every feasible flux distribution is a non-negative combination of them, which makes them a way to enumerate all the pathways a cell could use. Their number grows combinatorially, so they are practical only for small or medium networks.'
+  - term: 'Flux variability analysis'
+    era: '2003'
+    name: 'Named for what it reports: how much each flux can vary while the network still achieves (nearly) optimal performance.'
+    story: 'Radhakrishnan Mahadevan and Christophe Schilling pointed out in 2003 that the optimum of a flux balance model is usually not unique, so a single reported flux vector can be misleading. They proposed solving two extra linear programs per reaction, minimizing and maximizing its flux subject to near-optimal growth, which is now a standard step in constraint-based modelling.'
+realLife:
+  - icon: '🧪'
+    title: 'Microbes as chemical factories'
+    text: 'Metabolic engineers use genome-scale models to decide which genes to delete or add so that a microbe grows and also makes a product. A widely cited 2011 example is an *E. coli* strain producing 1,4-butanediol, an industrial chemical used to make plastics and fibres, designed with the help of such models.'
+  - icon: '💊'
+    title: 'Finding drug targets in pathogens'
+    text: 'Setting a reaction''s flux bounds to zero in a model of a bacterium simulates deleting its gene. If predicted growth drops to zero, the enzyme is a candidate antibiotic target, and pairs of genes that are only lethal together point to drug combinations.'
+  - icon: '🚰'
+    title: 'Junctions in a water network'
+    text: 'At every junction of a pipe network, water in equals water out. With one pipe bringing in 10 litres per second and two pipes leaving, their flows must sum to 10. Writing that for every junction gives a matrix equation with zero on the right-hand side, the same structure as metabolic steady state.'
+  - icon: '🏭'
+    title: 'What is one more machine-hour worth?'
+    text: 'A factory that plans its production with a linear program also gets dual values for each constraint. If the dual value of the paint-shop hours is 40, one extra hour of paint-shop time would raise the optimal profit by about 40, which tells the manager what overtime is worth paying for.'
+flashcards:
+  - front: 'Stoichiometric matrix $S$'
+    back: 'Rows are metabolites, columns are reactions; $S_{ij}$ is the number of molecules of metabolite $i$ produced (positive) or consumed (negative) by one unit of reaction $j$.'
+  - front: 'Steady-state condition'
+    back: '$S v = 0$: every internal metabolite is produced exactly as fast as it is consumed. Feasible flux vectors lie in the null space of $S$.'
+  - front: 'Dimension of the steady-state flux space (ignoring bounds)'
+    back: '$\dim \operatorname{null}(S) = n - \operatorname{rank}(S)$ for $n$ reactions.'
+  - front: 'The FBA linear program'
+    back: 'Maximize $c^\top v$ subject to $S v = 0$ and $lb \le v \le ub$. Usually $c$ picks out the biomass reaction.'
+  - front: 'Where does a linear program attain its optimum?'
+    back: 'If a finite optimum exists and the feasible polytope has a vertex, at least one optimal point is a vertex. The optimum may be a whole edge or face, so the flux vector need not be unique.'
+  - front: 'Shadow price (dual value)'
+    back: 'The change in the optimal objective per unit relaxation of a constraint. For FBA: how much extra growth one more unit of a metabolite or of a flux bound would buy.'
+  - front: 'Flux variability analysis'
+    back: 'For each reaction, minimize and maximize its flux subject to the constraints plus objective at least a fraction (e.g. 90% or 100%) of its optimum. It reveals alternate optima.'
+  - front: 'Simulating a gene knockout'
+    back: 'Set the lower and upper bounds of the reactions catalysed only by that gene''s product to $0$, then re-solve the linear program.'
+  - front: 'Elementary flux mode'
+    back: 'A minimal steady-state pathway respecting reaction directions. Any feasible flux vector is a non-negative combination of elementary flux modes.'
+quiz:
+  - q: 'A metabolic model has 60 metabolites and 80 reactions, and its stoichiometric matrix has rank 58. What is the dimension of the null space of $S$?'
+    numeric: 22
+    explain: 'Rank–nullity: $80 - 58 = 22$. That many independent directions of steady-state flux exist before the bounds cut the space down to a polytope.'
+  - q: 'What does the constraint $S v = 0$ assume?'
+    choices: ['Every reaction has zero flux', 'Internal metabolite concentrations are constant in time', 'All reactions are reversible', 'The cell is not growing']
+    answer: 1
+    explain: '$S v$ is the vector of rates of change $d x/d t$ of the metabolite concentrations, so $S v = 0$ is the steady-state (quasi-steady-state) assumption. Fluxes can be large and the cell can grow; production and consumption just balance.'
+  - q: 'In the lesson''s toy network (uptake capped at 10, the high-yield reaction R3 capped at 4), what is the maximal biomass flux?'
+    numeric: 14
+    explain: 'Send 4 units of A through R3 (giving $8$ C) and the other 6 through R2 and R4 (giving $6$ C): $8 + 6 = 14$.'
+  - q: 'In the same network, R3 is knocked out (its upper bound set to 0). What is the new maximal biomass flux?'
+    numeric: 10
+    explain: 'All 10 units of A must go A → B → C, one C per A, so biomass is $10$. The knockout costs growth but is not lethal.'
+  - q: 'An FBA solver returns one optimal flux vector. Which statement is safest?'
+    choices: ['It is the unique flux distribution the cell uses', 'Every flux in it is at a bound', 'Other flux vectors may reach the same optimum, so check with flux variability analysis', 'Its fluxes are metabolite concentrations']
+    answer: 2
+    explain: 'Linear programs often have alternate optima (a whole optimal face). Solvers return one vertex, chosen by the algorithm, not by biology. FVA shows how much each flux can vary at the optimum.'
+  - q: 'The shadow price of the uptake bound in the toy network is 1. If the uptake cap were raised from 10 to 11, what would the optimal biomass become?'
+    numeric: 15
+    explain: 'The dual value says each extra unit of uptake adds 1 unit of biomass (it goes A → B → C because R3 is already full): $14 + 1 = 15$. This holds while the same set of constraints stays active.'
+  - q: 'Two genes are each non-essential on their own, but deleting both stops growth. This is called…'
+    choices: ['Synthetic lethality', 'Epistatic neutrality', 'Flux coupling', 'Haploinsufficiency']
+    answer: 0
+    explain: 'Synthetic lethality: each gene can compensate for the other. In the toy network, R2 and R3 are an example: either knockout alone leaves growth of 8 or 10, both together give 0.'
+exercises:
+  - id: steady-state-null-space
+    title: 'Steady-state fluxes from the SVD'
+    prompt: 'Implement `null_space(S, tol=1e-10)` that returns a matrix `N` whose columns are an **orthonormal basis** of the null space of `S`, computed from `np.linalg.svd(S)`. The rank is the number of singular values above `tol` times the largest singular value; the basis is the remaining rows of $V^\top$, transposed. Then any steady-state flux is `N @ w` for some weights `w`.'
+    starter: |
+      import numpy as np
+
+      def null_space(S, tol=1e-10):
+          # TODO: U, s, Vt = np.linalg.svd(S); find the rank; return the
+          # rows of Vt beyond the rank, as columns
+          pass
+
+      S = np.array([[1, -1, -1, 0, 0, 0],
+                    [0, 1, 0, -1, 0, -1],
+                    [0, 0, 2, 1, -1, 0]], dtype=float)
+      print(null_space(S))
+    solution: |
+      import numpy as np
+
+      def null_space(S, tol=1e-10):
+          S = np.asarray(S, dtype=float)
+          U, s, Vt = np.linalg.svd(S)
+          rank = int(np.sum(s > tol * (s[0] if s.size else 1.0)))
+          return Vt[rank:].T
+
+      S = np.array([[1, -1, -1, 0, 0, 0],
+                    [0, 1, 0, -1, 0, -1],
+                    [0, 0, 2, 1, -1, 0]], dtype=float)
+      print(null_space(S))
+    test: |
+      import numpy as np
+      S = np.array([[1, -1, -1, 0, 0, 0],
+                    [0, 1, 0, -1, 0, -1],
+                    [0, 0, 2, 1, -1, 0]], dtype=float)
+      N = null_space(S)
+      assert N is not None and N.shape == (6, 3), f"expected a 6x3 basis, got {None if N is None else N.shape}"
+      assert np.allclose(S @ N, 0, atol=1e-9), "S @ N should be zero: these must be steady-state fluxes"
+      assert np.allclose(N.T @ N, np.eye(3), atol=1e-9), "the basis should be orthonormal"
+      v = np.array([10, 6, 4, 6, 14, 0], dtype=float)
+      w = N.T @ v
+      assert np.allclose(N @ w, v, atol=1e-9), "the optimal flux (10,6,4,6,14,0) should lie in the span of N"
+      T = np.array([[1, -1, 0], [2, -2, 0]], dtype=float)  # rank 1
+      NT = null_space(T)
+      assert NT.shape == (3, 2), "a rank-1 matrix with 3 columns has a 2-dimensional null space"
+      assert np.allclose(T @ NT, 0, atol=1e-9)
+  - id: fba-by-vertices
+    title: 'A tiny FBA solver by enumerating vertices'
+    prompt: 'Implement `fba(S, lb, ub, c)` returning `(best_value, best_v)` for: maximize `c @ v` subject to `S @ v = 0`, `lb <= v <= ub`, where `S` is $m \times n$ with full row rank. Enumerate basic solutions: choose $n - m$ "nonbasic" reactions (`itertools.combinations`), fix each at its lower or upper bound (`itertools.product`), solve for the $m$ basic fluxes with `np.linalg.solve` (skip singular choices), keep the solution if it is within bounds (tolerance `1e-9`), and return the best one. This brute force is exponential, but it shows that LP optima sit at vertices.'
+    starter: |
+      import itertools
+      import numpy as np
+
+      def fba(S, lb, ub, c):
+          # TODO: loop over nonbasic sets and bound patterns, solve for the
+          # basic fluxes, keep the best feasible vertex
+          pass
+    solution: |
+      import itertools
+      import numpy as np
+
+      def fba(S, lb, ub, c):
+          S = np.asarray(S, dtype=float)
+          m, n = S.shape
+          best_value, best_v = -np.inf, None
+          for nonbasic in itertools.combinations(range(n), n - m):
+              basic = [j for j in range(n) if j not in nonbasic]
+              SB = S[:, basic]
+              if abs(np.linalg.det(SB)) < 1e-12:
+                  continue
+              for pattern in itertools.product([0, 1], repeat=n - m):
+                  v = np.zeros(n)
+                  for j, at_upper in zip(nonbasic, pattern):
+                      v[j] = ub[j] if at_upper else lb[j]
+                  v[basic] = np.linalg.solve(SB, -S[:, list(nonbasic)] @ v[list(nonbasic)])
+                  if np.all(v >= lb - 1e-9) and np.all(v <= ub + 1e-9):
+                      value = c @ v
+                      if value > best_value + 1e-9:
+                          best_value, best_v = value, v
+          return best_value, best_v
+    test: |
+      import numpy as np
+      S = np.array([[1, -1, -1, 0, 0, 0],
+                    [0, 1, 0, -1, 0, -1],
+                    [0, 0, 2, 1, -1, 0]], dtype=float)
+      lb = np.zeros(6)
+      ub = np.array([10, 1000, 4, 1000, 1000, 1000], dtype=float)
+      c = np.array([0, 0, 0, 0, 1, 0], dtype=float)
+      res = fba(S, lb, ub, c)
+      assert res is not None, "fba returned None"
+      val, v = res
+      assert abs(val - 14) < 1e-6, f"maximal biomass should be 14, got {val}"
+      assert np.allclose(S @ v, 0, atol=1e-8), "the optimal flux must satisfy S v = 0"
+      ko = ub.copy(); ko[2] = 0
+      assert abs(fba(S, lb, ko, c)[0] - 10) < 1e-6, "knocking out R3 should give biomass 10"
+      ko2 = ub.copy(); ko2[1] = 0; ko2[2] = 0
+      assert abs(fba(S, lb, ko2, c)[0]) < 1e-6, "knocking out R2 and R3 together should be lethal (0)"
+      more = ub.copy(); more[0] = 11
+      assert abs(fba(S, lb, more, c)[0] - 15) < 1e-6, "raising uptake to 11 should give 15 (shadow price 1)"
+---
+
+## The big picture
+
+A cell runs thousands of chemical reactions at once, and for most of them we do not know the kinetic parameters. What we *do* know well is the bookkeeping: which molecules each reaction consumes and produces. Flux balance analysis (FBA) shows how far that bookkeeping alone gets you. Write the reactions as the columns of a matrix, demand that nothing piles up or runs out (steady state), cap each reaction's rate, and ask which flow pattern makes the most biomass. That is a linear program, and its answer is often a surprisingly good prediction of how fast a microbe grows and what it secretes.
+
+For readers coming from ML, everything here is linear algebra you have seen before (null spaces, rank) plus one optimization tool this site has not covered yet, the linear program. The recap introduces just enough of it.
+
+## Recap
+
+**The stoichiometric matrix.** Number the metabolites $i = 1, \dots, m$ and the reactions $j = 1, \dots, n$. Then $S \in \mathbb{R}^{m \times n}$ has
+
+$$
+S_{ij} = \text{(molecules of metabolite } i \text{ produced by one unit of reaction } j) ,
+$$
+
+negative when the metabolite is consumed. The reaction $\mathrm{A} \to 2\,\mathrm{C}$ is a column with $-1$ in row A and $+2$ in row C. Exchange reactions, which move a metabolite across the system boundary (uptake of glucose, secretion of acetate, drain into biomass), have a single nonzero entry. Each column is sparse: a reaction touches only a handful of metabolites.
+
+**Steady state.** If $x$ is the vector of metabolite concentrations and $v$ the vector of reaction rates (fluxes), mass balance says $\dot x = S v$. Metabolism is fast compared with growth and regulation, so FBA assumes internal concentrations are constant:
+
+<KeyIdea title="Steady state is a null space">
+$$
+S v = 0 .
+$$
+
+Every feasible flux vector lies in $\operatorname{null}(S)$, a subspace of dimension $n - \operatorname{rank}(S)$. Genome-scale networks have many more reactions than independent metabolite balances, so this subspace is large and the data alone do not pin down $v$.
+</KeyIdea>
+
+**Bounds.** Each flux gets a lower and upper bound, $lb_j \le v_j \le ub_j$. Irreversible reactions have $lb_j = 0$. Uptake is capped by what the medium provides and what transporters can handle; a glucose uptake limit of $10$ mmol per gram dry weight per hour is a common default in *E. coli* models. Fluxes are in these units, mmol/gDW/h, and growth rate in $\mathrm{h}^{-1}$. (Conventions differ: in COBRA-style models an exchange reaction is usually written as "metabolite → nothing", so uptake shows up as a *negative* flux.)
+
+**Linear programming in one paragraph.** A linear program maximizes a linear function over a region cut out by linear equalities and inequalities:
+
+$$
+\max_{v} \; c^\top v \quad \text{subject to} \quad S v = 0, \quad lb \le v \le ub .
+$$
+
+- The **feasible set** is a convex polytope: the null space of $S$ intersected with a box.
+- The objective's level sets are parallel hyperplanes, so you slide one across the polytope until it last touches it. If a finite optimum exists, **it is attained at a vertex**, possibly along a whole optimal edge or face.
+- The **simplex method** walks from vertex to vertex uphill; **interior-point methods** cut through the inside. Both typically solve models with thousands of reactions in a fraction of a second.
+- **Duality.** Every LP has a dual LP whose optimal value is the same (when both are feasible). The dual variables are **shadow prices**: the gain in optimal objective per unit relaxation of each constraint. For FBA, the dual value of a metabolite's balance row says how much extra growth one free unit of that metabolite would buy; the dual value of a reaction bound (its **reduced cost**) says how much the objective would gain if that bound were loosened by one unit.
+
+<KeyIdea title="Flux balance analysis">
+Choose $c$ to select the **biomass reaction**, a pseudo-reaction that drains amino acids, nucleotides, lipids and cofactors in the proportions found in a gram of cells. The optimal value of
+
+$$
+\max_v \; v_{\text{biomass}} \quad \text{s.t.} \quad S v = 0, \; lb \le v \le ub
+$$
+
+is the predicted maximal growth rate, and the optimal $v$ is one flux distribution that achieves it.
+</KeyIdea>
+
+**Around the basic LP.**
+
+- **Gene knockouts.** Gene–protein–reaction rules (Boolean expressions such as "gene1 and gene2" for a two-subunit enzyme, "gene1 or gene2" for isozymes) say which reactions a gene deletion disables. Set those reactions' bounds to $0$ and re-solve. A gene is predicted **essential** if growth drops to (near) zero.
+- **Flux variability analysis (FVA).** Fix the objective at a fraction $f$ of its optimum, $c^\top v \ge f \cdot z^\star$, then minimize and maximize every flux in turn ($2n$ LPs). Narrow ranges are determined by the optimum; wide ranges flag alternate optima.
+- **Elementary flux modes (EFMs).** The minimal pathways through the network. With irreversible reactions the feasible fluxes (without upper bounds) form a convex cone, and EFMs generate it: every feasible $v$ is a non-negative combination of EFMs.
+
+| Object | Linear algebra | Biology |
+|---|---|---|
+| Column of $S$ | sparse vector | one reaction's stoichiometry |
+| $\operatorname{null}(S)$ | subspace, dim $n - \operatorname{rank} S$ | all balanced flow patterns |
+| bounds | a box | irreversibility, uptake limits, enzyme capacity |
+| optimum | vertex of a polytope | predicted growth state |
+| dual values | Lagrange multipliers | value of a metabolite or a bound |
+
+## Worked examples
+
+All three examples use one toy network with internal metabolites A, B and C and six reactions:
+
+| Reaction | Equation | Bounds |
+|---|---|---|
+| R1 | uptake → A | $0 \le v_1 \le 10$ |
+| R2 | A → B | $0 \le v_2$ |
+| R3 | A → 2 C | $0 \le v_3 \le 4$ |
+| R4 | B → C | $0 \le v_4$ |
+| R5 | C → biomass | $0 \le v_5$ |
+| R6 | B → secreted | $0 \le v_6$ |
+
+R3 is a high-yield route (two C per A) limited by enzyme capacity; R2 then R4 is a low-yield route.
+
+<Example title="Building S and checking a steady state">
+Rows A, B, C; columns R1 to R6:
+
+$$
+S = \begin{bmatrix} 1 & -1 & -1 & 0 & 0 & 0 \\ 0 & 1 & 0 & -1 & 0 & -1 \\ 0 & 0 & 2 & 1 & -1 & 0 \end{bmatrix}.
+$$
+
+The rows are independent, so $\operatorname{rank} S = 3$ and the null space has dimension $6 - 3 = 3$. Check the flux $v = (10, 6, 4, 6, 14, 0)$:
+
+- A: $10 - 6 - 4 = 0$ ✓
+- B: $6 - 6 - 0 = 0$ ✓
+- C: $2 \cdot 4 + 6 - 14 = 0$ ✓
+
+So $S v = 0$ and every bound holds: $v$ is feasible. Three elementary flux modes generate all feasible fluxes here: $e_1 = (1,1,0,1,1,0)$ (the low-yield route), $e_2 = (1,0,1,0,2,0)$ (the high-yield route) and $e_3 = (1,1,0,0,0,1)$ (uptake then secretion). Indeed $v = 6 e_1 + 4 e_2$.
+</Example>
+
+<Example title="Solving the FBA problem and reading the dual">
+Maximize $v_5$. Each unit of A gives two C through R3 but only one through R2 and R4, so use R3 as much as allowed: $v_3 = 4$ (giving $8$ C). The remaining $10 - 4 = 6$ units of A go through R2 and R4, giving $6$ C. Secreting B (R6) only wastes carbon, so $v_6 = 0$. The optimum is
+
+$$
+v^\star = (10, 6, 4, 6, 14, 0), \qquad z^\star = 14 .
+$$
+
+It is a vertex: three bounds are active ($v_1 = 10$, $v_3 = 4$, $v_6 = 0$), which together with three balance equations pins down all six fluxes. Without the cap on R3 the optimum would be $20$, all through R3.
+
+**Shadow prices.** Raise the uptake cap to $11$: the extra A must go the low-yield way, and biomass becomes $15$. Raise the R3 cap to $5$ instead: one unit of A moves from the low-yield to the high-yield route, gaining $2 - 1 = 1$, so biomass is again $15$. Both active bounds have dual value $1$. The dual objective, $10 \cdot 1 + 4 \cdot 1 = 14$, equals the primal optimum, as LP duality promises. The dual values on the metabolite rows are also all $1$: one free unit of A, B or C would each add one unit of biomass.
+</Example>
+
+<Example title="Knockouts and flux variability">
+**Single knockouts** (set both bounds of one reaction to $0$ and re-solve):
+
+| Knockout | Max biomass | Comment |
+|---|---|---|
+| R1 | $0$ | no carbon enters: essential |
+| R2 | $8$ | only R3, capped at 4 |
+| R3 | $10$ | only the low-yield route |
+| R4 | $8$ | B cannot become C |
+| R5 | $0$ | no biomass reaction |
+| R6 | $14$ | it was unused anyway |
+
+**Double knockout** R2 + R3 gives $0$: neither is essential alone, but together they are. That is synthetic lethality.
+
+**FVA at 100% of the optimum** gives a single value for every flux here: $v^\star$ is the unique optimum. **FVA at 90%** ($v_5 \ge 12.6$) opens up ranges: $v_3 \in [2.6,\ 4]$, $v_2$ and $v_4$ each in $[4.6,\ 7.4]$, $v_1 \in [8.6,\ 10]$ and secretion $v_6 \in [0,\ 1.4]$. For example, the most B the cell could secrete while growing at 90% is found by keeping R3 full ($8$ C), making the remaining $4.6$ C via R2 and R4, and secreting what is left: $10 - 4 - 4.6 = 1.4$.
+</Example>
+
+The demo below draws this network's feasible fluxes in the $(v_3, v_4)$ plane. Try the knockouts from the table, raise the uptake limit to see the shadow price, and switch to "Maximize v₄" to watch the optimum jump to a different vertex.
+
+<Demo name="fba-polytope" />
+
+<Pitfall title="One optimal vector is not a prediction of every flux">
+Solvers return one vertex of the optimal face, chosen by the algorithm. In genome-scale models many fluxes (parallel isozymes, futile cycles, alternative transporters) can vary at no cost to growth. Report FVA ranges, or use a tie-breaking objective such as parsimonious FBA, which among optimal solutions minimizes total flux.
+</Pitfall>
+
+<Pitfall title="Fluxes are not concentrations, and the objective is an assumption">
+FBA says nothing about metabolite levels or about regulation, and "the cell maximizes growth" is a hypothesis. It works well for microbes evolved or selected for fast growth in a given medium, and poorly for, say, a differentiated human cell. Blocked reactions (that can never carry flux at steady state) and thermodynamically impossible loops are common artefacts to check for.
+</Pitfall>
+
+## Where it shows up in BioAI
+
+<MLConnection title="Where this shows up in BioAI">
+- **COBRApy** (Python) and the **COBRA Toolbox** (MATLAB) are the standard libraries: `model.optimize()` solves the FBA linear program, and `flux_variability_analysis` and single- and double-gene deletion functions implement the methods above. COBRApy ships the textbook *E. coli* core model (95 reactions, 72 metabolites).
+- **BiGG Models** is a curated database of genome-scale reconstructions with standardized identifiers, for example iML1515 for *E. coli* K-12 MG1655 and Recon3D for human metabolism. Models are exchanged as SBML files.
+- **Beyond plain FBA**: MOMA (minimization of metabolic adjustment) predicts knockout fluxes by staying close, in the least-squares sense, to the wild-type flux vector, a quadratic program; OptKnock searches for knockouts that couple product formation to growth, a bilevel optimization. These are the classic strain-design tools.
+- **Constraints from omics data.** Gene expression is used to tighten bounds and build tissue- or patient-specific models, for example in cancer metabolism, so FBA becomes a constraint layer on top of measured data.
+- **Hybrid mechanistic–ML models.** Fluxes simulated by FBA are used as interpretable features for ML models, for example in studies of how antibiotics act on bacterial metabolism. Hybrid neural–mechanistic models go further: a network predicts inputs such as uptake bounds, and an FBA-like layer enforces mass balance, which a pure black-box model cannot guarantee.
+- **Differentiable optimization.** An LP's optimal value changes piecewise linearly with its bounds, and its slope with respect to each bound is that bound's dual value. That is what lets an FBA problem sit inside a gradient-based pipeline: the shadow prices above are its gradients.
+</MLConnection>
+
+## Going deeper
+
+<DeepDive title="Why a linear program's optimum sits at a vertex">
+Let $P$ be a bounded polytope, so every point $v \in P$ is a convex combination of its vertices $u_1, \dots, u_K$: $v = \sum_k \theta_k u_k$ with $\theta_k \ge 0$ and $\sum_k \theta_k = 1$. By linearity,
+
+$$
+c^\top v = \sum_k \theta_k\, c^\top u_k \le \max_k c^\top u_k \sum_k \theta_k = \max_k c^\top u_k .
+$$
+
+So no point beats the best vertex. If several vertices tie, every convex combination of them is also optimal: that is an optimal edge or face, and the reason FBA solutions are often not unique. (For unbounded feasible sets the same holds whenever a finite optimum exists and the set has at least one vertex.)
+
+In algebraic terms, a vertex of $\lbrace v : S v = 0,\ lb \le v \le ub \rbrace$ with $S$ of full row rank $m$ is a **basic solution**: pick $n - m$ fluxes and fix each at one of its bounds, then solve the $m \times m$ system for the rest. The simplex method moves between such solutions by swapping one fixed flux for one free flux at a time, never decreasing the objective. The code exercise enumerates them all.
+</DeepDive>
+
+<DeepDive title="The dual of FBA and where shadow prices come from">
+Write the Lagrangian with multipliers $\lambda$ for $S v = 0$, $\mu \ge 0$ for $v \le ub$ and $\nu \ge 0$ for $v \ge lb$:
+
+$$
+L(v, \lambda, \mu, \nu) = c^\top v + \lambda^\top S v + \mu^\top (ub - v) + \nu^\top (v - lb).
+$$
+
+For any feasible $v$ the last three terms are non-negative, so $L \ge c^\top v$. Maximizing $L$ over unconstrained $v$ is finite only if the coefficient of $v$ vanishes, $c + S^\top \lambda - \mu + \nu = 0$, and then $L = \mu^\top ub - \nu^\top lb$. That gives the dual LP
+
+$$
+\min_{\lambda, \mu \ge 0, \nu \ge 0} \; \mu^\top ub - \nu^\top lb \quad \text{s.t.} \quad \mu - \nu - S^\top \lambda = c .
+$$
+
+Weak duality (dual value at least the primal value) is the inequality above; strong duality says they are equal at the optimum. Differentiating the optimal value with respect to $ub_j$ gives $\mu_j$: the shadow price of that bound. Complementary slackness says $\mu_j > 0$ only if $v_j = ub_j$.
+
+For the toy network, take $\lambda_A = \lambda_B = \lambda_C = 1$ (here a positive $\lambda_i$ is the value of a unit of metabolite $i$) and check each reaction's condition: R1 gives $\mu_1 = 1$, R3 gives $\mu_3 = -1 + 2 = 1$, R6 gives $\nu_6 = 1$ (forcing one unit of secretion would cost one unit of growth), and the others are zero. The dual objective is $10 \mu_1 + 4 \mu_3 = 14$, matching the primal optimum. Sign conventions for these values differ between solvers and packages, so check the documentation before interpreting a sign.
+</DeepDive>
+
+<DeepDive title="From null space to flux cone">
+Without bounds, steady states form the subspace $\operatorname{null}(S)$, and the SVD gives an orthonormal basis for it. Irreversibility ($v_j \ge 0$ for many $j$) turns the subspace into a **polyhedral cone**: closed under adding fluxes and scaling them by positive numbers, but not under negation. A basis no longer describes it; you need its extreme rays. When every reaction is irreversible, the elementary flux modes are exactly those rays, and the statement "every feasible flux is a non-negative combination of EFMs" is the finite-generation theorem for polyhedral cones (Minkowski–Weyl). With reversible reactions there can be more EFMs than extreme rays, but the same non-negative decomposition still holds. Upper bounds then slice the cone into the bounded polytope the LP optimizes over.
+</DeepDive>
+
+## Practice problems
+
+<Problem level="warm-up">
+Write the stoichiometric matrix for the network: R1: uptake → X, R2: X → Y + Z, R3: Y → biomass, R4: Z → secreted, with metabolites in the order X, Y, Z. What are its rank and the dimension of its null space?
+
+<Hint>Each reaction is a column; uptake and the drains have a single nonzero entry.</Hint>
+<Solution>
+$$
+S = \begin{bmatrix} 1 & -1 & 0 & 0 \\ 0 & 1 & -1 & 0 \\ 0 & 1 & 0 & -1 \end{bmatrix}.
+$$
+
+The three rows are independent (each of columns R1, R3, R4 has a single nonzero in a different row), so the rank is $3$ and the null space has dimension $4 - 3 = 1$. It is spanned by $(1, 1, 1, 1)$: the only steady state is "everything at the same rate".
+</Solution>
+</Problem>
+
+<Problem level="standard">
+In the lesson's toy network, which of these flux vectors are steady states, and which are also feasible? (a) $(10, 10, 0, 10, 10, 0)$, (b) $(10, 4, 6, 4, 16, 0)$, (c) $(8, 5, 3, 4, 10, 1)$.
+
+<Solution>
+(a) A: $10 - 10 - 0 = 0$, B: $10 - 10 - 0 = 0$, C: $0 + 10 - 10 = 0$. Steady and within bounds: feasible, biomass 10.
+
+(b) Balanced (A: $10 - 4 - 6 = 0$, B: $4 - 4 = 0$, C: $12 + 4 - 16 = 0$), but $v_3 = 6$ exceeds its cap of $4$: steady but infeasible.
+
+(c) A: $8 - 5 - 3 = 0$, B: $5 - 4 - 1 = 0$, C: $6 + 4 - 10 = 0$. Feasible, with biomass 10 and one unit of B secreted.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Add an isozyme R7: B → C (bounds $0 \le v_7$) to the toy network. What is the new maximal biomass, and what does FVA at 100% of the optimum report for $v_4$ and $v_7$?
+
+<Hint>R4 and R7 do exactly the same chemistry.</Hint>
+<Solution>
+The optimum is still $14$: the bottleneck is uptake and the R3 cap, not the B → C step. Now any split $v_4 + v_7 = 6$ is optimal, so FVA reports $v_4 \in [0, 6]$ and $v_7 \in [0, 6]$, while all other fluxes stay fixed. A solver will report one split, for example $(6, 0)$, but that choice carries no biological information. Knocking out either isozyme alone has no effect on growth.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+In the toy network, suppose the cell must also secrete at least $2$ units of B (set $lb_6 = 2$). What is the new maximal biomass? Use the dual value $\nu_6 = 1$ to predict it, then check directly.
+
+<Solution>
+Prediction: each forced unit of secretion costs one unit of biomass, so $14 - 2 = 12$.
+
+Check: uptake 10, R3 full at 4 (giving $8$ C), leaving $6$ units of A, of which $2$ must be secreted as B; the other $4$ go through R4 to give $4$ C. Biomass $= 8 + 4 = 12$ ✓. The prediction holds because the same constraints stay active; for a large enough change (more than 6 units of forced secretion) R3 would also be affected and the shadow price would change.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Flux variability at 90% in the toy network gave $v_3 \in [2.6,\ 4]$. Derive the lower end by hand.
+
+<Hint>With $v_3$ small, the low-yield route must make up the difference, but total uptake is capped at 10.</Hint>
+<Solution>
+Biomass is $v_5 = 2 v_3 + v_4$ and uptake is $v_1 = v_3 + v_2 \ge v_3 + v_4$ (since $v_2 = v_4 + v_6$). We need $2 v_3 + v_4 \ge 12.6$ and $v_3 + v_4 \le 10$. Minimizing $v_3$ makes $v_4$ as large as possible, $v_4 = 10 - v_3$, so $2 v_3 + 10 - v_3 \ge 12.6$, i.e. $v_3 \ge 2.6$. At that point $v_4 = 7.4$, matching the FVA range for $v_4$.
+</Solution>
+</Problem>
+
+<Problem level="challenge">
+Show that if $v$ and $w$ are both optimal solutions of an FBA problem, then so is every point $\theta v + (1 - \theta) w$ with $0 \le \theta \le 1$. Conclude that FVA ranges at 100% of the optimum are intervals, and explain why computing them needs only $2n$ linear programs.
+
+<Hint>Feasibility is preserved by convex combinations; the objective is linear.</Hint>
+<Solution>
+Let $u = \theta v + (1-\theta) w$. Then $S u = \theta S v + (1-\theta) S w = 0$, and each coordinate $u_j$ lies between $v_j$ and $w_j$, both in $[lb_j, ub_j]$, so $u$ is feasible. Its objective is $c^\top u = \theta z^\star + (1 - \theta) z^\star = z^\star$, so $u$ is optimal. The optimal set is therefore convex.
+
+The projection of a convex set onto one coordinate is convex, i.e. an interval. So the set of values $v_j$ takes over all optimal solutions is an interval $[\min, \max]$, and its two ends are found by two LPs: minimize and maximize $v_j$ subject to the original constraints plus $c^\top v \ge z^\star$. Over $n$ reactions that is $2n$ LPs. (It is also why FVA cannot reveal correlations between fluxes: the box of ranges usually contains infeasible combinations.)
+</Solution>
+</Problem>
+
+<Problem level="challenge">
+In the toy network, the cap on R3 is removed. Show that the elementary flux mode $e_2 = (1,0,1,0,2,0)$ alone is optimal, and explain, using the vertex picture, why the biomass yield per unit of uptake can never exceed $2$ in this network, whatever the bounds.
+
+<Solution>
+Without the R3 cap, every unit of A can go through R3, so $v = 10\, e_2 = (10, 0, 10, 0, 20, 0)$ gives biomass $20$. Any feasible flux is $v = a e_1 + b e_2 + c\, e_3$ with $a, b, c \ge 0$, and then uptake is $v_1 = a + b + c$ and biomass is $v_5 = a + 2b$. So
+
+$$
+\frac{v_5}{v_1} = \frac{a + 2b}{a + b + c} \le 2 ,
+$$
+
+with equality only when $a = c = 0$. The yield of any mixture is a weighted average of the yields of the modes it uses ($1$, $2$ and $0$), so it cannot exceed the best mode. Bounds can only restrict which mixtures are allowed, never create a better mode.
+</Solution>
+</Problem>

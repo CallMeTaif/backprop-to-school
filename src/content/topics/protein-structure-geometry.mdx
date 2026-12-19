@@ -1,0 +1,431 @@
+---
+title: 'Protein Structure Geometry'
+tier: bio
+area: 'BioAI'
+order: 55
+summary: 'The geometry behind every protein structure tool: bond angles and signed dihedrals, the Ramachandran plot, rotations and quaternions, optimal superposition with the Kabsch algorithm, distance maps and MDS, TM-score and lDDT, and why structure models must respect rotations.'
+minutes: 60
+prerequisites: [svd-and-pca, orthogonality-and-projections, trigonometry, vectors-and-norms]
+origins:
+  - term: 'Dihedral (torsion) angle'
+    era: '1960'
+    name: '*Dihedral* is from the Greek *di-* "two" and *hedra* "seat" or "face": the angle between two planes. *Torsion* is from the Latin *torquere*, "to twist", because the angle measures the twist about a bond.'
+    story: 'Chemists had long described how groups rotate about single bonds. In 1960 William Klyne and Vladimir Prelog proposed a standard vocabulary for these conformations, including the sign of the torsion angle, and IUPAC recommendations use the same convention: looking along the central bond, the angle is positive if the near bond must turn clockwise to cover the far one.'
+  - term: 'Ramachandran plot'
+    era: '1963'
+    name: 'Named after the Indian biophysicist G. N. Ramachandran (1922–2001), first author of the paper that introduced it.'
+    story: 'In 1963 Ramachandran, C. Ramakrishnan and V. Sasisekharan, working in Madras, treated atoms as hard spheres and asked which pairs of backbone angles $(\varphi, \psi)$ avoid clashes. Only a few regions survived, and they contained the $\alpha$-helix and $\beta$-sheet. Plotting the angles of a new structure on this map is still a standard quality check.'
+  - term: 'Quaternions $i^2 = j^2 = k^2 = ijk = -1$'
+    era: '1843'
+    name: 'From the Latin *quaternio*, "a set of four": a quaternion has four components, one real and three imaginary.'
+    story: 'William Rowan Hamilton had searched for years for a way to multiply triples of numbers. On 16 October 1843, walking along the Royal Canal in Dublin, he realized he needed four components and scratched the defining relations into the stone of Broom Bridge. Quaternions were long overshadowed by vector notation, then returned in the 20th century as the standard way to store rotations in aerospace, graphics and molecular modelling.'
+  - term: 'Kabsch algorithm and the Procrustes problem'
+    era: '1962–1978'
+    name: '*Procrustes* was a bandit of Greek myth who stretched or cut his guests to fit his bed. In 1962 John Hurley and Raymond Cattell borrowed the name for forcing one data configuration to fit another. The structural-biology version is named after Wolfgang Kabsch.'
+    story: 'Peter Schönemann solved the orthogonal Procrustes problem with an SVD in 1966, in psychometrics. Wolfgang Kabsch, a crystallographer, published a compact solution for the best rotation between two sets of vectors in 1976, followed in 1978 by a note on the case where the optimum would be a reflection. Every RMSD between two protein structures is computed this way.'
+  - term: 'TM-score'
+    era: '2004'
+    name: '*Template Modeling score*: it was designed to judge models of a protein built from a known structure (a template).'
+    story: 'Yang Zhang and Jeffrey Skolnick introduced it in 2004 to fix two problems of RMSD: it is dominated by the worst-fitting parts, and its typical values grow with protein length. Their length-dependent scale $d_0(L)$ makes scores of unrelated proteins roughly length-independent, so values above about 0.5 can be read as "same fold" across proteins of very different sizes.'
+realLife:
+  - icon: '💇'
+    title: 'Perms rearrange protein geometry'
+    text: 'Hair keratin is held in shape partly by disulfide bonds between cysteine residues. A perm breaks them with a reducing lotion while the hair is wound on rollers, then an oxidizing neutralizer forms new bonds that lock in the curl.'
+  - icon: '🍳'
+    title: 'Cooking an egg'
+    text: 'Raw egg white is a clear solution of folded proteins. Heat unfolds them, their exposed parts stick together, and the white turns opaque and firm. The sequence is unchanged; only the three-dimensional geometry has changed, and it does not fold back on cooling.'
+  - icon: '📡'
+    title: 'GPS: position from distances'
+    text: 'A GPS receiver computes its position from its distances to satellites with known positions; it needs at least four, three for the coordinates and one to correct its own clock. Recovering coordinates from distances is the same problem as rebuilding a protein from its distance map.'
+  - icon: '💊'
+    title: 'Designing drugs against a known shape'
+    text: 'The HIV protease inhibitors of the 1990s were developed with the help of X-ray structures of the enzyme''s active site, a landmark of structure-based drug design. Comparing a drug-bound and a free structure starts with a superposition and an RMSD.'
+flashcards:
+  - front: 'Angle between bond vectors $u$ and $v$'
+    back: '$\cos\theta = \dfrac{u \cdot v}{\lVert u \rVert\, \lVert v \rVert}$. For the angle at atom B in A–B–C use $u = A - B$ and $v = C - B$.'
+  - front: 'Signed dihedral angle of points $p_0, p_1, p_2, p_3$'
+    back: 'With $b_1 = p_1 - p_0$, $b_2 = p_2 - p_1$, $b_3 = p_3 - p_2$: $\;\omega = \operatorname{atan2}\big(\lVert b_2 \rVert\, b_1 \cdot (b_2 \times b_3),\ (b_1 \times b_2)\cdot(b_2 \times b_3)\big)$.'
+  - front: 'The backbone dihedrals $\varphi$, $\psi$, $\omega$'
+    back: '$\varphi$: C$_{i-1}$–N–C$_\alpha$–C. $\psi$: N–C$_\alpha$–C–N$_{i+1}$. $\omega$: C$_\alpha$–C–N$_{i+1}$–C$_{\alpha,i+1}$, close to $180^\circ$ (trans) because the peptide bond is planar.'
+  - front: 'Where do $\alpha$-helices and $\beta$-strands sit on the Ramachandran plot?'
+    back: 'Helix near $(\varphi, \psi) \approx (-60^\circ, -45^\circ)$; strands near $(-120^\circ, +130^\circ)$. Positive $\varphi$ is rare except for glycine.'
+  - front: 'A proper rotation matrix'
+    back: '$R^\top R = I$ and $\det R = +1$ (the group SO(3)). $\det R = -1$ would be a reflection, which turns a protein into its mirror image.'
+  - front: 'Kabsch algorithm'
+    back: 'Center both sets, $H = \sum_i x_i y_i^\top = U S V^\top$, $d = \operatorname{sign}\det(VU^\top)$, $R = V \operatorname{diag}(1, 1, d)\, U^\top$. Then $R x_i \approx y_i$ with minimal RMSD.'
+  - front: 'TM-score'
+    back: '$\mathrm{TM} = \max \frac{1}{L}\sum_i \frac{1}{1 + (d_i/d_0)^2}$, $\;d_0(L) = 1.24\sqrt[3]{L - 15} - 1.8$ Å. In $(0, 1]$; about $0.17$ for random pairs, above $0.5$ usually the same fold.'
+  - front: 'Classical MDS from a distance matrix'
+    back: 'Gram matrix $G = -\tfrac12 J D^{(2)} J$ with $J = I - \tfrac1n \mathbf 1\mathbf 1^\top$; take the top 3 eigenpairs, $X = U_3 \Lambda_3^{1/2}$. Unique only up to rotation, translation and **reflection**.'
+  - front: 'pLDDT'
+    back: 'AlphaFold''s per-residue confidence, a predicted lDDT on a 0–100 scale. Above 90 very high, 70–90 confident, 50–70 low, below 50 very low (often a disordered region).'
+quiz:
+  - q: 'Atoms A $= (1, 1, 0)$, B $= (0, 0, 0)$, C $= (1, 0, 1)$. What is the bond angle A–B–C in degrees?'
+    numeric: 60
+    tol: 0.1
+    explain: '$u = (1, 1, 0)$ and $v = (1, 0, 1)$, so $\cos\theta = 1/(\sqrt2 \cdot \sqrt2) = 0.5$ and $\theta = 60^\circ$.'
+  - q: 'After superposition, three atoms are off by $1$, $2$ and $2$ Å. What is the RMSD in Å?'
+    numeric: 1.732
+    tol: 0.002
+    explain: '$\sqrt{(1 + 4 + 4)/3} = \sqrt3 \approx 1.732$. RMSD averages squared deviations, so the larger errors dominate.'
+  - q: 'In the Kabsch algorithm you find $\det(VU^\top) = -1$. What does it mean?'
+    choices: ['The structures are identical', 'The unconstrained best orthogonal fit is a reflection, so flip the sign of the last singular direction to get a proper rotation', 'The SVD failed and must be recomputed', 'The translation was wrong']
+    answer: 1
+    explain: 'An orthogonal matrix with determinant $-1$ mirrors the structure. Using $\operatorname{diag}(1, 1, -1)$ gives the best proper rotation at the cost of the smallest singular value: the error grows by $4\sigma_3$ in the sum of squares.'
+  - q: 'What is the TM-score scale $d_0$ for a protein of length $L = 100$ (in Å)?'
+    numeric: 3.652
+    tol: 0.003
+    explain: '$1.24 \cdot 85^{1/3} - 1.8 = 1.24 \cdot 4.397 - 1.8 \approx 3.652$.'
+  - q: 'Which backbone angles are typical of an $\alpha$-helix?'
+    choices: ['$(\varphi, \psi) \approx (+60^\circ, +45^\circ)$', '$(\varphi, \psi) \approx (-120^\circ, +130^\circ)$', '$(\varphi, \psi) \approx (180^\circ, 180^\circ)$', '$(\varphi, \psi) \approx (-60^\circ, -45^\circ)$']
+    answer: 3
+    explain: 'Right-handed $\alpha$-helices cluster around $(-60^\circ, -45^\circ)$. $(-120^\circ, +130^\circ)$ is the $\beta$ region, and positive $\varphi$ is mostly reserved for glycine.'
+  - q: 'You reflect a whole protein structure through a plane. Which quantity changes?'
+    choices: ['The sign of every dihedral angle', 'The distance matrix', 'The contact map', 'Every bond angle']
+    answer: 0
+    explain: 'Reflections preserve all distances and unsigned angles, so distance maps, contact maps and bond angles are unchanged. A signed dihedral uses a triple product, which flips sign, so $(\varphi, \psi)$ for a helix would move to the left-handed region.'
+  - q: 'A region of an AlphaFold model has pLDDT around 35. What is the best reading?'
+    choices: ['It is predicted with atomic accuracy', 'It is a confident $\beta$-sheet', 'It is predicted with very low confidence and is often intrinsically disordered', 'It has a high RMSD to the true structure, measured exactly']
+    answer: 2
+    explain: 'pLDDT below 50 means very low confidence; such regions are often disordered in reality and should not be interpreted as a structure. pLDDT is a prediction of lDDT, not a measured error.'
+exercises:
+  - id: dihedral-angle
+    title: 'Signed dihedral angle'
+    prompt: 'Write `dihedral(p0, p1, p2, p3)` returning the signed dihedral angle in degrees in $(-180, 180]$, using $\omega = \operatorname{atan2}\big(\lVert b_2 \rVert\, b_1 \cdot (b_2 \times b_3),\ (b_1 \times b_2)\cdot(b_2 \times b_3)\big)$ with $b_1 = p_1 - p_0$, $b_2 = p_2 - p_1$, $b_3 = p_3 - p_2$.'
+    starter: |
+      import numpy as np
+
+      def dihedral(p0, p1, p2, p3):
+          # TODO: bond vectors, two cross products, atan2
+          pass
+
+      print(dihedral(np.array([1., 0, -1]), np.zeros(3), np.array([0., 0, 1]), np.array([-1., 1, 1])))
+    solution: |
+      import numpy as np
+
+      def dihedral(p0, p1, p2, p3):
+          p0, p1, p2, p3 = (np.asarray(p, dtype=float) for p in (p0, p1, p2, p3))
+          b1, b2, b3 = p1 - p0, p2 - p1, p3 - p2
+          n1, n2 = np.cross(b1, b2), np.cross(b2, b3)
+          y = np.linalg.norm(b2) * (b1 @ n2)
+          x = n1 @ n2
+          return np.degrees(np.arctan2(y, x))
+
+      print(dihedral(np.array([1., 0, -1]), np.zeros(3), np.array([0., 0, 1]), np.array([-1., 1, 1])))
+    test: |
+      import numpy as np
+      p = [np.array([1., 0, -1]), np.zeros(3), np.array([0., 0, 1]), np.array([-1., 1, 1])]
+      w = dihedral(*p)
+      assert w is not None and abs(w - 135) < 1e-9, f"expected +135, got {w}"
+      m = [q * np.array([1, -1, 1]) for q in p]
+      assert abs(dihedral(*m) + 135) < 1e-9, "a mirror image must flip the sign"
+      assert abs(dihedral([1, 0, 0], [0, 0, 0], [0, 0, 1], [0, 1, 1]) - 90) < 1e-9, "IUPAC sign convention: expected +90"
+      assert abs(abs(dihedral([1, 0, 0], [0, 0, 0], [0, 0, 1], [-1, 0, 1])) - 180) < 1e-9, "trans arrangement should be 180"
+      rng = np.random.default_rng(0)
+      pts = rng.normal(size=(4, 3))
+      Q, _ = np.linalg.qr(rng.normal(size=(3, 3)))
+      if np.linalg.det(Q) < 0:
+          Q[:, 0] *= -1
+      moved = pts @ Q.T + np.array([3.0, -1.0, 2.0])
+      assert abs(dihedral(*pts) - dihedral(*moved)) < 1e-9, "dihedrals must be invariant to rotation and translation"
+  - id: kabsch-rmsd
+    title: 'Kabsch superposition and RMSD'
+    prompt: 'Write `kabsch(P, Q)` for two $N \times 3$ arrays of matched atoms. Center both, form $H = X^\top Y$, take its SVD $H = U S V^\top$, set $d = \operatorname{sign}\det(VU^\top)$ and $R = V\operatorname{diag}(1, 1, d)U^\top$. Return `(R, rmsd)` where rmsd is that of the rotated, centered `P` against the centered `Q`.'
+    starter: |
+      import numpy as np
+
+      def kabsch(P, Q):
+          # TODO: center, H = X.T @ Y, SVD, reflection fix, rotate, RMSD
+          pass
+    solution: |
+      import numpy as np
+
+      def kabsch(P, Q):
+          X = P - P.mean(axis=0)
+          Y = Q - Q.mean(axis=0)
+          U, S, Vt = np.linalg.svd(X.T @ Y)
+          d = np.sign(np.linalg.det(Vt.T @ U.T))
+          R = Vt.T @ np.diag([1.0, 1.0, d]) @ U.T
+          diff = X @ R.T - Y
+          return R, np.sqrt((diff ** 2).sum(axis=1).mean())
+    test: |
+      import numpy as np
+      P = np.array([[0, 0, 0], [2, 0, 0], [0, 1, 0], [0, 0, 3]], dtype=float)
+      Rz = np.array([[0, -1, 0], [1, 0, 0], [0, 0, 1]], dtype=float)
+      out = kabsch(P, P @ Rz.T + np.array([1.0, 1.0, 1.0]))
+      assert out is not None, "return (R, rmsd)"
+      R, r = out
+      assert r < 1e-9 and np.allclose(R, Rz), "should recover the 90-degree rotation about z exactly"
+      R2, r2 = kabsch(P, P * np.array([1, 1, -1]))
+      assert abs(np.linalg.det(R2) - 1) < 1e-9, "R must be a proper rotation even for a mirror image"
+      assert abs(r2 - 0.6713) < 1e-3, f"mirror image: expected RMSD 0.6713, got {r2}"
+      rng = np.random.default_rng(0)
+      A = rng.normal(size=(30, 3))
+      M, _ = np.linalg.qr(rng.normal(size=(3, 3)))
+      if np.linalg.det(M) < 0:
+          M[:, 0] *= -1
+      B = A @ M.T + 0.1 * rng.normal(size=(30, 3))
+      R3, r3 = kabsch(A, B)
+      assert np.allclose(R3, M, atol=0.1), "noisy rotation not recovered"
+      assert r3 < np.sqrt((((A - A.mean(0)) - (B - B.mean(0))) ** 2).sum(1).mean()), "superposition must lower the RMSD"
+---
+
+## The big picture
+
+A protein structure file is, at heart, a list of atoms with $(x, y, z)$ coordinates in ångströms (1 Å $= 10^{-10}$ m). Everything people say about a structure, that a loop is flexible, that a model is accurate, that two proteins share a fold, is computed from those coordinates with a handful of geometric tools: dot products for angles, cross products for twists, the SVD for the best rotation, and eigenvectors for turning distances back into coordinates.
+
+The coordinates themselves are arbitrary: rotate or move the whole protein and it is still the same protein. Good descriptors and good models must respect that. This idea runs from the humble RMSD all the way to AlphaFold, whose loss and architecture were designed so that rotating the input does nothing harmful to the output.
+
+## Recap
+
+### Bonds, angles and dihedrals
+
+A **bond vector** is a difference of coordinates, $b = x_j - x_i$, with length $\lVert b \rVert$. In the protein backbone each residue contributes N, C$_\alpha$ and C atoms, with N–C$_\alpha$ $\approx 1.46$ Å, C$_\alpha$–C $\approx 1.52$ Å and the peptide bond C–N $\approx 1.33$ Å; consecutive C$_\alpha$ atoms sit about $3.8$ Å apart. The **bond angle** at B in A–B–C comes from the dot product,
+
+$$
+\cos\theta = \frac{(A - B)\cdot(C - B)}{\lVert A - B \rVert\,\lVert C - B \rVert}.
+$$
+
+Bond lengths and angles are nearly fixed by chemistry. The freedom of a protein is in the **dihedral angles**: the twist about a bond, defined by four consecutive atoms. The normals $n_1 = b_1 \times b_2$ and $n_2 = b_2 \times b_3$ of the two planes meet at the dihedral angle, and the sign tells which way the twist goes:
+
+<KeyIdea title="Signed dihedral angle">
+For points $p_0, p_1, p_2, p_3$ with $b_k = p_k - p_{k-1}$,
+
+$$
+\omega = \operatorname{atan2}\Big(\lVert b_2 \rVert\; b_1 \cdot (b_2 \times b_3),\;\; (b_1 \times b_2)\cdot(b_2 \times b_3)\Big) \in (-180^\circ, 180^\circ].
+$$
+
+The second argument is $\lVert n_1 \rVert\lVert n_2 \rVert\cos\omega$ and the first is $\lVert n_1 \rVert\lVert n_2 \rVert\sin\omega$, so atan2 returns the full signed angle. Positive means: looking down $b_2$, the near bond turns clockwise to eclipse the far bond (the IUPAC convention).
+</KeyIdea>
+
+Using $\arccos$ of the normals' dot product alone loses the sign, and the sign matters: it distinguishes right- from left-handed twists.
+
+**Backbone angles.** Per residue, $\varphi$ is the dihedral C$_{i-1}$–N–C$_\alpha$–C and $\psi$ is N–C$_\alpha$–C–N$_{i+1}$. The third, $\omega$ (about the peptide bond), stays near $180^\circ$ because the peptide bond has partial double-bond character; the rare cis case ($\omega \approx 0^\circ$) occurs mostly before proline. The **Ramachandran plot** scatters $(\varphi, \psi)$ for every residue: right-handed $\alpha$-helices cluster near $(-60^\circ, -45^\circ)$, $\beta$-strands near $(-120^\circ, +130^\circ)$, and the positive-$\varphi$ side is sparsely populated, mostly by glycine, which has no side chain to clash. Residues in forbidden regions are a red flag in an experimental or predicted model.
+
+### Rotations, quaternions and centering
+
+A **rotation** is a matrix with $R^\top R = I$ (it preserves lengths and angles) and $\det R = +1$ (it preserves handedness). These form the group SO(3); adding translations gives the rigid motions SE(3), and adding reflections gives E(3). For example,
+
+$$
+R_z(\theta) = \begin{bmatrix} \cos\theta & -\sin\theta & 0 \\ \sin\theta & \cos\theta & 0 \\ 0 & 0 & 1 \end{bmatrix}.
+$$
+
+A rotation by angle $\theta$ about a unit axis $u$ can also be stored as the unit **quaternion** $q = \big(\cos\tfrac\theta2,\ \sin\tfrac\theta2\, u\big)$, acting by $v \mapsto q\,v\,\bar q$. Four numbers instead of nine, composition is quaternion multiplication, they interpolate smoothly and they avoid the gimbal lock of Euler angles. Note that $q$ and $-q$ give the same rotation. AlphaFold2 uses quaternions to parameterize the rotation updates of its residue frames.
+
+**Centering** removes translation: subtract the centroid $\bar x = \frac1N\sum_i x_i$ from every atom. After centering, comparing two structures only requires finding a rotation.
+
+### RMSD and the Kabsch algorithm
+
+The **root-mean-square deviation** of matched atoms is
+
+$$
+\operatorname{RMSD} = \sqrt{\frac1N \sum_{i=1}^N \lVert x_i - y_i \rVert^2},
+$$
+
+and it is only meaningful after the best superposition $\min_{R, t}$ of $\sum_i \lVert R x_i + t - y_i \rVert^2$. The optimal translation matches the centroids, so center both sets first; the rotation is then an orthogonal Procrustes problem with a closed-form solution.
+
+<KeyIdea title="Kabsch algorithm">
+With centered coordinates $x_i, y_i$ (rows of $X$ and $Y$), form the $3 \times 3$ covariance $H = \sum_i x_i y_i^\top = X^\top Y$ and its SVD $H = U S V^\top$. Then
+
+$$
+d = \operatorname{sign}\det(V U^\top), \qquad R = V \begin{bmatrix} 1 & 0 & 0 \\ 0 & 1 & 0 \\ 0 & 0 & d \end{bmatrix} U^\top
+$$
+
+is the rotation minimizing $\sum_i \lVert R x_i - y_i \rVert^2$, and the minimum is $\sum_i \lVert x_i \rVert^2 + \sum_i \lVert y_i \rVert^2 - 2(\sigma_1 + \sigma_2 + d\,\sigma_3)$.
+</KeyIdea>
+
+Without the $d$ fix, $VU^\top$ is the best *orthogonal* matrix, which can be a reflection: it would happily superimpose a protein on its mirror image, a molecule that cannot exist in nature with the same chemistry (natural proteins are built from L-amino acids).
+
+<Demo name="kabsch-rmsd" />
+
+### Distance maps, contact maps and MDS
+
+The **distance matrix** $D_{ij} = \lVert x_i - x_j \rVert$ (often over C$_\alpha$ or C$_\beta$ atoms) needs no superposition: it is unchanged by rotations, translations *and reflections*. Thresholding gives a **contact map**; the convention used in the CASP experiments counts residues as in contact when their C$_\beta$ atoms (C$_\alpha$ for glycine) are within 8 Å. Helices show up as bands next to the diagonal, and $\beta$-sheets as stripes parallel or perpendicular to it.
+
+Coordinates can be recovered from a complete, exact distance matrix by **classical multidimensional scaling (MDS)**. With squared distances $D^{(2)}$ and the centering matrix $J = I - \frac1n\mathbf 1\mathbf 1^\top$,
+
+$$
+G = -\tfrac12\, J D^{(2)} J = X X^\top \quad (X \text{ centered}), \qquad X = U_3 \Lambda_3^{1/2},
+$$
+
+using the three largest eigenpairs of the Gram matrix $G$. The answer is unique only up to a rigid motion *and a reflection*, so half the time MDS returns the mirror-image protein, which you detect by its left-handed helices (positive $\varphi$ everywhere) and fix by negating one coordinate. With noisy or incomplete distances, as in predicted maps, methods instead minimize a mismatch to the target distances.
+
+### Scoring models: TM-score, GDT and lDDT
+
+RMSD is dominated by the worst-placed residues: a perfect domain plus one floppy tail scores badly. Structure-prediction assessment therefore uses saturating scores.
+
+**TM-score** compares a model to a target of length $L$:
+
+$$
+\mathrm{TM} = \max_{\text{superpositions}} \frac1L \sum_{i} \frac{1}{1 + (d_i / d_0)^2}, \qquad d_0(L) = 1.24\sqrt[3]{L - 15} - 1.8 \text{ Å},
+$$
+
+where $d_i$ is the distance between aligned residue $i$ in the model and target. A residue at distance $d_0$ contributes $\tfrac12$, a far one almost $0$. The length scale $d_0$ grows with $L$ so that random pairs score about $0.17$ whatever their length; above about $0.5$ the two usually share a fold. **GDT_TS**, the classic CASP score, averages the percentage of residues within 1, 2, 4 and 8 Å after superposition.
+
+**lDDT** (local distance difference test) avoids superposition altogether: for every pair of atoms within 15 Å of each other in the reference, check whether the model preserves their distance within 0.5, 1, 2 and 4 Å, and average the four fractions. Because it only compares internal distances, a model with two correct domains in a wrong relative orientation still gets credit for each domain. AlphaFold's **pLDDT** is the network's own prediction of the per-residue lDDT of C$_\alpha$ atoms.
+
+**Facts worth memorizing**
+
+| Quantity | Value or formula |
+|---|---|
+| Peptide-bond length C–N | $\approx 1.33$ Å |
+| Consecutive C$_\alpha$ spacing | $\approx 3.8$ Å |
+| $\alpha$-helix $(\varphi, \psi)$ | $\approx (-60^\circ, -45^\circ)$ |
+| $\beta$-strand $(\varphi, \psi)$ | $\approx (-120^\circ, +130^\circ)$ |
+| $\omega$ | $\approx 180^\circ$ (trans) |
+| Rotation | $R^\top R = I$, $\det R = +1$ |
+| Kabsch | $R = V\operatorname{diag}(1, 1, d)U^\top$ |
+| TM-score scale | $d_0(L) = 1.24\sqrt[3]{L - 15} - 1.8$ Å |
+| Contact | C$_\beta$–C$_\beta$ within 8 Å |
+
+### Invariance and equivariance
+
+A scalar property such as an energy or a confidence should be **invariant**: $f(Rx + t) = f(x)$. Predicted coordinates should be **equivariant**: rotate the input and the output rotates the same way, $f(Rx + t) = R f(x) + t$. Building this in, rather than hoping a network learns it from augmented data, saves data and guarantees consistent predictions. The subtle point is chirality: distances are invariant under reflections too (E(3)), so a model that sees only distances cannot tell a protein from its mirror image. Protein models therefore aim for SE(3) symmetry, rotations and translations but not reflections, often by working with local frames built from N, C$_\alpha$ and C, which carry handedness.
+
+<Pitfall title="RMSD needs matched atoms and the same atom set">
+RMSD assumes atom $i$ in one structure corresponds to atom $i$ in the other. For two different proteins you first need a structural alignment (TM-align, for example), and RMSD over 50 aligned residues is not comparable with RMSD over 300. Always report which atoms (C$_\alpha$ only, backbone, all heavy atoms) and how many residues were used.
+</Pitfall>
+
+## Worked examples
+
+<Example title="A bond angle and a signed dihedral">
+Take $p_0 = (1, 0, -1)$, $p_1 = (0, 0, 0)$, $p_2 = (0, 0, 1)$, $p_3 = (-1, 1, 1)$.
+
+**Bond angle at $p_1$.** $u = p_0 - p_1 = (1, 0, -1)$ and $v = p_2 - p_1 = (0, 0, 1)$, so $\cos\theta = -1/\sqrt2$ and $\theta = 135^\circ$.
+
+**Dihedral.** $b_1 = (-1, 0, 1)$, $b_2 = (0, 0, 1)$, $b_3 = (-1, 1, 0)$. The normals are $n_1 = b_1 \times b_2 = (0, 1, 0)$ and $n_2 = b_2 \times b_3 = (-1, -1, 0)$. Then
+
+$$
+x = n_1 \cdot n_2 = -1, \qquad y = \lVert b_2 \rVert\, b_1 \cdot n_2 = 1, \qquad \omega = \operatorname{atan2}(1, -1) = +135^\circ .
+$$
+
+**Mirror image.** Negate every $y$ coordinate and the dihedral becomes $-135^\circ$, while the bond angle stays $135^\circ$. Distances and angles cannot see handedness; signed dihedrals can.
+</Example>
+
+<Example title="Kabsch on four atoms, and the reflection trap">
+Let $P$ have atoms $(0, 0, 0), (2, 0, 0), (0, 1, 0), (0, 0, 3)$, and let $Q$ be $P$ rotated by $90^\circ$ about $z$ and shifted by $(1, 1, 1)$: $(1, 1, 1), (1, 3, 1), (0, 1, 1), (1, 1, 4)$.
+
+- Raw RMSD: $2.121$ Å. After centering alone (centroids $(0.5, 0.25, 0.75)$ and $(0.75, 1.5, 1.75)$): $1.369$ Å.
+- $H = X^\top Y = \begin{bmatrix} 0.5 & 3 & -1.5 \\ -0.75 & -0.5 & -0.75 \\ 0.75 & -1.5 & 6.75 \end{bmatrix}$ with singular values $7.322, 2.728, 0.451$, and $d = +1$.
+- $R = VU^\top = \begin{bmatrix} 0 & -1 & 0 \\ 1 & 0 & 0 \\ 0 & 0 & 1 \end{bmatrix} = R_z(90^\circ)$, and the RMSD drops to $0$.
+
+Now let the target be the mirror image $P \cdot \operatorname{diag}(1, 1, -1)$. The best orthogonal matrix $VU^\top$ has determinant $-1$ and "achieves" RMSD $0$ by reflecting. With $d = -1$ we get the best true rotation instead. Each centered set has $\sum \lVert x_i \rVert^2 = 10.5$, so the error is $10.5 + 10.5 - 2(7.322 + 2.728 - 0.451) = 1.803$ and the RMSD is $\sqrt{1.803/4} \approx 0.671$ Å. A mirror image cannot be rotated into its original.
+</Example>
+
+<Example title="TM-score versus RMSD on one model">
+A model of a 100-residue protein has 60 residues within 1 Å of the target, 20 at 3 Å and a 20-residue tail misplaced by 10 Å. Then $d_0(100) \approx 3.652$ Å and
+
+$$
+\mathrm{TM} = \frac{1}{100}\Big(\frac{60}{1 + (1/3.652)^2} + \frac{20}{1 + (3/3.652)^2} + \frac{20}{1 + (10/3.652)^2}\Big) \approx 0.701,
+$$
+
+a clearly correct fold. The RMSD is $\sqrt{(60 \cdot 1 + 20 \cdot 9 + 20 \cdot 100)/100} = \sqrt{22.4} \approx 4.73$ Å, which looks mediocre: 89% of the squared error comes from the tail. (For simplicity we take the given superposition as the optimal one.)
+</Example>
+
+## Where it shows up in BioAI
+
+<MLConnection title="Where this shows up in BioAI">
+- **Everyday structure work.** PyMOL's `align` and `super` commands and Biopython's superimposer compute Kabsch superpositions and RMSDs; TM-align aligns structurally different proteins and reports TM-scores; Foldseek searches huge structure databases fast by encoding local geometry into a structural alphabet. MolProbity-style validation checks Ramachandran outliers.
+- **Distances first.** Before end-to-end models, structure predictors turned coevolution into geometry: AlphaFold (the first version, at CASP13) predicted distributions over inter-residue distances, and trRosetta predicted distances plus inter-residue orientation angles, both followed by a geometric optimization to build 3D coordinates. Classical MDS is the simplest version of that last step.
+- **Frames and invariant attention.** AlphaFold2 represents each residue as a rigid frame (a rotation and a translation built from N, C$_\alpha$ and C). Its invariant point attention computes attention weights from distances between points expressed in these frames, which makes the structure module SE(3)-equivariant. Its FAPE loss measures errors in each residue's local frame, which is invariant to global rotations yet sensitive to chirality. RoseTTAFold uses an SE(3)-equivariant Transformer in its 3D track.
+- **Confidence and evaluation.** AlphaFold2, AlphaFold3, ESMFold and others report pLDDT per residue (the AlphaFold Database colours models by it), and predicted TM-score or aligned-error estimates for the relative placement of domains and chains. CASP assesses models with GDT_TS, lDDT and TM-score.
+- **Design.** Backbone generators such as RFdiffusion create new structures as sets of residue frames, so their noise processes act on rotations as well as translations; generated designs are checked by refolding them with a predictor and computing the RMSD to the design.
+</MLConnection>
+
+## Going deeper
+
+<DeepDive title="Deriving the Kabsch solution">
+**Translation.** For fixed $R$, the derivative of $\sum_i \lVert R x_i + t - y_i \rVert^2$ in $t$ vanishes at $t = \bar y - R\bar x$, so the centroids are matched. Assume both sets are centered from now on.
+
+**Rotation.** Expanding and using $\lVert R x_i \rVert = \lVert x_i \rVert$,
+
+$$
+\sum_i \lVert R x_i - y_i \rVert^2 = \sum_i \lVert x_i \rVert^2 + \sum_i \lVert y_i \rVert^2 - 2\sum_i y_i^\top R x_i ,
+$$
+
+so we must maximize $\sum_i y_i^\top R x_i = \operatorname{tr}\big(R \sum_i x_i y_i^\top\big) = \operatorname{tr}(RH)$. Substitute $H = USV^\top$ and use the cyclic property: $\operatorname{tr}(RUSV^\top) = \operatorname{tr}(MS)$ with $M = V^\top R U$, which is orthogonal. An orthogonal matrix has entries in $[-1, 1]$, so $\operatorname{tr}(MS) = \sum_k M_{kk}\sigma_k \le \sum_k \sigma_k$, with equality at $M = I$, i.e. $R = VU^\top$.
+
+**Reflection.** If $\det(VU^\top) = -1$, then $M = I$ would give $\det R = -1$. Among $M$ with the required determinant, $\det M = \det(V^\top U)\det R = -1$, the best is $\operatorname{diag}(1, 1, -1)$: it gives up the smallest singular value, worth $\sigma_1 + \sigma_2 - \sigma_3$. That is exactly $R = V\operatorname{diag}(1, 1, d)U^\top$.
+</DeepDive>
+
+<DeepDive title="Why $-\tfrac12 J D^{(2)} J$ is the Gram matrix">
+For centered points, $D^{(2)}_{ij} = \lVert x_i \rVert^2 + \lVert x_j \rVert^2 - 2x_i^\top x_j$. In matrix form, with $g = (\lVert x_i \rVert^2)_i$,
+
+$$
+D^{(2)} = g\mathbf 1^\top + \mathbf 1 g^\top - 2XX^\top .
+$$
+
+The centering matrix kills anything constant along rows or columns: $J\mathbf 1 = 0$. So $J D^{(2)} J = -2 J XX^\top J = -2XX^\top$, because $X$ is already centered ($JX = X$). Hence $G = -\tfrac12 JD^{(2)}J = XX^\top$, a positive semidefinite matrix of rank at most 3 for points in 3D, and any $X$ with $XX^\top = G$ reproduces all distances. Since $X$ and $XQ$ have the same Gram matrix for every orthogonal $Q$, including reflections, the distances cannot determine handedness. If the distances are not exactly Euclidean, $G$ gets negative or extra positive eigenvalues, and keeping the top three is the best rank-3 approximation (Eckart–Young).
+</DeepDive>
+
+<DeepDive title="Equivariance in one line, and why distances are not enough">
+A layer $f$ is rotation-equivariant if $f(XR^\top) = f(X)R^\top$ for all rotations $R$ (rows of $X$ are atoms). Distances satisfy $\lVert Rx_i - Rx_j \rVert = \lVert x_i - x_j \rVert$, so any network that sees only distances and outputs, say, weighted sums of difference vectors $\sum_j w(\lVert x_i - x_j \rVert)(x_i - x_j)$ is automatically E(3)-equivariant. The catch is that reflections are in E(3) too, so such a network maps a protein and its mirror image to mirror-image predictions with equal confidence. Chirality-aware models include a quantity that flips under reflection, such as the triple product inside a signed dihedral, or local frames built from three atoms in a fixed order.
+</DeepDive>
+
+## Practice problems
+
+<Problem level="warm-up">
+Two C$_\alpha$ atoms are at $(1.0, 2.0, 0.5)$ and $(3.4, 4.2, 1.7)$ Å. How far apart are they, and are they plausibly consecutive residues?
+
+<Solution>
+The difference is $(2.4, 2.2, 1.2)$, with squared length $5.76 + 4.84 + 1.44 = 12.04$, so the distance is $\approx 3.47$ Å. That is a bit short of the usual $3.8$ Å for consecutive trans residues (a cis peptide brings them to about $2.9$ Å), so it is plausible but worth checking.
+</Solution>
+</Problem>
+
+<Problem level="warm-up">
+Is $M = \begin{bmatrix} 0 & 1 & 0 \\ 1 & 0 & 0 \\ 0 & 0 & 1 \end{bmatrix}$ a rotation? What does it do to a protein?
+
+<Hint>Check $M^\top M$ and $\det M$.</Hint>
+<Solution>
+$M^\top M = I$, so it is orthogonal, but $\det M = -1$: it swaps $x$ and $y$, a reflection through the plane $x = y$. Applied to a protein it produces the mirror image (all dihedrals change sign), so it is not a rotation.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Write the unit quaternion for a $90^\circ$ rotation about the $z$-axis, and check that $q\,v\,\bar q$ maps $v = (1, 0, 0)$ to $(0, 1, 0)$. What rotation does $-q$ represent?
+
+<Hint>$q = (\cos 45^\circ, 0, 0, \sin 45^\circ) = \tfrac{1}{\sqrt2}(1 + k)$, and treat $v$ as the pure quaternion $i$. Use $ki = j$ and $ik = -j$.</Hint>
+<Solution>
+$q\,i\,\bar q = \tfrac12(1 + k)\,i\,(1 - k) = \tfrac12(i + ki)(1 - k) = \tfrac12(i + j)(1 - k) = \tfrac12(i - ik + j - jk) = \tfrac12(i + j + j - i) = j$, which is $(0, 1, 0)$ ✓ (using $ik = -j$ and $jk = i$). The quaternion $-q$ gives $(-q)v(-\bar q) = q v \bar q$, the same rotation: unit quaternions cover each rotation twice.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Compute the TM-score contribution of a residue at distance $d = d_0$, $d = 2d_0$ and $d = 0$. For $L = 300$, what is $d_0$, and how far off can a residue be while still contributing at least $0.5$?
+
+<Solution>
+$\frac{1}{1 + (d/d_0)^2}$ gives $0.5$ at $d = d_0$, $0.2$ at $2d_0$ and $1$ at $0$. For $L = 300$: $d_0 = 1.24 \cdot 285^{1/3} - 1.8 \approx 1.24 \cdot 6.581 - 1.8 \approx 6.36$ Å, so residues up to about 6.4 Å away still contribute at least half a point. Larger proteins get a more forgiving scale, which keeps random-pair scores roughly length-independent.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Use classical MDS on three points with distances $D_{12} = 3$, $D_{13} = 4$, $D_{23} = 5$. Compute $G = -\tfrac12 JD^{(2)}J$ and its rank. What shape do you recover?
+
+<Hint>Check against the points $(0, 0), (3, 0), (0, 4)$ centered at $(1, 4/3)$.</Hint>
+<Solution>
+$G = \tfrac19\begin{bmatrix} 25 & -2 & -23 \\ -2 & 52 & -50 \\ -23 & -50 & 73 \end{bmatrix}$, with eigenvalues $\approx 12.964, 3.703, 0$. Rank 2: the points are planar. The top two eigenpairs give a 3-4-5 right triangle, which matches the centered points (for example $G_{11} = 1 + 16/9 = 25/9$ ✓), up to rotation and reflection.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+A residue has $\varphi = -60^\circ$, $\psi = -45^\circ$ in a model. After an MDS reconstruction its angles come out as $(+60^\circ, +45^\circ)$, and so do the angles of all other helical residues. What happened, and how do you fix it?
+
+<Solution>
+MDS returned the mirror image: a reflection negates every signed dihedral, turning right-handed helices into left-handed ones. Negate one coordinate axis (for example $z \mapsto -z$) for all atoms; distances are unchanged and the dihedrals return to $(-60^\circ, -45^\circ)$.
+</Solution>
+</Problem>
+
+<Problem level="challenge">
+Show that after optimal superposition $\operatorname{RMSD}^2 = \frac1N\big(\sum_i \lVert x_i \rVert^2 + \sum_i \lVert y_i \rVert^2 - 2(\sigma_1 + \sigma_2 + d\,\sigma_3)\big)$, and use it to prove that the RMSD between a structure and its own mirror image $Y = X\operatorname{diag}(1, 1, -1)$ is $\sqrt{4\lambda_3/N}$, where $\lambda_3$ is the smallest eigenvalue of $X^\top X$. Check against the worked example.
+
+<Hint>Here $H = X^\top X\, \operatorname{diag}(1, 1, -1)$.</Hint>
+<Solution>
+The first formula is the Kabsch minimum from the DeepDive divided by $N$. For the mirror image, $\sum \lVert y_i \rVert^2 = \sum \lVert x_i \rVert^2 = \operatorname{tr}(X^\top X) = \lambda_1 + \lambda_2 + \lambda_3$. The SVD of $H = (X^\top X)\operatorname{diag}(1, 1, -1)$ has singular values $\lambda_1, \lambda_2, \lambda_3$ (multiplying by an orthogonal matrix does not change singular values), and the optimal orthogonal fit is a reflection, so $d = -1$. Hence
+
+$$
+N\,\operatorname{RMSD}^2 = 2(\lambda_1 + \lambda_2 + \lambda_3) - 2(\lambda_1 + \lambda_2 - \lambda_3) = 4\lambda_3 .
+$$
+
+In the worked example $\lambda_3 \approx 0.451$ and $N = 4$, so $\operatorname{RMSD} = \sqrt{0.451} \approx 0.671$ Å ✓. A flat molecule ($\lambda_3 = 0$) is its own mirror image up to rotation, as it should be.
+</Solution>
+</Problem>

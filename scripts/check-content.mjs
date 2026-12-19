@@ -20,7 +20,7 @@ const DIR = path.join(ROOT, 'src/content/topics');
 const curriculum = fs.readFileSync(path.join(ROOT, 'src/data/curriculum.ts'), 'utf8');
 const SLUGS = [...curriculum.slice(curriculum.indexOf('TOPIC_SLUGS')).matchAll(/'([a-z0-9-]+)'/g)].map((m) => m[1]);
 const COMPONENTS = new Set(['KeyIdea', 'Example', 'MLConnection', 'Pitfall', 'DeepDive', 'Problem', 'Hint', 'Solution', 'Demo']);
-const DEMOS = new Set(['matrix-transform', 'gradient-descent', 'distributions', 'taylor']);
+const DEMOS = new Set([...fs.readFileSync(path.join(ROOT, 'src/data/demos.ts'), 'utf8').matchAll(/name: '([a-z0-9-]+)'/g)].map((m) => m[1]));
 const PY = process.env.PYTHON || 'python3';
 const skipPy = process.argv.includes('--no-python');
 
@@ -66,7 +66,7 @@ for (const file of targets) {
   if (idx < 0) err(file, `slug "${slug}" is not in src/data/curriculum.ts`);
   else if (d.order !== idx + 1) err(file, `order should be ${idx + 1}, got ${d.order}`);
   for (const k of ['title', 'tier', 'area', 'order', 'summary', 'minutes']) if (d[k] === undefined) err(file, `missing frontmatter field "${k}"`);
-  if (!['foundations', 'core', 'next'].includes(d.tier)) err(file, `bad tier "${d.tier}"`);
+  if (!['foundations', 'core', 'next', 'bio'].includes(d.tier)) err(file, `bad tier "${d.tier}"`);
   for (const p of d.prerequisites || []) if (!SLUGS.includes(p)) err(file, `unknown prerequisite "${p}"`);
   if (typeof d.title === 'string' && d.title.includes('$')) warn(file, 'avoid LaTeX in the title');
   checkTex(file, 'summary', d.summary || '');

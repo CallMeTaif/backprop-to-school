@@ -1,0 +1,76 @@
+<div class="demo" data-demo="bayes-dots">
+  <div class="demo-title">🧑‍🤝‍🧑 Bayes' rule with 1,000 people</div>
+  <div class="muted small">Each dot is a person. Red dots are sick and blue dots are healthy; a filled dot tested positive, a hollow dot tested negative. Of all the filled dots, how many are red?</div>
+  <canvas></canvas>
+  <div class="controls">
+    <label><span>Prevalence P(sick) = <span data-o="prev"></span></span><input type="range" min="0.001" max="0.3" step="0.001" value="0.01" data-k="prev" /></label>
+    <label><span>Sensitivity P(+ | sick) = <span data-o="sens"></span></span><input type="range" min="0.5" max="1" step="0.01" value="0.9" data-k="sens" /></label>
+    <label><span>Specificity P(− | healthy) = <span data-o="spec"></span></span><input type="range" min="0.5" max="1" step="0.005" value="0.91" data-k="spec" /></label>
+    <label>View<select data-view>
+      <option value="all">Everyone</option>
+      <option value="pos">Only the positive tests</option>
+    </select></label>
+  </div>
+  <div class="readout" data-readout></div>
+</div>
+<script>
+  import { setupCanvas, css, onResize } from '../../scripts/canvas';
+  // one <div> per line; short items (separated by three spaces) never break inside
+  const keep = (t: string) => t.split('   ').map((s) => (s.length < 40 ? s.replace(/ /g, '\u00a0') : s)).join('   ');
+  const out = (root: HTMLElement, lines: string[]) => root.querySelector('[data-readout]')!.replaceChildren(...lines.filter(Boolean).map((t) => { const d = document.createElement('div'); d.style.whiteSpace = 'pre-wrap'; d.textContent = keep(t); return d; }));
+  const pct = (x: number) => (100 * x).toFixed(x < 0.1 ? 2 : 1) + '%';
+  for (const root of document.querySelectorAll<HTMLElement>('[data-demo="bayes-dots"]')) {
+    const c = root.querySelector('canvas')!;
+    const inputs = [...root.querySelectorAll<HTMLInputElement>('[data-k]')];
+    const viewSel = root.querySelector<HTMLSelectElement>('[data-view]')!;
+    function draw() {
+      const P = Object.fromEntries(inputs.map((i) => [i.dataset.k!, Number(i.value)])) as Record<'prev' | 'sens' | 'spec', number>;
+      root.querySelector('[data-o="prev"]')!.textContent = pct(P.prev);
+      root.querySelector('[data-o="sens"]')!.textContent = pct(P.sens);
+      root.querySelector('[data-o="spec"]')!.textContent = pct(P.spec);
+      // whole-number people
+      const N = 1000, sick = Math.round(N * P.prev), healthy = N - sick;
+      const TP = Math.round(sick * P.sens), FN = sick - TP, TN = Math.round(healthy * P.spec), FP = healthy - TN;
+      const cw = c.clientWidth || 600, narrow = cw < 520, cols = narrow ? 40 : 50, rows = N / cols;
+      const top = narrow ? 44 : 28;
+      const { ctx, w, h } = setupCanvas(c, rows / cols + (top + 6) / cw);
+      ctx.clearRect(0, 0, w, h);
+      const cell = Math.min(w / cols, (h - top - 6) / rows), ox = (w - cell * cols) / 2;
+      const r = cell * 0.38;
+      // column-major order keeps each group in a vertical band: TP, FN, FP, TN
+      const groups: [number, boolean, boolean][] = [[TP, true, true], [FN, true, false], [FP, false, true], [TN, false, false]];
+      const red = css('--bad'), blue = css('--t-core'), onlyPos = viewSel.value === 'pos';
+      let k = 0;
+      for (const [n, isSick, pos] of groups) for (let t = 0; t < n; t++, k++) {
+        const col = Math.floor(k / rows), row = k % rows;
+        const x = ox + (col + 0.5) * cell, y = top + (row + 0.5) * cell;
+        const color = isSick ? red : blue;
+        ctx.globalAlpha = onlyPos && !pos ? 0.12 : 1;
+        ctx.beginPath(); ctx.arc(x, y, r, 0, 7);
+        if (pos) { ctx.fillStyle = color; ctx.fill(); }
+        else { ctx.strokeStyle = color; ctx.lineWidth = Math.max(1, cell * 0.1); ctx.stroke(); }
+      }
+      ctx.globalAlpha = 1;
+      ctx.font = `${narrow ? 12 : 13}px ui-sans-serif, system-ui`; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+      const legend: [string, string, boolean][] = [[`sick, test + : ${TP}`, red, true], [`sick, test − : ${FN}`, red, false], [`healthy, test + : ${FP}`, blue, true], [`healthy, test − : ${TN}`, blue, false]];
+      let lx = ox, ly = 12;
+      for (const [t, col, filled] of legend) {
+        const iw = ctx.measureText(t).width + 34;
+        if (lx + iw > w && lx > ox) { lx = ox; ly += 20; }
+        ctx.beginPath(); ctx.arc(lx + 5, ly, 5, 0, 7);
+        if (filled) { ctx.fillStyle = col; ctx.fill(); } else { ctx.strokeStyle = col; ctx.lineWidth = 1.5; ctx.stroke(); }
+        ctx.fillStyle = css('--text'); ctx.fillText(t, lx + 14, ly); lx += iw;
+      }
+      const post = TP + FP > 0 ? TP / (TP + FP) : NaN;
+      const num = P.sens * P.prev, den = num + (1 - P.spec) * (1 - P.prev), bayes = num / den;
+      out(root, [
+        `By counting: P(sick | +) = sick and positive / all positive = ${TP} / (${TP} + ${FP}) = ${isNaN(post) ? '—' : pct(post)}`,
+        `By Bayes: P(+ | sick)·P(sick) / [P(+ | sick)·P(sick) + P(+ | healthy)·P(healthy)] = (${P.sens.toFixed(2)} × ${P.prev.toFixed(3)}) / (${P.sens.toFixed(2)} × ${P.prev.toFixed(3)} + ${(1 - P.spec).toFixed(3)} × ${(1 - P.prev).toFixed(3)}) = ${pct(bayes)}`,
+        pct(post) !== pct(bayes) ? '(the two differ slightly only because the counts are rounded to whole people)' : '',
+      ]);
+    }
+    inputs.forEach((i) => i.addEventListener('input', draw));
+    viewSel.addEventListener('change', draw);
+    onResize(c, draw);
+  }
+</script>

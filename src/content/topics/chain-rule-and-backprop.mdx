@@ -244,6 +244,10 @@ Each node only needs its own **local gradient** and the **upstream gradient** $\
 
 Notice that the sigmoid and tanh backward rules reuse the *output* of the forward pass. That is why frameworks keep activations in memory.
 
+Here is the whole recipe on a one-neuron network with a squared-error loss.
+
+<Demo name="backprop-graph" />
+
 **Forward vs reverse mode.** For $f = f_L \circ \dots \circ f_1$ the full Jacobian is the product $J = J_L J_{L-1} \cdots J_1$. You can evaluate it in two orders:
 
 - **Forward mode** pushes a tangent vector from the inputs: $J v = J_L(\cdots(J_1 v))$, a Jacobian-vector product. One pass gives the derivative of every output along **one input direction**.

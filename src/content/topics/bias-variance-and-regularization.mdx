@@ -197,6 +197,10 @@ $$
 
 $X^\top X + \lambda I$ has eigenvalues $\sigma_i^2 + \lambda \gt 0$, so the solution exists and is unique even with collinear features or more features than samples.
 
+Here the features are the powers $1, x, \dots, x^d$. Watch the test error trace out the U-curve as the degree grows, then see how a little $\lambda$ flattens it.
+
+<Demo name="poly-fit" />
+
 <KeyIdea title="Ridge shrinks along singular directions">
 With the thin SVD $X = U\Sigma V^\top$,
 

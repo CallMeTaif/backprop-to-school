@@ -307,6 +307,10 @@ The ratio $\operatorname{SNR}(t) = \bar\alpha_t/(1 - \bar\alpha_t)$ is the **sig
 | 500 | 0.0786 | 0.280 | 0.960 |
 | 1000 | $4.0 \times 10^{-5}$ | 0.006 | 1.000 |
 
+Drag $t$ below to watch a 2-D dataset dissolve into Gaussian noise under this schedule, and compare it with the cosine schedule.
+
+<Demo name="diffusion-2d" />
+
 In continuous time this chain is, to first order in $\beta_t$, the Euler–Maruyama discretization of the **variance-preserving SDE** $dx = -\tfrac12\beta(t)\,x\,dt + \sqrt{\beta(t)}\,dW$: an OU process with time-varying rate $\theta = \beta/2$ and $\sigma = \sqrt\beta$, so its stationary variance is $\sigma^2/(2\theta) = 1$.
 
 ### The denoising objective

@@ -1,0 +1,142 @@
+<div class="demo" data-demo="kernel-regression">
+  <div class="demo-title">🧲 Kernel ridge regression</div>
+  <div class="muted small">The fit is f(x) = Σᵢ αᵢ k(x, xᵢ) with α = (K + λI)⁻¹y. Change the kernel, its parameter and λ. Tap to add a point, or drag one. The heatmap is the Gram matrix K, with points sorted by x.</div>
+  <canvas></canvas>
+  <div class="controls">
+    <label><span class="lbl">Kernel</span><select data-k>
+      <option value="rbf">RBF: exp(−(x − x′)² / 2ℓ²)</option>
+      <option value="lin">Linear with bias: 1 + x x′</option>
+      <option value="poly">Polynomial: (1 + x x′ / 9)ᵖ</option>
+    </select></label>
+    <label data-pwrap><span class="lbl"><span data-plabel></span> = <span data-o="p"></span></span><input type="range" data-p /></label>
+    <label><span class="lbl">Ridge λ = <span data-o="lam"></span></span><input type="range" min="-4" max="1" step="0.05" value="-1" data-lam /></label>
+    <label><span class="lbl">Points</span><span class="row"><button type="button" class="btn small" data-remove>Remove last</button><button type="button" class="btn small ghost" data-reset>Reset</button></span></label>
+  </div>
+  <div class="readout" data-readout></div>
+</div>
+<script>
+  import { setupCanvas, view, css, onResize } from '../../scripts/canvas';
+  type P = [number, number];
+  function rng(seed: number) { return () => { seed |= 0; seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+  function initial(): P[] {
+    const r = rng(5); const out: P[] = [];
+    for (let i = 0; i < 18; i++) { const x = -2.8 + (5.6 * (i + 0.2 + 0.6 * r())) / 18; const g = Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r()); out.push([x, Math.sin(1.6 * x) + 0.25 * x + 0.25 * g]); }
+    return out;
+  }
+  const PARAM: Record<string, { label: string; min: number; max: number; step: number; val: number; log: boolean } | null> = {
+    rbf: { label: 'Length-scale ℓ', min: -1.3, max: 0.6, step: 0.02, val: -0.3, log: true },
+    lin: null,
+    poly: { label: 'Degree p', min: 1, max: 12, step: 1, val: 3, log: false },
+  };
+  function cholSolve(A: number[][], B: number[][]) { // solves A X = B for SPD A (columns of B)
+    const n = A.length; const L = A.map((r) => r.map(() => 0));
+    for (let i = 0; i < n; i++) for (let j = 0; j <= i; j++) {
+      let s = A[i][j]; for (let k = 0; k < j; k++) s -= L[i][k] * L[j][k];
+      if (i === j) { if (s <= 0) return null; L[i][i] = Math.sqrt(s); } else L[i][j] = s / L[j][j];
+    }
+    return B.map((b) => {
+      const y = new Array(n).fill(0); for (let i = 0; i < n; i++) { let s = b[i]; for (let k = 0; k < i; k++) s -= L[i][k] * y[k]; y[i] = s / L[i][i]; }
+      const x = new Array(n).fill(0); for (let i = n - 1; i >= 0; i--) { let s = y[i]; for (let k = i + 1; k < n; k++) s -= L[k][i] * x[k]; x[i] = s / L[i][i]; }
+      return x;
+    });
+  }
+  for (const root of document.querySelectorAll<HTMLElement>('[data-demo="kernel-regression"]')) {
+    const c = root.querySelector('canvas')!;
+    const kIn = root.querySelector<HTMLSelectElement>('[data-k]')!, pIn = root.querySelector<HTMLInputElement>('[data-p]')!, lIn = root.querySelector<HTMLInputElement>('[data-lam]')!;
+    let pts = initial(); let drag = -1; let v = view(1, 1, 0, 1, 0, 1); let plot = { x: 0, y: 0, w: 1, h: 1 };
+    function configure() {
+      const P = PARAM[kIn.value];
+      (root.querySelector('[data-pwrap]') as HTMLElement).style.visibility = P ? 'visible' : 'hidden';
+      if (P) { Object.assign(pIn, { min: P.min, max: P.max, step: P.step }); pIn.value = String(P.val); root.querySelector('[data-plabel]')!.textContent = P.label; }
+      draw();
+    }
+    function kfun(): (a: number, b: number) => number {
+      const p = Number(pIn.value);
+      if (kIn.value === 'rbf') { const l = 10 ** p; return (a, b) => Math.exp(-((a - b) ** 2) / (2 * l * l)); }
+      if (kIn.value === 'lin') return (a, b) => 1 + a * b;
+      return (a, b) => (1 + (a * b) / 9) ** p;
+    }
+    function draw() {
+      const P = PARAM[kIn.value], pv = Number(pIn.value), lam = 10 ** Number(lIn.value);
+      if (P) root.querySelector('[data-o="p"]')!.textContent = P.log ? (10 ** pv).toFixed(2) : String(pv);
+      root.querySelector('[data-o="lam"]')!.textContent = lam < 0.01 ? lam.toExponential(1) : lam.toPrecision(2);
+      const k = kfun();
+      const sorted = [...pts].sort((a, b) => a[0] - b[0]);
+      const n = sorted.length, xs = sorted.map((p) => p[0]), ys = sorted.map((p) => p[1]);
+      const K = xs.map((a) => xs.map((b) => k(a, b)));
+      const A = K.map((r, i) => r.map((val, j) => val + (i === j ? lam : 0)));
+      let alpha: number[] = [], dof = NaN;
+      if (n) {
+        const sol = cholSolve(A, [ys]);
+        alpha = sol ? sol[0] : new Array(n).fill(0);
+        const inv = n <= 60 ? cholSolve(A, K) : null; // columns of (K + λI)⁻¹K
+        if (inv) dof = inv.reduce((s, col, i) => s + col[i], 0);
+      }
+      const f = (x: number) => alpha.reduce((s, a, i) => s + a * k(x, xs[i]), 0);
+      const wide = (c.clientWidth || 600) >= 600;
+      const { ctx, w, h } = setupCanvas(c, wide ? 0.5 : 1.25);
+      ctx.clearRect(0, 0, w, h);
+      const hm = wide ? Math.min(h - 40, w * 0.34) : Math.min(w - 40, h * 0.42);
+      plot = wide ? { x: 0, y: 0, w: w - hm - 30, h } : { x: 0, y: 0, w, h: h - hm - 52 };
+      v = view(plot.w, plot.h, -3.2, 3.2, -2.6, 2.6);
+      ctx.strokeStyle = css('--line'); ctx.lineWidth = 1; ctx.beginPath();
+      for (let x = -3; x <= 3; x++) { ctx.moveTo(v.X(x), 0); ctx.lineTo(v.X(x), plot.h); }
+      for (let y = -2; y <= 2; y++) { ctx.moveTo(0, v.Y(y)); ctx.lineTo(plot.w, v.Y(y)); }
+      ctx.stroke();
+      ctx.save(); ctx.beginPath(); ctx.rect(0, 0, plot.w, plot.h); ctx.clip();
+      if (kIn.value === 'rbf' && n) { // the individual bumps αᵢ k(x, xᵢ)
+        ctx.strokeStyle = css('--t-next'); ctx.globalAlpha = 0.25; ctx.lineWidth = 1;
+        xs.forEach((xi, i) => { ctx.beginPath(); for (let j = 0; j <= 120; j++) { const x = -3.2 + (6.4 * j) / 120, y = alpha[i] * k(x, xi); j ? ctx.lineTo(v.X(x), v.Y(y)) : ctx.moveTo(v.X(x), v.Y(y)); } ctx.stroke(); });
+        ctx.globalAlpha = 1;
+      }
+      if (n) {
+        ctx.strokeStyle = css('--t-next'); ctx.lineWidth = 2.5; ctx.beginPath();
+        for (let j = 0; j <= 300; j++) { const x = -3.2 + (6.4 * j) / 300, y = Math.max(-40, Math.min(40, f(x))); j ? ctx.lineTo(v.X(x), v.Y(y)) : ctx.moveTo(v.X(x), v.Y(y)); }
+        ctx.stroke();
+      }
+      ctx.restore();
+      for (const [x, y] of pts) { ctx.fillStyle = css('--accent'); ctx.beginPath(); ctx.arc(v.X(x), v.Y(y), 5, 0, 7); ctx.fill(); }
+      ctx.fillStyle = css('--muted'); ctx.font = '11px system-ui'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+      ctx.fillText(kIn.value === 'rbf' ? 'thick: f(x)   thin: each αᵢ k(x, xᵢ)' : 'f(x) = Σ αᵢ k(x, xᵢ)', 6, 6);
+      // Gram heatmap
+      const hx = wide ? w - hm - 10 : (w - hm) / 2, hy = wide ? (h - hm) / 2 + 8 : plot.h + 24;
+      ctx.fillStyle = css('--text'); ctx.font = '12px system-ui'; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
+      ctx.fillText(`Gram matrix K (${n}×${n})`, hx, hy - 4);
+      if (n) {
+        const mx = Math.max(...K.flat().map(Math.abs)) || 1, cs = hm / n;
+        const pos = css('--accent'), neg = css('--bad');
+        ctx.fillStyle = css('--card'); ctx.fillRect(hx, hy, hm, hm);
+        for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+          const val = K[i][j] / mx; ctx.globalAlpha = Math.min(1, Math.abs(val)) * 0.92 + 0.04;
+          ctx.fillStyle = val >= 0 ? pos : neg; ctx.fillRect(hx + j * cs, hy + i * cs, Math.ceil(cs), Math.ceil(cs));
+        }
+        ctx.globalAlpha = 1; ctx.strokeStyle = css('--line'); ctx.strokeRect(hx, hy, hm, hm);
+        ctx.fillStyle = css('--muted'); ctx.font = '11px system-ui'; ctx.textBaseline = 'top';
+        ctx.fillText(`max |Kᵢⱼ| = ${mx < 1000 ? mx.toFixed(2) : mx.toExponential(1)}${K.flat().some((x) => x < 0) ? '   red < 0' : ''}`, hx, hy + hm + 4);
+      }
+      const mse = n ? sorted.reduce((s, [x, y]) => s + (f(x) - y) ** 2, 0) / n : 0;
+      const rk = alpha.reduce((s, a, i) => s + a * K[i].reduce((t, kij, j) => t + kij * alpha[j], 0), 0);
+      root.querySelector('[data-readout]')!.innerHTML = n ? [
+        `n = ${n} · train MSE = ${mse.toFixed(4)} · effective degrees of freedom tr(K(K + λI)⁻¹) = ${isFinite(dof) ? dof.toFixed(2) : '—'}`,
+        `RKHS norm² ‖f‖² = αᵀKα = ${rk < 1e5 ? rk.toFixed(3) : rk.toExponential(2)} · ${kIn.value === 'rbf' ? 'small ℓ → wiggly, near-interpolating fit; large ℓ → smooth' : kIn.value === 'lin' ? 'the linear kernel can only produce straight lines' : 'the polynomial kernel spans polynomials of degree ≤ p'}`,
+      ].map((s) => `<div>${s}</div>`).join('') : 'No points: tap the plot to add some.';
+    }
+    const pos = (e: PointerEvent): P => { const r = c.getBoundingClientRect(); return [v.invX(e.clientX - r.left), v.invY(e.clientY - r.top)]; };
+    c.addEventListener('pointerdown', (e) => {
+      const r = c.getBoundingClientRect(); const px = e.clientX - r.left, py = e.clientY - r.top;
+      if (px > plot.w || py > plot.h) return;
+      const [x, y] = pos(e); const tol = e.pointerType === 'touch' ? 22 : 12;
+      drag = pts.findIndex((p) => Math.hypot(v.X(p[0]) - px, v.Y(p[1]) - py) < tol);
+      if (drag < 0) { pts.push([x, y]); drag = pts.length - 1; }
+      c.setPointerCapture(e.pointerId); draw();
+    });
+    c.addEventListener('pointermove', (e) => { if (drag < 0) return; const [x, y] = pos(e); pts[drag] = [Math.max(-3.1, Math.min(3.1, x)), Math.max(-2.5, Math.min(2.5, y))]; draw(); });
+    const up = () => (drag = -1); c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
+    root.querySelector('[data-remove]')!.addEventListener('click', () => { pts.pop(); draw(); });
+    root.querySelector('[data-reset]')!.addEventListener('click', () => { pts = initial(); draw(); });
+    kIn.addEventListener('change', configure);
+    [pIn, lIn].forEach((el) => el.addEventListener('input', draw));
+    configure();
+    onResize(c, draw);
+  }
+</script>

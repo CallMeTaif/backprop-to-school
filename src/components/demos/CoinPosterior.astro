@@ -1,0 +1,110 @@
+<div class="demo" data-demo="coin-posterior">
+  <div class="demo-title">🪙 Likelihood, prior and posterior</div>
+  <div class="muted small">Add heads and tails, or flip a hidden coin with bias θ*. The posterior is the prior times the likelihood, renormalised. Watch the MAP estimate start near the prior's peak and move towards the MLE h/n as data piles up.</div>
+  <canvas></canvas>
+  <div class="controls">
+    <label><span>Prior α = <span data-o="al"></span></span><input type="range" min="0.5" max="20" step="0.5" value="2" data-k="al" /></label>
+    <label><span>Prior β = <span data-o="be"></span></span><input type="range" min="0.5" max="20" step="0.5" value="2" data-k="be" /></label>
+    <label><span>Hidden coin θ* = <span data-o="th"></span></span><input type="range" min="0" max="1" step="0.01" value="0.7" data-k="th" /></label>
+    <label>Data<span class="row"><button type="button" class="btn small" data-h>+ Heads</button><button type="button" class="btn small" data-t>+ Tails</button></span></label>
+    <label>Flips<span class="row"><button type="button" class="btn small" data-flip="1">Flip 1</button><button type="button" class="btn small" data-flip="10">Flip 10</button><button type="button" class="btn small ghost" data-reset>Reset</button></span></label>
+  </div>
+  <div class="readout" data-readout></div>
+</div>
+<script>
+  import { setupCanvas, view, css, onResize } from '../../scripts/canvas';
+  // one <div> per line; short items (separated by three spaces) never break inside
+  const keep = (t: string) => t.split('   ').map((s) => (s.length < 40 ? s.replace(/ /g, '\u00a0') : s)).join('   ');
+  const out = (root: HTMLElement, lines: string[]) => root.querySelector('[data-readout]')!.replaceChildren(...lines.filter(Boolean).map((t) => { const d = document.createElement('div'); d.style.whiteSpace = 'pre-wrap'; d.textContent = keep(t); return d; }));
+  const lgamma = (z: number): number => {
+    const cf = [0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313, -176.61502916214059, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7];
+    if (z < 0.5) return Math.log(Math.PI / Math.abs(Math.sin(Math.PI * z))) - lgamma(1 - z);
+    z -= 1; let x = cf[0]; for (let i = 1; i < 9; i++) x += cf[i] / (z + i);
+    const t = z + 7.5; return 0.5 * Math.log(2 * Math.PI) + (z + 0.5) * Math.log(t) - t + Math.log(x);
+  };
+  const betaPdf = (t: number, a: number, b: number) => (t <= 0 || t >= 1 ? 0 : Math.exp((a - 1) * Math.log(t) + (b - 1) * Math.log(1 - t) - (lgamma(a) + lgamma(b) - lgamma(a + b))));
+  // mode of Beta(a, b), including the boundary cases
+  const betaMode = (a: number, b: number): [number | null, string] => {
+    if (a > 1 && b > 1) return [(a - 1) / (a + b - 2), ''];
+    if (a <= 1 && b > 1) return [0, ' (at the boundary)'];
+    if (a > 1 && b <= 1) return [1, ' (at the boundary)'];
+    if (a === 1 && b === 1) return [null, ' (flat: every θ ties)'];
+    return [null, ' (U-shaped: peaks at both ends)'];
+  };
+  for (const root of document.querySelectorAll<HTMLElement>('[data-demo="coin-posterior"]')) {
+    const c = root.querySelector('canvas')!;
+    const inputs = [...root.querySelectorAll<HTMLInputElement>('[data-k]')];
+    let H = 0, T = 0;
+    function draw() {
+      const P = Object.fromEntries(inputs.map((i) => [i.dataset.k!, Number(i.value)])) as Record<'al' | 'be' | 'th', number>;
+      inputs.forEach((i) => (root.querySelector(`[data-o="${i.dataset.k}"]`)!.textContent = Number(i.value).toFixed(i.dataset.k === 'th' ? 2 : 1)));
+      const { al, be } = P, n = H + T, pa = al + H, pb = be + T;
+      const narrow = (c.clientWidth || 600) < 500;
+      const { ctx, w, h } = setupCanvas(c, narrow ? 0.75 : 0.5);
+      ctx.clearRect(0, 0, w, h);
+      const N = 600, ts = Array.from({ length: N - 1 }, (_, i) => (i + 1) / N);
+      // likelihood θ^h (1−θ)^t scaled to area 1, which is the Beta(h+1, t+1) density
+      const curves = [
+        { f: (t: number) => betaPdf(t, al, be), color: css('--muted'), label: `prior Beta(${al}, ${be})`, dash: [6, 5] },
+        { f: (t: number) => betaPdf(t, H + 1, T + 1), color: css('--t-core'), label: 'likelihood (scaled to area 1)', dash: [2, 3] },
+        { f: (t: number) => betaPdf(t, pa, pb), color: css('--bad'), label: `posterior Beta(${pa}, ${pb})`, dash: [] as number[] },
+      ];
+      let ymax = 0;
+      for (const cv of curves) for (const t of ts) if (t > 0.02 && t < 0.98) ymax = Math.max(ymax, cv.f(t));
+      ymax = Math.max(ymax * 1.15, 1.2);
+      const padB = 38, top = narrow ? 60 : 10;
+      const v = view(w, h - padB - top, -0.02, 1.02, 0, ymax);
+      const Y = (y: number) => top + v.Y(Math.min(y, ymax * 1.5));
+      // axis
+      ctx.strokeStyle = css('--muted'); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(0, Y(0)); ctx.lineTo(w, Y(0)); ctx.stroke();
+      ctx.fillStyle = css('--muted'); ctx.font = '11px ui-sans-serif, system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+      for (let k = 0; k <= 10; k += narrow ? 2 : 1) { const x = v.X(k / 10); ctx.textAlign = k === 0 ? 'left' : k === 10 ? 'right' : 'center'; ctx.fillText((k / 10).toFixed(1), x + (k === 0 ? -3 : k === 10 ? 3 : 0), Y(0) + 5); ctx.beginPath(); ctx.moveTo(x, Y(0)); ctx.lineTo(x, Y(0) + 3); ctx.stroke(); }
+      ctx.textAlign = 'center'; ctx.font = '12px ui-sans-serif, system-ui'; ctx.fillText('θ = P(heads)', w / 2, Y(0) + 20);
+      // fill posterior
+      ctx.fillStyle = css('--bad'); ctx.globalAlpha = 0.12; ctx.beginPath(); ctx.moveTo(v.X(0), Y(0));
+      for (const t of ts) ctx.lineTo(v.X(t), Y(curves[2].f(t))); ctx.lineTo(v.X(1), Y(0)); ctx.fill(); ctx.globalAlpha = 1;
+      ctx.save(); ctx.beginPath(); ctx.rect(0, top - 4, w, h); ctx.clip();
+      for (const cv of curves) {
+        ctx.strokeStyle = cv.color; ctx.lineWidth = cv.dash.length ? 2 : 3; ctx.setLineDash(cv.dash); ctx.beginPath();
+        ts.forEach((t, i) => (i ? ctx.lineTo(v.X(t), Y(cv.f(t))) : ctx.moveTo(v.X(t), Y(cv.f(t))))); ctx.stroke();
+      }
+      ctx.setLineDash([]); ctx.restore();
+      // markers
+      const mark = (x: number, color: string, label: string, row: number) => {
+        ctx.strokeStyle = color; ctx.lineWidth = 1.5; ctx.setLineDash([4, 3]); ctx.beginPath(); ctx.moveTo(v.X(x), Y(0)); ctx.lineTo(v.X(x), top + 4); ctx.stroke(); ctx.setLineDash([]);
+        ctx.fillStyle = color; ctx.font = 'bold 12px ui-sans-serif, system-ui'; ctx.textBaseline = 'top';
+        ctx.textAlign = x > 0.75 ? 'right' : 'left'; ctx.fillText(label, v.X(x) + (x > 0.75 ? -4 : 4), top + 4 + 15 * row);
+      };
+      const mle = n > 0 ? H / n : null;
+      const [map, mapNote] = betaMode(pa, pb);
+      if (mle !== null) mark(mle, css('--t-core'), 'MLE', 0);
+      if (map !== null) mark(map, css('--bad'), 'MAP', 1);
+      // legend
+      ctx.font = '12px ui-sans-serif, system-ui'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      const pm = pa / (pa + pb);
+      const lx = narrow || pm > 0.5 ? 8 : w - 210, ly = narrow ? 10 : top + 10;
+      curves.forEach((cv, i) => {
+        const yy = ly + 16 * i; ctx.strokeStyle = cv.color; ctx.lineWidth = cv.dash.length ? 2 : 3; ctx.setLineDash(cv.dash);
+        ctx.beginPath(); ctx.moveTo(lx, yy); ctx.lineTo(lx + 22, yy); ctx.stroke(); ctx.setLineDash([]);
+        ctx.fillStyle = css('--text'); ctx.fillText(cv.label, lx + 28, yy);
+      });
+      out(root, [
+        `heads h = ${H}, tails t = ${T}, n = ${n}   MLE h/n = ${mle === null ? '— (no data yet)' : mle.toFixed(3)}`,
+        `MAP (h + α − 1)/(n + α + β − 2) = ${map === null ? '—' : map.toFixed(3)}${mapNote}`,
+        `posterior mean (h + α)/(n + α + β) = ${pm.toFixed(3)}   ` +
+        `posterior sd = ${Math.sqrt((pa * pb) / ((pa + pb) ** 2 * (pa + pb + 1))).toFixed(3)}`,
+        al === 1 && be === 1 ? 'Flat prior Beta(1, 1): MAP = MLE.' : '',
+      ]);
+    }
+    inputs.forEach((i) => i.addEventListener('input', draw));
+    root.querySelector('[data-h]')!.addEventListener('click', () => { H++; draw(); });
+    root.querySelector('[data-t]')!.addEventListener('click', () => { T++; draw(); });
+    root.querySelector('[data-reset]')!.addEventListener('click', () => { H = 0; T = 0; draw(); });
+    root.querySelectorAll<HTMLButtonElement>('[data-flip]').forEach((b) => b.addEventListener('click', () => {
+      const th = Number(root.querySelector<HTMLInputElement>('[data-k="th"]')!.value);
+      for (let i = 0; i < Number(b.dataset.flip); i++) Math.random() < th ? H++ : T++;
+      draw();
+    }));
+    onResize(c, draw);
+  }
+</script>

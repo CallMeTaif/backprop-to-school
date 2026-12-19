@@ -1,0 +1,174 @@
+<div class="demo" data-demo="kaplan-meier">
+  <div class="demo-title">⏳ Kaplan–Meier curves, event by event</div>
+  <div class="muted small">Fifteen control and fifteen treated patients, followed for up to 30 months (patients who joined late are censored early). Press Step to walk through the follow-up one observation at a time, or drag across the plot to scrub. Each death drops its group's curve by a factor 1 − dᵢ/nᵢ; a censored patient (tick mark) just leaves the risk set. The hazard-ratio slider regenerates the treated group from the same random seed.</div>
+  <canvas></canvas>
+  <div class="controls">
+    <label>Hazard ratio, treated vs control = <span data-o="hr"></span><input type="range" min="-1.4" max="1.4" step="0.05" value="-0.7" data-hr /></label>
+    <label>Follow-up<span class="km-btns">
+      <button class="btn small" type="button" data-step>Step ▶</button>
+      <button class="btn small" type="button" data-play>Play</button>
+      <button class="btn small" type="button" data-all>Show all</button>
+      <button class="btn small" type="button" data-reset>Reset</button>
+    </span></label>
+  </div>
+  <div class="readout" data-readout></div>
+</div>
+<style>
+  .km-btns { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+</style>
+<script>
+  import { setupCanvas, view, css, onResize } from '../../scripts/canvas';
+  const N = 15, TMAX = 30, LAMBDA0 = 0.07; // control hazard per month
+  function mulberry32(a: number) {
+    return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  }
+  function erfc(x: number) {
+    const z = Math.abs(x), t = 1 / (1 + 0.5 * z);
+    const r = t * Math.exp(-z * z - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 + t * (-0.18628806 + t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))));
+    return x >= 0 ? r : 2 - r;
+  }
+  // fixed random draws: an exponential "clock" for each patient's death time and a staggered-entry censoring time
+  const rnd = mulberry32(78);
+  const E = Array.from({ length: 2 * N }, () => -Math.log(1 - rnd()));
+  const Cens = Array.from({ length: 2 * N }, () => 8 + 22 * rnd());
+  type Obs = { t: number; g: 0 | 1; ev: boolean };
+
+  for (const root of document.querySelectorAll<HTMLElement>('[data-demo="kaplan-meier"]')) {
+    const c = root.querySelector('canvas')!;
+    const hrIn = root.querySelector<HTMLInputElement>('[data-hr]')!;
+    let obs: Obs[] = [];
+    let shown = 0; // how many observations (in time order) have been revealed
+    let timer = 0;
+    let lastV: ReturnType<typeof view> | null = null, padL = 0;
+
+    function build() {
+      const hr = Math.exp(Number(hrIn.value));
+      root.querySelector('[data-o="hr"]')!.textContent = hr.toFixed(2);
+      obs = [];
+      for (let i = 0; i < 2 * N; i++) {
+        const g = (i < N ? 0 : 1) as 0 | 1;
+        const T = E[i] / (LAMBDA0 * (g ? hr : 1));
+        const C = Math.min(Cens[i], TMAX);
+        obs.push({ t: Math.min(T, C), g, ev: T <= C });
+      }
+      obs.sort((a, b) => a.t - b.t);
+      shown = Math.min(shown, obs.length);
+    }
+
+    function stats(k: number) {
+      // KM steps and log-rank pieces from the first k observations
+      const atRisk = [N, N], S = [1, 1];
+      const steps: [number, number, number][][] = [[[0, 1, 0]], [[0, 1, 0]]]; // [t, S, atRisk]
+      const ticks: [number, number, number][] = []; // [t, S, g]
+      let O = 0, Ex = 0, V = 0;
+      for (let j = 0; j < k; j++) {
+        const o = obs[j];
+        if (o.ev) {
+          const n = atRisk[0] + atRisk[1], n1 = atRisk[0];
+          Ex += n1 / n; if (n > 1) V += (n1 / n) * (1 - n1 / n); // one death at a time (no ties)
+          if (o.g === 0) O++;
+          S[o.g] *= 1 - 1 / atRisk[o.g];
+          steps[o.g].push([o.t, S[o.g], atRisk[o.g] - 1]);
+        } else ticks.push([o.t, S[o.g], o.g]);
+        atRisk[o.g]--;
+      }
+      return { atRisk, S, steps, ticks, O, Ex, V };
+    }
+
+    function draw() {
+      const k = shown;
+      const st = stats(k);
+      const now = k ? obs[k - 1].t : 0;
+      const narrow = c.clientWidth < 520;
+      const { ctx, w, h } = setupCanvas(c, narrow ? 0.78 : 0.52);
+      ctx.clearRect(0, 0, w, h);
+      padL = 36; const padR = 10, padT = 10, padB = 62;
+      const v = view(w - padL - padR, h - padT - padB, 0, TMAX, 0, 1.04);
+      lastV = v;
+      const X = (t: number) => padL + v.X(t), Y = (s: number) => padT + v.Y(s);
+      // grid
+      ctx.strokeStyle = css('--line'); ctx.lineWidth = 1; ctx.beginPath();
+      for (let s = 0; s <= 1.001; s += 0.25) { ctx.moveTo(X(0), Y(s)); ctx.lineTo(X(TMAX), Y(s)); }
+      for (let t = 0; t <= TMAX; t += 6) { ctx.moveTo(X(t), Y(0)); ctx.lineTo(X(t), Y(1.04)); }
+      ctx.stroke();
+      ctx.font = '11px system-ui, sans-serif'; ctx.fillStyle = css('--muted');
+      ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+      for (let s = 0; s <= 1.001; s += 0.25) ctx.fillText(s.toFixed(2), padL - 4, Y(s));
+      ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+      for (let t = 0; t <= TMAX; t += 6) ctx.fillText(String(t), X(t), Y(0) + 4);
+      ctx.fillText('months', X(TMAX / 2), Y(0) + 4 + 13);
+      // median line
+      ctx.setLineDash([3, 4]); ctx.strokeStyle = css('--muted'); ctx.beginPath(); ctx.moveTo(X(0), Y(0.5)); ctx.lineTo(X(TMAX), Y(0.5)); ctx.stroke(); ctx.setLineDash([]);
+      const col = [css('--accent'), css('--t-bio')];
+      for (const g of [0, 1]) {
+        const s = st.steps[g];
+        ctx.strokeStyle = col[g]; ctx.lineWidth = 2.5; ctx.beginPath();
+        ctx.moveTo(X(0), Y(1));
+        let prevS = 1;
+        for (let i = 1; i < s.length; i++) { ctx.lineTo(X(s[i][0]), Y(prevS)); ctx.lineTo(X(s[i][0]), Y(s[i][1])); prevS = s[i][1]; }
+        ctx.lineTo(X(now), Y(prevS));
+        ctx.stroke();
+      }
+      ctx.lineWidth = 2;
+      for (const [t, s, g] of st.ticks) { ctx.strokeStyle = col[g]; ctx.beginPath(); ctx.moveTo(X(t), Y(s) - 6); ctx.lineTo(X(t), Y(s) + 6); ctx.stroke(); }
+      // current time
+      if (k) { ctx.strokeStyle = css('--text'); ctx.globalAlpha = 0.5; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(X(now), Y(0)); ctx.lineTo(X(now), Y(1.04)); ctx.stroke(); ctx.globalAlpha = 1; }
+      // legend
+      ctx.textAlign = 'right'; ctx.textBaseline = 'top'; ctx.font = '12px system-ui, sans-serif';
+      ctx.fillStyle = col[0]; ctx.fillText('— control', X(TMAX) - 4, Y(1.04) + 2);
+      ctx.fillStyle = col[1]; ctx.fillText('— treated', X(TMAX) - 4, Y(1.04) + 18);
+      // number at risk table under the axis
+      ctx.font = '11px system-ui, sans-serif'; ctx.textAlign = 'center';
+      const rowY = [h - 22, h - 10];
+      ctx.textAlign = 'left'; ctx.fillStyle = css('--muted'); ctx.fillText('at risk', 2, rowY[0] - 13);
+      for (const g of [0, 1]) {
+        ctx.fillStyle = col[g];
+        for (let t = 0; t <= TMAX; t += 6) {
+          if (t > now + 1e-9 && t > 0) continue;
+          const n = N - obs.slice(0, k).filter((o) => o.g === g && o.t < t).length;
+          ctx.textAlign = 'center'; ctx.fillText(String(n), X(t), rowY[g] - 4);
+        }
+      }
+      // readout
+      const last = k ? obs[k - 1] : null;
+      const name = ['control', 'treated'];
+      const what = !last ? 'Start: everyone is alive and at risk.'
+        : last.ev ? `t = ${last.t.toFixed(1)} mo: death in the ${name[last.g]} group, its curve × (1 − 1/${st.atRisk[last.g] + 1}).`
+        : `t = ${last.t.toFixed(1)} mo: ${name[last.g]} patient censored (tick), curve unchanged.`;
+      const chi = st.V > 0 ? (st.O - st.Ex) ** 2 / st.V : 0;
+      const pval = st.V > 0 ? erfc(Math.sqrt(chi / 2)) : 1;
+      root.querySelector('[data-readout]')!.innerHTML =
+        `${what}<br>At risk now: control ${st.atRisk[0]}, treated ${st.atRisk[1]}.  Ŝ: control ${st.S[0].toFixed(3)}, treated ${st.S[1].toFixed(3)}.` +
+        `<br>Log-rank so far (control deaths): O = ${st.O}, E = ${st.Ex.toFixed(2)}, V = ${st.V.toFixed(2)}, χ² = ${chi.toFixed(2)}, p = ${pval < 0.001 ? pval.toExponential(1) : pval.toFixed(3)}` +
+        `  ·  step ${k}/${obs.length}`;
+    }
+
+    const stop = () => { clearInterval(timer); timer = 0; root.querySelector('[data-play]')!.textContent = 'Play'; };
+    root.querySelector('[data-step]')!.addEventListener('click', () => { stop(); if (shown < obs.length) shown++; draw(); });
+    root.querySelector('[data-all]')!.addEventListener('click', () => { stop(); shown = obs.length; draw(); });
+    root.querySelector('[data-reset]')!.addEventListener('click', () => { stop(); shown = 0; draw(); });
+    root.querySelector('[data-play]')!.addEventListener('click', (e) => {
+      if (timer) { stop(); return; }
+      if (shown >= obs.length) shown = 0;
+      (e.currentTarget as HTMLElement).textContent = 'Pause';
+      timer = window.setInterval(() => { shown++; draw(); if (shown >= obs.length) stop(); }, 450);
+    });
+    hrIn.addEventListener('input', () => { build(); draw(); });
+    let drag = false;
+    const scrub = (e: PointerEvent) => {
+      if (!lastV) return;
+      const r = c.getBoundingClientRect();
+      const t = lastV.invX(e.clientX - r.left - padL);
+      stop();
+      shown = obs.filter((o) => o.t <= t).length;
+      draw();
+    };
+    c.addEventListener('pointerdown', (e) => { drag = true; c.setPointerCapture(e.pointerId); scrub(e); });
+    c.addEventListener('pointermove', (e) => { if (drag) scrub(e); });
+    c.addEventListener('pointerup', () => { drag = false; });
+    c.addEventListener('pointercancel', () => { drag = false; });
+    build();
+    shown = obs.length;
+    onResize(c, draw);
+  }
+</script>

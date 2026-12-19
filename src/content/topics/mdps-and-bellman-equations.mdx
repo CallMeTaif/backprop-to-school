@@ -291,6 +291,10 @@ So $V^*$ is its unique fixed point, and value iteration $V_{k+1} = \mathcal T V_
 
 Policy iteration typically needs only a handful of (expensive) iterations; value iteration needs many cheap ones, about $\ln(1/\varepsilon)/(1-\gamma)$ sweeps for accuracy $\varepsilon$, which is why a $\gamma$ close to $1$ makes everything slower.
 
+Step through value iteration below, then raise $\gamma$ toward $0.99$ and count how many more sweeps it takes to converge.
+
+<Demo name="gridworld" />
+
 ### Learning without a model: TD and Q-learning
 
 Usually $P$ and $R$ are unknown and you only see sampled transitions $(s, a, r, s')$. **Temporal-difference (TD) learning** replaces the expectation in the Bellman equation by one sample and moves a small step toward it:

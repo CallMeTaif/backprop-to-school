@@ -1,0 +1,124 @@
+<div class="demo" data-demo="slope-field">
+  <div class="demo-title">🧭 Slope fields and solution curves</div>
+  <div class="muted small">Each dash has the slope y′ = f(x, y) at that point. Tap or click to launch a solution from there: the smooth curve is RK4, the dotted one is Euler with step h. Make h larger and watch Euler drift off.</div>
+  <canvas></canvas>
+  <div class="controls">
+    <label>Equation<select data-f>
+      <option value="grow">y′ = y</option>
+      <option value="decay">y′ = −y</option>
+      <option value="logistic">y′ = y(1 − y)</option>
+      <option value="relax">y′ = x − y</option>
+      <option value="sin">y′ = sin x</option>
+    </select></label>
+    <label>Euler step h = <span data-o="h"></span><input type="range" min="0.05" max="2.5" step="0.05" value="0.5" data-h /></label>
+    <label>Curves<span class="row"><button type="button" class="btn small" data-clear>Clear</button></span></label>
+  </div>
+  <div class="readout" data-readout></div>
+</div>
+<script>
+  import { setupCanvas, view, axes, css, onResize } from '../../scripts/canvas';
+  type O = { f: (x: number, y: number) => number; exact: (x: number, x0: number, y0: number) => number; win: [number, number, number, number]; start: [number, number] };
+  const ODES: Record<string, O> = {
+    grow: { f: (_x, y) => y, exact: (x, x0, y0) => y0 * Math.exp(x - x0), win: [-3, 3, -3, 3], start: [-2.5, 0.2] },
+    decay: { f: (_x, y) => -y, exact: (x, x0, y0) => y0 * Math.exp(-(x - x0)), win: [-3, 3, -3, 3], start: [-2.5, 2.5] },
+    logistic: { f: (_x, y) => y * (1 - y), exact: (x, x0, y0) => (y0 === 0 ? 0 : 1 / (1 + ((1 - y0) / y0) * Math.exp(-(x - x0)))), win: [-5, 5, -1, 2], start: [-4.5, 0.05] },
+    relax: { f: (x, y) => x - y, exact: (x, x0, y0) => x - 1 + (y0 - x0 + 1) * Math.exp(-(x - x0)), win: [-3, 3, -3, 3], start: [-3, 2.5] },
+    sin: { f: (x) => Math.sin(x), exact: (x, x0, y0) => y0 + Math.cos(x0) - Math.cos(x), win: [-6.5, 6.5, -3, 3], start: [-6.2, -1] },
+  };
+  const rk4 = (f: O['f'], x: number, y: number, h: number) => {
+    const k1 = f(x, y), k2 = f(x + h / 2, y + (h / 2) * k1), k3 = f(x + h / 2, y + (h / 2) * k2), k4 = f(x + h, y + h * k3);
+    return y + (h / 6) * (k1 + 2 * k2 + 2 * k3 + k4);
+  };
+  for (const root of document.querySelectorAll<HTMLElement>('[data-demo="slope-field"]')) {
+    const c = root.querySelector('canvas')!;
+    const fSel = root.querySelector<HTMLSelectElement>('[data-f]')!;
+    const hIn = root.querySelector<HTMLInputElement>('[data-h]')!;
+    let starts: [number, number][] = [ODES.grow.start];
+    let V = view(1, 1, 0, 1, 0, 1);
+    function trace(O: O, x0: number, y0: number, h: number, method: 'euler' | 'rk4') {
+      const [X0, X1, Y0, Y1] = O.win, span = Y1 - Y0;
+      const out: [number, number][][] = [];
+      for (const dir of [-1, 1]) {
+        const pts: [number, number][] = [[x0, y0]];
+        let x = x0, y = y0;
+        for (let i = 0; i < 5000; i++) {
+          if (dir > 0 ? x >= X1 : x <= X0) break;
+          y = method === 'euler' ? y + dir * h * O.f(x, y) : rk4(O.f, x, y, dir * h);
+          x += dir * h; pts.push([x, y]);
+          if (!isFinite(y) || y > Y1 + span || y < Y0 - span) break;
+        }
+        out.push(pts);
+      }
+      return out; // [backward, forward]
+    }
+    function draw() {
+      const O = ODES[fSel.value], h = Number(hIn.value);
+      root.querySelector('[data-o="h"]')!.textContent = h.toFixed(2);
+      const { ctx, w, h: H } = setupCanvas(c, (c.clientWidth || 600) < 560 ? 0.85 : 0.62);
+      const [X0, X1, Y0, Y1] = O.win;
+      V = view(w, H, X0, X1, Y0, Y1);
+      ctx.clearRect(0, 0, w, H);
+      axes(ctx, V, w, H, X0, X1, Y0, Y1, 1);
+      ctx.fillStyle = css('--muted'); ctx.font = '11px ui-sans-serif, system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+      for (let x = Math.ceil(X0 + 0.3); x <= X1 - 0.3; x++) if (x && x % (X1 - X0 > 8 ? 2 : 1) === 0) ctx.fillText(String(x), V.X(x), V.Y(0) + 3);
+      ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      for (let y = Math.ceil(Y0 + 0.2); y <= Y1 - 0.2; y++) if (y) ctx.fillText(String(y), V.X(0) + 4, V.Y(y) - 7);
+      // slope dashes, uniform in pixels
+      const sx = w / (X1 - X0), sy = H / (Y1 - Y0);
+      const cols = Math.max(12, Math.round(w / 34)), gap = w / cols, len = gap * 0.36;
+      ctx.strokeStyle = css('--muted'); ctx.lineWidth = 1.6; ctx.globalAlpha = 0.75; ctx.beginPath();
+      for (let px = gap / 2; px < w; px += gap) for (let py = gap / 2; py < H; py += gap) {
+        const s = O.f(V.invX(px), V.invY(py)); const dx = sx, dy = -s * sy; const n = Math.hypot(dx, dy);
+        ctx.moveTo(px - (len * dx) / n, py - (len * dy) / n); ctx.lineTo(px + (len * dx) / n, py + (len * dy) / n);
+      }
+      ctx.stroke(); ctx.globalAlpha = 1;
+      const line = (pts: [number, number][], color: string, lw: number, dash: number[] = []) => {
+        ctx.strokeStyle = color; ctx.lineWidth = lw; ctx.setLineDash(dash); ctx.beginPath();
+        pts.forEach(([x, y], i) => (i ? ctx.lineTo(V.X(x), V.Y(y)) : ctx.moveTo(V.X(x), V.Y(y)))); ctx.stroke(); ctx.setLineDash([]);
+      };
+      const accent = css('--accent'), bad = css('--bad');
+      for (const [x0, y0] of starts) {
+        // accurate reference: RK4 with a fine step (global error ~ 1e-9 here)
+        for (const seg of trace(O, x0, y0, 0.01, 'rk4')) line(seg, accent, 3);
+        for (const seg of trace(O, x0, y0, h, 'euler')) {
+          line(seg, bad, 2, [5, 4]);
+          ctx.fillStyle = bad; for (const [x, y] of seg) if (y >= Y0 - 1 && y <= Y1 + 1) { ctx.beginPath(); ctx.arc(V.X(x), V.Y(y), 3, 0, 7); ctx.fill(); }
+        }
+        ctx.fillStyle = css('--text'); ctx.beginPath(); ctx.arc(V.X(x0), V.Y(y0), 5.5, 0, 7); ctx.fill();
+      }
+      // legend
+      ctx.font = 'bold 12px ui-sans-serif, system-ui'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      ctx.fillStyle = css('--card'); ctx.globalAlpha = 0.85; ctx.fillRect(6, 6, 150, 40); ctx.globalAlpha = 1;
+      ctx.strokeStyle = accent; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(12, 17); ctx.lineTo(34, 17); ctx.stroke();
+      ctx.fillStyle = css('--text'); ctx.fillText('RK4 (accurate)', 40, 17);
+      ctx.strokeStyle = bad; ctx.lineWidth = 2; ctx.setLineDash([5, 4]); ctx.beginPath(); ctx.moveTo(12, 35); ctx.lineTo(34, 35); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillText(`Euler, h = ${h.toFixed(2)}`, 40, 35);
+      // readout for the latest curve: compare at the last forward Euler node still in view
+      const out = root.querySelector('[data-readout]')!;
+      if (!starts.length) { out.textContent = 'Tap the plot to launch a solution curve.'; return; }
+      const [x0, y0] = starts[starts.length - 1];
+      const fwd = trace(O, x0, y0, h, 'euler')[1];
+      let j = fwd.length - 1;
+      while (j > 0 && (fwd[j][0] > X1 + 1e-9 || fwd[j][1] > Y1 || fwd[j][1] < Y0)) j--;
+      if (j === 0) { out.textContent = `start (${x0.toFixed(2)}, ${y0.toFixed(2)}): Euler leaves the window after one step; try a smaller h or another start.`; return; }
+      const [xe, ye] = fwd[j];
+      const steps = Math.round((xe - x0) / h);
+      let yr = y0; const fine = Math.max(1, Math.ceil((xe - x0) / 0.01)), hf = (xe - x0) / fine;
+      for (let i = 0; i < fine; i++) yr = rk4(O.f, x0 + i * hf, yr, hf);
+      const ex = O.exact(xe, x0, y0);
+      const e = (v: number) => (Math.abs(v) < 1e-4 ? v.toExponential(1) : v.toFixed(4));
+      const stab = fSel.value === 'decay' && h > 1 ? (h >= 2 ? ' · h ≥ 2 on y′ = −y: Euler no longer decays (|1 − h| ≥ 1)' : ' · 1 < h < 2: Euler decays but flips sign each step') : '';
+      out.textContent = `start (${x0.toFixed(2)}, ${y0.toFixed(2)}), after ${steps} Euler steps at x = ${xe.toFixed(2)}: exact y = ${ex.toFixed(4)} · RK4 y = ${yr.toFixed(4)} (error ${e(yr - ex)}) · Euler y = ${ye.toFixed(4)} (error ${e(ye - ex)})${stab}`;
+    }
+    c.addEventListener('pointerdown', (e) => {
+      const r = c.getBoundingClientRect();
+      starts.push([V.invX(e.clientX - r.left), V.invY(e.clientY - r.top)]);
+      if (starts.length > 6) starts.shift();
+      draw();
+    });
+    fSel.addEventListener('change', () => { starts = [ODES[fSel.value].start]; draw(); });
+    hIn.addEventListener('input', draw);
+    root.querySelector('[data-clear]')!.addEventListener('click', () => { starts = []; draw(); });
+    onResize(c, draw);
+  }
+</script>

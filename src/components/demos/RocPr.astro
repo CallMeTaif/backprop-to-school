@@ -1,0 +1,194 @@
+<div class="demo" data-demo="roc-pr">
+  <div class="demo-title">🎯 Thresholds, ROC and PR curves</div>
+  <div class="muted small">Negatives score N(0, 1) and positives N(d, 1). Drag the threshold on the top plot (or use the slider): everything above it is called positive. Then lower the prevalence and watch the ROC curve and its AUC stay put while precision and the PR-AUC collapse towards the prevalence baseline.</div>
+  <canvas data-dist></canvas>
+  <div class="rocpr-grid">
+    <canvas data-roc></canvas>
+    <canvas data-pr></canvas>
+  </div>
+  <div class="controls">
+    <label>Separation d = <span data-o="d"></span><input type="range" min="0" max="4" step="0.05" value="1.5" data-d /></label>
+    <label>Prevalence π = <span data-o="pi"></span><input type="range" min="-3" max="-0.301" step="0.01" value="-1" data-pi /></label>
+    <label>Threshold τ = <span data-o="tau"></span><input type="range" min="-3" max="6" step="0.01" value="1.2" data-tau /></label>
+    <label>Top plot<span><input type="checkbox" data-scale /> scale densities by class size</span></label>
+  </div>
+  <div class="readout" data-readout></div>
+</div>
+<style>
+  .rocpr-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; margin-top: 0.6rem; }
+  @media (max-width: 560px) { .rocpr-grid { grid-template-columns: 1fr; } }
+  .rocpr-wrap { overflow-x: auto; }
+  .rocpr-cm { border-collapse: collapse; font-size: 0.82rem; margin: 0.2rem 0 0.4rem; font-family: inherit; }
+  .rocpr-cm th, .rocpr-cm td { border: 1px solid var(--line); padding: 0.2rem 0.55rem; text-align: right; }
+  .rocpr-cm th { background: var(--bg-soft); }
+  .rocpr-cm td.ok { color: var(--good); font-weight: 700; }
+  .rocpr-cm td.no { color: var(--bad); font-weight: 700; }
+</style>
+<script>
+  import { setupCanvas, view, css, onResize } from '../../scripts/canvas';
+  const POP = 10000;
+  function erfc(x: number) {
+    const z = Math.abs(x), t = 1 / (1 + 0.5 * z);
+    const r = t * Math.exp(-z * z - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 + t * (-0.18628806 + t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))));
+    return x >= 0 ? r : 2 - r;
+  }
+  const Q = (z: number) => 0.5 * erfc(z / Math.SQRT2); // P(Z > z)
+  const Phi = (z: number) => 1 - Q(z);
+  const pdf = (z: number) => Math.exp(-0.5 * z * z) / Math.sqrt(2 * Math.PI);
+
+  for (const root of document.querySelectorAll<HTMLElement>('[data-demo="roc-pr"]')) {
+    const cD = root.querySelector<HTMLCanvasElement>('[data-dist]')!;
+    const cR = root.querySelector<HTMLCanvasElement>('[data-roc]')!;
+    const cP = root.querySelector<HTMLCanvasElement>('[data-pr]')!;
+    const dIn = root.querySelector<HTMLInputElement>('[data-d]')!;
+    const piIn = root.querySelector<HTMLInputElement>('[data-pi]')!;
+    const tauIn = root.querySelector<HTMLInputElement>('[data-tau]')!;
+    const scaleIn = root.querySelector<HTMLInputElement>('[data-scale]')!;
+    let distView: { invX: (px: number) => number; padL: number } | null = null;
+
+    function curves(d: number, pi: number) {
+      const roc: [number, number][] = [], pr: [number, number][] = [];
+      let ap = 0, prevR = 0, prevP = 1;
+      const hi = d + 7, lo = -7, n = 1400;
+      for (let i = 0; i <= n; i++) {
+        const t = hi - ((hi - lo) * i) / n;
+        const tpr = Q(t - d), fpr = Q(t);
+        roc.push([fpr, tpr]);
+        const prec = tpr + fpr > 0 ? (pi * tpr) / (pi * tpr + (1 - pi) * fpr) : 1;
+        if (i === 0) prevP = prec;
+        pr.push([tpr, prec]);
+        ap += (tpr - prevR) * (prec + prevP) / 2; // trapezoid in recall
+        prevR = tpr; prevP = prec;
+      }
+      return { roc, pr, ap };
+    }
+
+    function frame(c: HTMLCanvasElement, title: string, xl: string, yl: string) {
+      const { ctx, w, h } = setupCanvas(c, 0.92);
+      ctx.clearRect(0, 0, w, h);
+      const padL = 32, padB = 30, padT = 20, padR = 8;
+      const v = view(w - padL - padR, h - padT - padB, 0, 1, 0, 1);
+      const X = (x: number) => padL + v.X(x), Y = (y: number) => padT + v.Y(y);
+      ctx.strokeStyle = css('--line'); ctx.lineWidth = 1; ctx.beginPath();
+      for (let g = 0; g <= 1.0001; g += 0.25) { ctx.moveTo(X(g), Y(0)); ctx.lineTo(X(g), Y(1)); ctx.moveTo(X(0), Y(g)); ctx.lineTo(X(1), Y(g)); }
+      ctx.stroke();
+      ctx.font = '11px system-ui, sans-serif'; ctx.fillStyle = css('--muted');
+      ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+      for (const g of [0, 0.5, 1]) ctx.fillText(String(g), padL - 4, Y(g));
+      ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+      for (const g of [0, 0.5, 1]) ctx.fillText(String(g), X(g), Y(0) + 3);
+      ctx.fillText(xl, X(0.5), Y(0) + 15);
+      ctx.save(); ctx.translate(9, Y(0.5)); ctx.rotate(-Math.PI / 2); ctx.fillText(yl, 0, -6); ctx.restore();
+      ctx.fillStyle = css('--text'); ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.font = '12px system-ui, sans-serif';
+      ctx.fillText(title, padL, 3);
+      return { ctx, X, Y, w, h };
+    }
+
+    function draw() {
+      const d = Number(dIn.value), pi = 10 ** Number(piIn.value), tau = Number(tauIn.value);
+      root.querySelector('[data-o="d"]')!.textContent = d.toFixed(2);
+      root.querySelector('[data-o="pi"]')!.textContent = pi >= 0.01 ? `${(pi * 100).toFixed(1)}%` : `${(pi * 100).toFixed(2)}%`;
+      root.querySelector('[data-o="tau"]')!.textContent = tau.toFixed(2);
+      const pos = css('--t-bio'), neg = css('--accent'), text = css('--text'), warn = css('--warn'), muted = css('--muted');
+      const tpr = Q(tau - d), fpr = Q(tau);
+      const prec = pi * tpr + (1 - pi) * fpr > 0 ? (pi * tpr) / (pi * tpr + (1 - pi) * fpr) : NaN;
+      const { roc, pr, ap } = curves(d, pi);
+      const auc = Phi(d / Math.SQRT2);
+
+      // ---- score distributions
+      {
+        const narrow = cD.clientWidth < 520;
+        const { ctx, w, h } = setupCanvas(cD, narrow ? 0.5 : 0.3);
+        ctx.clearRect(0, 0, w, h);
+        const padL = 8, padB = 18;
+        const x0 = -3.5, x1 = Math.max(4, d + 3.5);
+        const scale = scaleIn.checked;
+        const ws = scale ? [1 - pi, pi] : [1, 1];
+        const top = 0.42 * Math.max(ws[0], ws[1]);
+        const v = view(w - 2 * padL, h - padB - 4, x0, x1, 0, top * 1.08);
+        const X = (x: number) => padL + v.X(x), Y = (y: number) => 4 + v.Y(y);
+        distView = { invX: (px: number) => v.invX(px - padL), padL };
+        const area = (mu: number, wt: number, col: string, side: 'above' | 'below', alpha: number) => {
+          ctx.fillStyle = col; ctx.globalAlpha = alpha; ctx.beginPath();
+          const a = side === 'above' ? Math.max(tau, x0) : x0, b = side === 'above' ? x1 : Math.min(tau, x1);
+          if (b <= a) { ctx.globalAlpha = 1; return; }
+          ctx.moveTo(X(a), Y(0));
+          for (let i = 0; i <= 200; i++) { const x = a + ((b - a) * i) / 200; ctx.lineTo(X(x), Y(wt * pdf(x - mu))); }
+          ctx.lineTo(X(b), Y(0)); ctx.closePath(); ctx.fill(); ctx.globalAlpha = 1;
+        };
+        area(0, ws[0], neg, 'above', 0.3); // false positives
+        area(d, ws[1], pos, 'above', 0.35); // true positives
+        const curve = (mu: number, wt: number, col: string) => {
+          ctx.strokeStyle = col; ctx.lineWidth = 2.2; ctx.beginPath();
+          for (let i = 0; i <= 300; i++) { const x = x0 + ((x1 - x0) * i) / 300; const y = Y(wt * pdf(x - mu)); i ? ctx.lineTo(X(x), y) : ctx.moveTo(X(x), y); }
+          ctx.stroke();
+        };
+        curve(0, ws[0], neg); curve(d, ws[1], pos);
+        ctx.strokeStyle = muted; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(X(x0), Y(0)); ctx.lineTo(X(x1), Y(0)); ctx.stroke();
+        ctx.font = '11px system-ui, sans-serif'; ctx.fillStyle = muted; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+        for (let x = Math.ceil(x0); x <= x1; x++) ctx.fillText(String(x), X(x), Y(0) + 3);
+        // threshold handle
+        ctx.strokeStyle = text; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(X(tau), Y(0)); ctx.lineTo(X(tau), 4); ctx.stroke();
+        ctx.fillStyle = text; ctx.beginPath(); ctx.arc(X(tau), 10, 6, 0, 7); ctx.fill();
+        ctx.font = '12px system-ui, sans-serif'; ctx.textBaseline = 'top';
+        ctx.textAlign = 'left'; ctx.fillStyle = neg; ctx.fillText('negatives', X(x0) + 4, 4);
+        ctx.fillStyle = pos; ctx.fillText('positives', X(x0) + 4, 20);
+        ctx.fillStyle = text; ctx.textAlign = tau > (x0 + x1) / 2 ? 'right' : 'left';
+        ctx.fillText(tau > (x0 + x1) / 2 ? 'call positive →  ' : '  call positive →', X(tau) + (tau > (x0 + x1) / 2 ? -8 : 8), 24);
+      }
+      // ---- ROC
+      {
+        const { ctx, X, Y } = frame(cR, `ROC · AUC = ${auc.toFixed(3)}`, 'false positive rate', 'true positive rate');
+        ctx.strokeStyle = muted; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.moveTo(X(0), Y(0)); ctx.lineTo(X(1), Y(1)); ctx.stroke(); ctx.setLineDash([]);
+        ctx.fillStyle = neg; ctx.globalAlpha = 0.12; ctx.beginPath(); ctx.moveTo(X(0), Y(0));
+        for (const [x, y] of roc) ctx.lineTo(X(x), Y(y));
+        ctx.lineTo(X(1), Y(0)); ctx.closePath(); ctx.fill(); ctx.globalAlpha = 1;
+        ctx.strokeStyle = neg; ctx.lineWidth = 2.2; ctx.beginPath();
+        roc.forEach(([x, y], i) => (i ? ctx.lineTo(X(x), Y(y)) : ctx.moveTo(X(x), Y(y)))); ctx.stroke();
+        ctx.fillStyle = warn; ctx.beginPath(); ctx.arc(X(fpr), Y(tpr), 6, 0, 7); ctx.fill();
+        ctx.strokeStyle = css('--card'); ctx.lineWidth = 2; ctx.stroke();
+      }
+      // ---- PR
+      {
+        const { ctx, X, Y } = frame(cP, `PR · AUC = ${ap.toFixed(3)} (baseline ${pi.toPrecision(2)})`, 'recall', 'precision');
+        ctx.strokeStyle = muted; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.moveTo(X(0), Y(pi)); ctx.lineTo(X(1), Y(pi)); ctx.stroke(); ctx.setLineDash([]);
+        ctx.fillStyle = pos; ctx.globalAlpha = 0.12; ctx.beginPath(); ctx.moveTo(X(0), Y(0));
+        for (const [x, y] of pr) ctx.lineTo(X(x), Y(y));
+        ctx.lineTo(X(1), Y(0)); ctx.closePath(); ctx.fill(); ctx.globalAlpha = 1;
+        ctx.strokeStyle = pos; ctx.lineWidth = 2.2; ctx.beginPath();
+        pr.forEach(([x, y], i) => (i ? ctx.lineTo(X(x), Y(y)) : ctx.moveTo(X(x), Y(y)))); ctx.stroke();
+        if (isFinite(prec)) { ctx.fillStyle = warn; ctx.beginPath(); ctx.arc(X(tpr), Y(prec), 6, 0, 7); ctx.fill(); ctx.strokeStyle = css('--card'); ctx.lineWidth = 2; ctx.stroke(); }
+      }
+      // ---- confusion matrix for a population of POP
+      const P = POP * pi, Nn = POP - P;
+      const TP = P * tpr, FN = P - TP, FP = Nn * fpr, TN = Nn - FP;
+      const r = (x: number) => Math.round(x).toLocaleString('en-US');
+      const f1 = TP > 0 ? (2 * TP) / (2 * TP + FP + FN) : 0;
+      const den = Math.sqrt((TP + FP) * (TP + FN) * (TN + FP) * (TN + FN));
+      const mcc = den > 0 ? (TP * TN - FP * FN) / den : 0;
+      root.querySelector('[data-readout]')!.innerHTML =
+        `<div class="rocpr-wrap"><table class="rocpr-cm"><tr><th>expected of ${POP.toLocaleString('en-US')}</th><th>called +</th><th>called −</th></tr>` +
+        `<tr><th>actually + (${r(P)})</th><td class="ok">TP ${r(TP)}</td><td class="no">FN ${r(FN)}</td></tr>` +
+        `<tr><th>actually − (${r(Nn)})</th><td class="no">FP ${r(FP)}</td><td class="ok">TN ${r(TN)}</td></tr></table></div>` +
+        `sensitivity ${tpr.toFixed(3)} · specificity ${(1 - fpr).toFixed(3)} · precision ${isFinite(prec) ? prec.toFixed(3) : '—'} · F1 ${f1.toFixed(3)} · MCC ${mcc.toFixed(3)} · accuracy ${((TP + TN) / POP).toFixed(3)}` +
+        `<br>ROC-AUC = Φ(d/√2) = ${auc.toFixed(3)} (does not depend on π) · PR-AUC ≈ ${ap.toFixed(3)} vs baseline π = ${pi.toPrecision(2)}` +
+        (!scaleIn.checked && pi < 0.2 ? `<br><span class="muted">Top plot: each class drawn with equal area; tick the box to see that positives are only ${(pi * 100).toPrecision(2)}% of samples.</span>` : '');
+    }
+
+    let drag = false;
+    const setTau = (e: PointerEvent) => {
+      if (!distView) return;
+      const rct = cD.getBoundingClientRect();
+      const t = Math.min(Number(tauIn.max), Math.max(Number(tauIn.min), distView.invX(e.clientX - rct.left)));
+      tauIn.value = String(t);
+      draw();
+    };
+    cD.addEventListener('pointerdown', (e) => { drag = true; cD.setPointerCapture(e.pointerId); setTau(e); });
+    cD.addEventListener('pointermove', (e) => { if (drag) setTau(e); });
+    cD.addEventListener('pointerup', () => { drag = false; });
+    cD.addEventListener('pointercancel', () => { drag = false; });
+    [dIn, piIn, tauIn].forEach((el) => el.addEventListener('input', draw));
+    scaleIn.addEventListener('change', draw);
+    onResize(cD, draw);
+  }
+</script>

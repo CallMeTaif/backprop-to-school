@@ -1,26 +1,41 @@
 ---
 import Base from '../layouts/Base.astro';
-import MatrixTransform from '../components/demos/MatrixTransform.astro';
-import GradientDescent from '../components/demos/GradientDescent.astro';
-import Distributions from '../components/demos/Distributions.astro';
-import Taylor from '../components/demos/Taylor.astro';
+import Demo from '../components/mdx/Demo.astro';
+import { DEMOS } from '../data/demos';
+import { TIERS, type Tier } from '../data/curriculum';
+import { getTopics } from '../lib/topics';
 import { url } from '../lib/url';
+
+const topics = await getTopics();
+const byId = new Map(topics.map((t) => [t.id, t]));
+const groups = (Object.keys(TIERS) as Tier[]).map((tier) => ({
+  tier,
+  meta: TIERS[tier],
+  demos: DEMOS.filter((d) => byId.get(d.topic)?.data.tier === tier).sort((a, b) => byId.get(a.topic)!.data.order - byId.get(b.topic)!.data.order),
+})).filter((g) => g.demos.length);
+const total = groups.reduce((n, g) => n + g.demos.length, 0);
 ---
-<Base title="Lab" description="Interactive demos: linear maps, gradient descent, distributions and Taylor series.">
+<Base title="Lab" description="Every interactive demo on the site, from the unit circle to protein structure.">
   <div class="container narrow">
     <h1 style="margin-top:2.5rem">The Lab 🧪</h1>
-    <p class="muted">Play first, prove later. Each demo is also embedded in the topic where it matters.</p>
-    <h2>Linear maps & eigenvectors</h2>
-    <p>Try the presets: why does a rotation have no dashed lines? What happens to the shaded square when det = 0? See <a href={url('/topics/matrices-and-transformations')}>Matrices as transformations</a> and <a href={url('/topics/eigenvalues-and-eigenvectors')}>Eigenvalues</a>.</p>
-    <MatrixTransform />
-    <h2>Optimizers race</h2>
-    <p>On the elongated bowl, push the learning rate up until vanilla GD diverges, then switch to momentum and Adam. See <a href={url('/topics/gradient-descent-and-variants')}>Gradient descent & variants</a>.</p>
-    <GradientDescent />
-    <h2>Distributions</h2>
-    <p>Draw samples and watch the sample mean and variance approach the true ones. See <a href={url('/topics/common-distributions')}>Common distributions</a>.</p>
-    <Distributions />
-    <h2>Taylor series</h2>
-    <p>Why does the series for ln(1+x) stop working past x = 1? See <a href={url('/topics/jacobians-hessians-taylor')}>Jacobians, Hessians & Taylor</a>.</p>
-    <Taylor />
+    <p class="muted">Play first, prove later. {total} interactive demos. Each one is also embedded in its topic.</p>
+    <div class="row" style="margin:1rem 0 0">
+      {groups.map((g) => <a class={`pill ${g.tier}`} href={`#lab-${g.tier}`}>{g.meta.label} · {g.demos.length}</a>)}
+    </div>
+    {groups.map((g) => (
+      <section id={`lab-${g.tier}`}>
+        <h2 style="margin-top:2.5rem"><span class={`pill ${g.tier}`}>{g.meta.label}</span></h2>
+        {g.demos.map((d) => {
+          const t = byId.get(d.topic)!;
+          return (
+            <div style="margin-top:2rem">
+              <h3 style="margin-bottom:0.2rem">{d.title}</h3>
+              <p class="small muted" style="margin:0">From <a href={url(`/topics/${t.id}`)}>{t.data.title}</a></p>
+              <Demo name={d.name} />
+            </div>
+          );
+        })}
+      </section>
+    ))}
   </div>
 </Base>

@@ -221,6 +221,10 @@ $$
 
 Summing over $i$ gives $\sum_i \pi_i P_{ij} = \pi_j \sum_i P_{ji} = \pi_j$, which is exactly $\pi P = \pi$. In words: the probability flow from $i$ to $j$ equals the flow back, so nothing accumulates anywhere.
 
+Run the walker below and watch its visit frequencies settle on $\pi$. Then switch to Metropolis, which builds a chain whose stationary distribution is a target density you choose.
+
+<Demo name="markov-walk" />
+
 ### Monte Carlo estimation
 
 To estimate $\mu = \mathbb{E}_p[f(X)]$, draw $x_1, \dots, x_n \sim p$ independently and average:

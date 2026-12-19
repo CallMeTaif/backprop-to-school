@@ -249,6 +249,10 @@ all on a circle of radius $R^{1/n}$, spaced $2\pi/n$ apart. The extra $2\pi k$ i
 
 The special case $w = 1$ gives the **$n$-th roots of unity** $1, \omega, \omega^2, \dots, \omega^{n-1}$ with $\omega = e^{2\pi i/n}$: the corners of a regular $n$-gon inscribed in the unit circle. They multiply by adding exponents mod $n$ ($\omega^j \omega^k = \omega^{(j + k) \bmod n}$), and for $n \ge 2$ they sum to zero.
 
+The demo below shows both ideas: multiplication as rotate-and-scale, and the roots of unity as a regular polygon.
+
+<Demo name="complex-multiply" />
+
 ### Complex roots of real polynomials
 
 The **fundamental theorem of algebra** says every polynomial of degree $n \ge 1$ with complex coefficients has exactly $n$ complex roots, counted with multiplicity. So with complex numbers, every polynomial factors completely into linear factors. If the coefficients are **real**, then conjugating $p(z) = 0$ gives $p(\bar z) = 0$: non-real roots come in **conjugate pairs** $a \pm bi$.

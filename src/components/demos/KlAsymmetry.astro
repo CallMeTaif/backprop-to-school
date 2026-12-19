@@ -1,0 +1,108 @@
+<div class="demo" data-demo="kl-asymmetry">
+  <div class="demo-title">↔️ Entropy and KL divergence</div>
+  <div class="muted small">Drag any bar up or down to reshape p (top) or q (bottom); the other bars rescale so each distribution still sums to 1. The dashed outline is the other distribution. Compare KL(p‖q) with KL(q‖p): they are rarely equal.</div>
+  <canvas></canvas>
+  <div class="controls">
+    <label>Preset<select data-preset>
+      <option value="">— choose —</option>
+      <option value="0.2,0.2,0.2,0.2,0.2|0.2,0.2,0.2,0.2,0.2">Identical (KL = 0)</option>
+      <option value="0.7,0.1,0.1,0.05,0.05|0.2,0.2,0.2,0.2,0.2">Peaked p, uniform q</option>
+      <option value="0.45,0.04,0.02,0.04,0.45|0.1,0.2,0.4,0.2,0.1">Two-humped p, one-humped q</option>
+      <option value="0.3,0.2,0.2,0.2,0.1|0.35,0.25,0.25,0.15,0">q gives an outcome zero probability</option>
+    </select></label>
+    <label>Log base<select data-base>
+      <option value="2">bits (log₂)</option>
+      <option value="e">nats (ln)</option>
+    </select></label>
+  </div>
+  <div class="readout" data-readout></div>
+</div>
+<script>
+  import { setupCanvas, css, onResize } from '../../scripts/canvas';
+  const keep = (t: string) => t.split('   ').map((s) => (s.length < 40 ? s.replace(/ /g, '\u00a0') : s)).join('   ');
+  const K = 5;
+  // −Σ a log b, with 0·log(anything) = 0 and a > 0, b = 0 giving ∞
+  const cross = (a: number[], b: number[], lg: (x: number) => number) => { let s = 0; for (let i = 0; i < K; i++) { if (a[i] <= 0) continue; if (b[i] <= 0) return Infinity; s -= a[i] * lg(b[i]); } return s; };
+  const fmt = (x: number) => (isFinite(x) ? (Math.abs(x) < 5e-4 ? 0 : x).toFixed(3) : '∞');
+  for (const root of document.querySelectorAll<HTMLElement>('[data-demo="kl-asymmetry"]')) {
+    const c = root.querySelector('canvas')!;
+    const baseSel = root.querySelector<HTMLSelectElement>('[data-base]')!;
+    const dist = { p: [0.45, 0.04, 0.02, 0.04, 0.45], q: [0.1, 0.2, 0.4, 0.2, 0.1] };
+    let geom: { w: number; panelH: number; gap: number; left: number; slot: number; top: number } | null = null;
+    let drag: { which: 'p' | 'q'; k: number } | null = null;
+    function draw() {
+      const narrow = (c.clientWidth || 600) < 500;
+      const { ctx, w, h } = setupCanvas(c, narrow ? 1.0 : 0.55);
+      ctx.clearRect(0, 0, w, h);
+      const gap = 32, top = 20, panelH = (h - gap - top - 22) / 2, left = 30, slot = (w - left - 8) / K;
+      geom = { w, panelH, gap, left, slot, top };
+      const colors = { p: css('--accent'), q: css('--t-bio') };
+      (['p', 'q'] as const).forEach((which, pi) => {
+        const other = which === 'p' ? 'q' : 'p';
+        const y0 = top + pi * (panelH + gap), base = y0 + panelH;
+        const Y = (pr: number) => base - pr * panelH;
+        ctx.strokeStyle = css('--line'); ctx.lineWidth = 1; ctx.beginPath();
+        for (const g of [0, 0.25, 0.5, 0.75, 1]) { ctx.moveTo(left, Y(g)); ctx.lineTo(w - 4, Y(g)); } ctx.stroke();
+        ctx.fillStyle = css('--muted'); ctx.font = '10px ui-sans-serif, system-ui'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+        for (const g of [0, 0.5, 1]) ctx.fillText(g.toFixed(1), left - 4, Y(g));
+        ctx.font = 'bold 15px ui-sans-serif, system-ui'; ctx.fillStyle = colors[which]; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+        ctx.fillText(which, left + 4, y0 - 16);
+        for (let k = 0; k < K; k++) {
+          const bx = left + k * slot + slot * 0.18, bw = slot * 0.64, pr = dist[which][k];
+          ctx.fillStyle = colors[which]; ctx.globalAlpha = drag && drag.which === which && drag.k === k ? 0.95 : 0.7;
+          ctx.fillRect(bx, Y(pr), bw, pr * panelH); ctx.globalAlpha = 1;
+          // the other distribution as a dashed outline
+          const po = dist[other][k]; ctx.strokeStyle = colors[other]; ctx.lineWidth = 1.8; ctx.setLineDash([5, 4]);
+          ctx.strokeRect(bx, Y(po), bw, po * panelH); ctx.setLineDash([]);
+          ctx.fillStyle = css('--text'); ctx.font = `${narrow ? 11 : 12}px ui-monospace, monospace`; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+          ctx.fillText(pr.toFixed(2), bx + bw / 2, Math.max(y0 + 12, Math.min(Y(pr), Y(po)) - 3));
+          if (pi === 1) { ctx.fillStyle = css('--muted'); ctx.textBaseline = 'top'; ctx.fillText(`x${k + 1}`, bx + bw / 2, base + 5); }
+        }
+      });
+      const lg = baseSel.value === '2' ? Math.log2 : Math.log, u = baseSel.value === '2' ? 'bits' : 'nats';
+      const { p, q } = dist;
+      const Hp = cross(p, p, lg), Hq = cross(q, q, lg), Hpq = cross(p, q, lg), Hqp = cross(q, p, lg);
+      const KLpq = isFinite(Hpq) ? Math.max(0, Hpq - Hp) : Infinity, KLqp = isFinite(Hqp) ? Math.max(0, Hqp - Hq) : Infinity;
+      const lines = [
+        `p = (${p.map((x) => x.toFixed(2)).join(', ')})   q = (${q.map((x) => x.toFixed(2)).join(', ')})`,
+        `H(p) = ${fmt(Hp)} ${u}   H(q) = ${fmt(Hq)} ${u}   (max for 5 outcomes: ${fmt(lg(5))})`,
+        `H(p, q) = −Σ p log q = ${fmt(Hpq)}   KL(p‖q) = H(p, q) − H(p) = ${fmt(KLpq)} ${u}`,
+        `H(q, p) = −Σ q log p = ${fmt(Hqp)}   KL(q‖p) = H(q, p) − H(q) = ${fmt(KLqp)} ${u}`,
+        !isFinite(KLpq) || !isFinite(KLqp)
+          ? `∞ appears when the second argument gives probability 0 to an outcome the first one can produce.`
+          : Math.abs(KLpq - KLqp) < 5e-4 ? (KLpq < 5e-4 ? 'p = q, so both divergences are 0.' : 'The two happen to be equal here; move a bar to break the tie.') : `KL(p‖q) − KL(q‖p) = ${fmt(KLpq - KLqp)} ${u}: KL is not symmetric, so it is not a distance.`,
+      ];
+      root.querySelector('[data-readout]')!.replaceChildren(...lines.map((t) => { const d = document.createElement('div'); d.style.whiteSpace = 'pre-wrap'; d.textContent = keep(t); return d; }));
+    }
+    function setBar(which: 'p' | 'q', k: number, target: number) {
+      const d = dist[which];
+      let pr = Math.max(0, Math.min(1, target)); if (pr < 0.005) pr = 0; pr = Math.round(pr * 100) / 100;
+      const rest = 1 - d[k];
+      for (let i = 0; i < K; i++) if (i !== k) d[i] = rest > 1e-9 ? (d[i] * (1 - pr)) / rest : (1 - pr) / (K - 1);
+      d[k] = pr;
+    }
+    function locate(e: PointerEvent) {
+      const r = c.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top };
+    }
+    function move(e: PointerEvent) {
+      if (!drag || !geom) return;
+      const { y } = locate(e), y0 = geom.top + (drag.which === 'p' ? 0 : geom.panelH + geom.gap);
+      setBar(drag.which, drag.k, (y0 + geom.panelH - y) / geom.panelH); draw();
+    }
+    c.addEventListener('pointerdown', (e) => {
+      if (!geom) return; const { x, y } = locate(e);
+      const which = y < geom.top + geom.panelH + geom.gap / 2 ? 'p' : 'q';
+      const k = Math.max(0, Math.min(K - 1, Math.floor((x - geom.left) / geom.slot)));
+      drag = { which, k }; c.setPointerCapture(e.pointerId); move(e);
+    });
+    c.addEventListener('pointermove', move);
+    const end = () => { if (drag) { drag = null; draw(); } };
+    c.addEventListener('pointerup', end); c.addEventListener('pointercancel', end);
+    baseSel.addEventListener('change', draw);
+    root.querySelector<HTMLSelectElement>('[data-preset]')!.addEventListener('change', (e) => {
+      const val = (e.target as HTMLSelectElement).value; if (!val) return;
+      const [a, b] = val.split('|').map((s) => s.split(',').map(Number)); dist.p = a; dist.q = b; draw();
+    });
+    onResize(c, draw);
+  }
+</script>

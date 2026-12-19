@@ -1,0 +1,176 @@
+<div class="demo" data-demo="wright-fisher">
+  <div class="demo-title">🎲 Genetic drift and selection</div>
+  <div class="muted small">Each line is one population of N diploid individuals (2N gene copies). Every generation the 2N copies are a binomial sample, tilted by selection: allele A has relative fitness 1 + s per copy. Green lines fixed A, red lines lost it. Press Run for a new random seed.</div>
+  <canvas data-c="traj"></canvas>
+  <canvas data-c="het" class="wf-het"></canvas>
+  <div class="controls">
+    <label><span>Population size N = <span data-o="N"></span></span><input type="range" min="10" max="500" step="1" value="50" data-n /></label>
+    <label><span>Selection s = <span data-o="s"></span></span><input type="range" min="-0.1" max="0.1" step="0.005" value="0" data-s /></label>
+    <label><span>Starting frequency p₀ = <span data-o="p"></span></span><input type="range" min="0.01" max="0.99" step="0.01" value="0.3" data-p /></label>
+    <label><span>Replicate populations = <span data-o="R"></span></span><input type="range" min="1" max="50" step="1" value="20" data-r /></label>
+    <label><span>Generations = <span data-o="G"></span></span><input type="range" min="20" max="1000" step="10" value="300" data-g /></label>
+    <label>Simulation<span class="row"><button type="button" class="btn small" data-run>▶ Run</button><button type="button" class="btn small" data-reset>↺ Reset</button></span></label>
+  </div>
+  <div class="readout" data-readout></div>
+</div>
+<style>
+  [data-readout] { white-space: pre-wrap; }
+  .wf-het { margin-top: 0.5rem; }
+</style>
+<script>
+  import { setupCanvas, view, css, onResize } from '../../scripts/canvas';
+
+  function mulberry32(a: number) { return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+  // Exact binomial draw by CDF inversion (expected cost about n*min(p, 1-p) steps; fine for n <= 1000).
+  function binomial(n: number, p: number, rnd: () => number): number {
+    if (p <= 0) return 0;
+    if (p >= 1) return n;
+    if (p > 0.5) return n - binomial(n, 1 - p, rnd);
+    const q = 1 - p, r = p / q;
+    let f = Math.pow(q, n), cdf = f, k = 0;
+    const u = rnd();
+    while (u > cdf && k < n) { f *= (r * (n - k)) / (k + 1); k++; cdf += f; }
+    return k;
+  }
+  // Kimura: u(p) = (1 - e^{-4Nsp}) / (1 - e^{-4Ns}) for additive (genic) selection; u = p when s = 0.
+  const kimura = (N: number, s: number, p: number) => (Math.abs(s) < 1e-12 ? p : (1 - Math.exp(-4 * N * s * p)) / (1 - Math.exp(-4 * N * s)));
+
+  for (const root of document.querySelectorAll<HTMLElement>('[data-demo="wright-fisher"]')) {
+    const cT = root.querySelector<HTMLCanvasElement>('[data-c="traj"]')!;
+    const cH = root.querySelector<HTMLCanvasElement>('[data-c="het"]')!;
+    const get = (k: string) => Number(root.querySelector<HTMLInputElement>(`[data-${k}]`)!.value);
+    let seed = 1;
+    let sim: { freqs: Float64Array[]; N: number; s: number; p0: number; G: number; R: number } | null = null;
+    let shown = 0, raf = 0;
+
+    function simulate() {
+      const N = get('n'), s = get('s'), R = get('r'), G = get('g');
+      const twoN = 2 * N;
+      const x0 = Math.min(twoN - 1, Math.max(1, Math.round(get('p') * twoN)));
+      const rnd = mulberry32(seed * 7919 + 13);
+      const freqs: Float64Array[] = [];
+      for (let r = 0; r < R; r++) {
+        const f = new Float64Array(G + 1);
+        let x = x0; f[0] = x / twoN;
+        for (let t = 1; t <= G; t++) {
+          if (x > 0 && x < twoN) {
+            const p = x / twoN;
+            const ps = (p * (1 + s)) / (1 + s * p); // frequency after selection
+            x = binomial(twoN, ps, rnd);
+          }
+          f[t] = x / twoN;
+        }
+        freqs.push(f);
+      }
+      sim = { freqs, N, s, p0: x0 / twoN, G, R };
+    }
+
+    function labels() {
+      root.querySelector('[data-o="N"]')!.textContent = `${get('n')}  (2N = ${2 * get('n')})`;
+      root.querySelector('[data-o="s"]')!.textContent = get('s').toFixed(3);
+      root.querySelector('[data-o="p"]')!.textContent = get('p').toFixed(2);
+      root.querySelector('[data-o="R"]')!.textContent = String(get('r'));
+      root.querySelector('[data-o="G"]')!.textContent = String(get('g'));
+    }
+
+    function draw() {
+      if (!sim) return;
+      const { freqs, N, s, p0, G, R } = sim;
+      const upto = Math.min(G, shown);
+      const good = css('--good'), bad = css('--bad'), accent = css('--accent'), muted = css('--muted'), text = css('--text'), warn = css('--warn');
+      const pad = { l: 36, r: 10, t: 10, b: 26 };
+      const gStep = G <= 100 ? 20 : G <= 300 ? 50 : G <= 600 ? 100 : 200;
+
+      // trajectories
+      {
+        const narrow = (cT.clientWidth || 600) < 520;
+        const { ctx, w, h } = setupCanvas(cT, narrow ? 0.72 : 0.5);
+        ctx.clearRect(0, 0, w, h);
+        const iw = w - pad.l - pad.r, ih = h - pad.t - pad.b;
+        const v = view(iw, ih, 0, G, 0, 1);
+        ctx.save(); ctx.translate(pad.l, pad.t);
+        ctx.strokeStyle = css('--line'); ctx.lineWidth = 1; ctx.beginPath();
+        for (let t = gStep; t <= G; t += gStep) { ctx.moveTo(v.X(t), 0); ctx.lineTo(v.X(t), ih); }
+        for (let y = 0.25; y <= 1; y += 0.25) { ctx.moveTo(0, v.Y(y)); ctx.lineTo(iw, v.Y(y)); }
+        ctx.stroke();
+        ctx.strokeStyle = css('--muted'); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, ih); ctx.lineTo(iw, ih); ctx.stroke();
+        ctx.lineWidth = R > 30 ? 1.2 : 1.7; ctx.globalAlpha = 0.8;
+        for (const f of freqs) {
+          const end = f[G];
+          ctx.strokeStyle = end === 1 ? good : end === 0 ? bad : accent;
+          ctx.beginPath();
+          for (let t = 0; t <= upto; t++) t ? ctx.lineTo(v.X(t), v.Y(f[t])) : ctx.moveTo(v.X(t), v.Y(f[t]));
+          ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+        ctx.restore();
+        ctx.fillStyle = muted; ctx.font = '11px system-ui';
+        ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+        for (const y of [0, 0.5, 1]) ctx.fillText(String(y), pad.l - 5, pad.t + v.Y(y));
+        ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+        for (let t = 0; t <= G; t += gStep) ctx.fillText(String(t), pad.l + v.X(t), pad.t + ih + 4);
+        ctx.textAlign = 'left'; ctx.fillStyle = text; ctx.fillText('allele frequency p', pad.l + 6, pad.t + 4);
+      }
+
+      // mean heterozygosity vs neutral theory
+      const H0 = 2 * p0 * (1 - p0);
+      let Hend = 0;
+      {
+        const narrow = (cH.clientWidth || 600) < 520;
+        const { ctx, w, h } = setupCanvas(cH, narrow ? 0.5 : 0.26);
+        ctx.clearRect(0, 0, w, h);
+        const iw = w - pad.l - pad.r, ih = h - pad.t - pad.b;
+        const v = view(iw, ih, 0, G, 0, 0.5);
+        ctx.save(); ctx.translate(pad.l, pad.t);
+        ctx.strokeStyle = css('--line'); ctx.lineWidth = 1; ctx.beginPath();
+        for (let t = gStep; t <= G; t += gStep) { ctx.moveTo(v.X(t), 0); ctx.lineTo(v.X(t), ih); }
+        for (let y = 0.25; y <= 0.5; y += 0.25) { ctx.moveTo(0, v.Y(y)); ctx.lineTo(iw, v.Y(y)); }
+        ctx.stroke();
+        ctx.strokeStyle = css('--muted'); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, ih); ctx.lineTo(iw, ih); ctx.stroke();
+        ctx.strokeStyle = muted; ctx.setLineDash([6, 4]); ctx.lineWidth = 2; ctx.beginPath();
+        for (let t = 0; t <= G; t++) { const y = H0 * Math.pow(1 - 1 / (2 * N), t); t ? ctx.lineTo(v.X(t), v.Y(y)) : ctx.moveTo(v.X(t), v.Y(y)); }
+        ctx.stroke(); ctx.setLineDash([]);
+        ctx.strokeStyle = warn; ctx.lineWidth = 2.2; ctx.beginPath();
+        for (let t = 0; t <= upto; t++) {
+          let m = 0; for (const f of freqs) m += 2 * f[t] * (1 - f[t]); m /= R;
+          if (t === upto) Hend = m;
+          t ? ctx.lineTo(v.X(t), v.Y(m)) : ctx.moveTo(v.X(t), v.Y(m));
+        }
+        ctx.stroke();
+        ctx.restore();
+        ctx.fillStyle = muted; ctx.font = '11px system-ui'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+        for (const y of [0, 0.5]) ctx.fillText(String(y), pad.l - 5, pad.t + v.Y(y));
+        ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+        for (let t = 0; t <= G; t += gStep) ctx.fillText(String(t), pad.l + v.X(t), pad.t + ih + 4);
+        ctx.textAlign = 'left'; ctx.fillStyle = warn; ctx.fillText('mean heterozygosity 2p(1 − p)', pad.l + 6, pad.t + 2);
+        ctx.fillStyle = muted; ctx.fillText('dashed: neutral theory H₀(1 − 1/2N)ᵗ', pad.l + 6, pad.t + 16);
+      }
+
+      let fixed = 0, lost = 0;
+      for (const f of freqs) { if (f[upto] === 1) fixed++; else if (f[upto] === 0) lost++; }
+      const theory = kimura(N, s, p0);
+      const Hth = H0 * Math.pow(1 - 1 / (2 * N), upto);
+      const out = [
+        `generation ${upto}: fixed ${fixed}/${R} (${((100 * fixed) / R).toFixed(0)}%), lost ${lost}, still segregating ${R - fixed - lost}`,
+        `theory: P(fix) = ${s === 0 ? 'p₀' : 'Kimura (1 − e^(−4Nsp₀))/(1 − e^(−4Ns))'} = ${theory.toFixed(3)}   4Ns = ${(4 * N * s).toFixed(1)}`,
+        `mean H = ${Hend.toFixed(3)} vs neutral H₀(1 − 1/2N)ᵗ = ${Hth.toFixed(3)}${s !== 0 ? ' (theory curve assumes s = 0)' : ''}`,
+      ];
+      root.querySelector('[data-readout]')!.replaceChildren(...out.map((t) => { const d = document.createElement('div'); d.textContent = t; return d; }));
+    }
+
+    function animate() {
+      cancelAnimationFrame(raf);
+      shown = 0;
+      const stepPerFrame = Math.max(1, Math.ceil((sim?.G ?? 100) / 70));
+      const tick = () => { shown += stepPerFrame; draw(); if (sim && shown < sim.G) raf = requestAnimationFrame(tick); };
+      tick();
+    }
+    function rerun(anim: boolean) { labels(); simulate(); if (anim) animate(); else { cancelAnimationFrame(raf); shown = Infinity; draw(); } }
+
+    root.querySelector('[data-run]')!.addEventListener('click', () => { seed++; rerun(true); });
+    root.querySelector('[data-reset]')!.addEventListener('click', () => { seed = 1; rerun(false); });
+    for (const k of ['n', 's', 'p', 'r', 'g']) root.querySelector(`[data-${k}]`)!.addEventListener('input', () => rerun(false));
+    labels(); simulate(); shown = Infinity;
+    onResize(cT, draw);
+  }
+</script>

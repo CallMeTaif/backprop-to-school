@@ -1,0 +1,103 @@
+<div class="demo" data-demo="gridworld">
+  <div class="demo-title">🧭 Value iteration in a gridworld</div>
+  <div class="muted small">Each sweep applies the Bellman optimality update V(s) ← maxₐ Σ P(s′|s,a)[r + γV(s′)] to every cell. Values spread out from the goal (+1) and the pit (−1), and the arrows show the greedy policy. Tap a cell to add or remove a wall.</div>
+  <canvas></canvas>
+  <div class="controls">
+    <label><span class="lbl">Discount γ = <span data-o="g"></span></span><input type="range" min="0.5" max="0.99" step="0.01" value="0.9" data-g /></label>
+    <label><span class="lbl">Slip probability = <span data-o="slip"></span></span><input type="range" min="0" max="0.8" step="0.05" value="0.2" data-slip /></label>
+    <label><span class="lbl">Reward per step = <span data-o="live"></span></span><input type="range" min="-0.3" max="0" step="0.01" value="0" data-live /></label>
+    <label><span class="lbl">Value iteration</span><span class="row"><button type="button" class="btn small" data-step>Step</button><button type="button" class="btn small" data-run>▶ Run</button><button type="button" class="btn small ghost" data-reset>Reset V</button></span></label>
+  </div>
+  <div class="readout" data-readout></div>
+</div>
+<script>
+  import { setupCanvas, css, onResize } from '../../scripts/canvas';
+  const N = 5;
+  const GOAL = 4, PIT = 9; // cell index r*N + c: goal at top-right, pit just below it
+  const WALLS0 = [6, 11, 18];
+  const MOVES = [[-1, 0], [0, 1], [1, 0], [0, -1]]; // up, right, down, left
+  for (const root of document.querySelectorAll<HTMLElement>('[data-demo="gridworld"]')) {
+    const c = root.querySelector('canvas')!;
+    const gIn = root.querySelector<HTMLInputElement>('[data-g]')!, sIn = root.querySelector<HTMLInputElement>('[data-slip]')!, lIn = root.querySelector<HTMLInputElement>('[data-live]')!;
+    const runBtn = root.querySelector<HTMLButtonElement>('[data-run]')!;
+    let walls = new Set(WALLS0);
+    let V = new Array(N * N).fill(0), k = 0, resid = NaN, timer = 0;
+    let geo = { x0: 0, y0: 0, cs: 1 };
+    const terminal = (s: number) => s === GOAL || s === PIT;
+    function next(s: number, a: number) {
+      const r = Math.floor(s / N) + MOVES[a][0], cc = (s % N) + MOVES[a][1];
+      if (r < 0 || r >= N || cc < 0 || cc >= N) return s;
+      const t = r * N + cc; return walls.has(t) ? s : t;
+    }
+    function Q(s: number, a: number, Vv: number[]) {
+      const g = Number(gIn.value), slip = Number(sIn.value), live = Number(lIn.value);
+      const outcomes: [number, number][] = [[a, 1 - slip], [(a + 1) % 4, slip / 2], [(a + 3) % 4, slip / 2]];
+      let q = 0;
+      for (const [b, p] of outcomes) {
+        if (p === 0) continue;
+        const t = next(s, b); const R = (t === GOAL ? 1 : t === PIT ? -1 : 0) + live;
+        q += p * (R + (terminal(t) ? 0 : g * Vv[t]));
+      }
+      return q;
+    }
+    function sweep() {
+      const Vn = V.map((v, s) => (terminal(s) || walls.has(s) ? 0 : Math.max(...[0, 1, 2, 3].map((a) => Q(s, a, V)))));
+      resid = Math.max(...Vn.map((v, s) => Math.abs(v - V[s]))); V = Vn; k++;
+    }
+    function stop() { clearInterval(timer); timer = 0; runBtn.textContent = '▶ Run'; }
+    function run() {
+      stop(); runBtn.textContent = '⏸ Pause';
+      timer = window.setInterval(() => { sweep(); draw(); if (resid < 1e-4 || k > 2000) stop(); }, 60);
+    }
+    function restart() { V = new Array(N * N).fill(0); k = 0; resid = NaN; run(); }
+    function draw() {
+      root.querySelector('[data-o="g"]')!.textContent = Number(gIn.value).toFixed(2);
+      root.querySelector('[data-o="slip"]')!.textContent = Number(sIn.value).toFixed(2);
+      root.querySelector('[data-o="live"]')!.textContent = Number(lIn.value).toFixed(2);
+      const narrow = (c.clientWidth || 600) < 520;
+      const { ctx, w, h } = setupCanvas(c, narrow ? 1 : 0.62);
+      ctx.clearRect(0, 0, w, h);
+      const side = Math.min(w, h) - 16, cs = side / N; geo = { x0: (w - side) / 2, y0: (h - side) / 2, cs };
+      const good = css('--good'), bad = css('--bad');
+      for (let s = 0; s < N * N; s++) {
+        const x = geo.x0 + (s % N) * cs, y = geo.y0 + Math.floor(s / N) * cs;
+        if (walls.has(s)) { ctx.fillStyle = css('--muted'); ctx.globalAlpha = 0.75; ctx.fillRect(x + 1, y + 1, cs - 2, cs - 2); ctx.globalAlpha = 1; continue; }
+        ctx.fillStyle = css('--card'); ctx.fillRect(x + 1, y + 1, cs - 2, cs - 2);
+        const val = terminal(s) ? (s === GOAL ? 1 : -1) : V[s];
+        ctx.fillStyle = val >= 0 ? good : bad; ctx.globalAlpha = Math.min(1, Math.abs(val)) * 0.75; ctx.fillRect(x + 1, y + 1, cs - 2, cs - 2); ctx.globalAlpha = 1;
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = css('--text');
+        if (terminal(s)) { ctx.font = `bold ${Math.round(cs * 0.26)}px system-ui`; ctx.fillText(s === GOAL ? '+1 🏁' : '−1 🕳️', x + cs / 2, y + cs / 2); continue; }
+        ctx.font = `${Math.max(10, Math.round(cs * 0.17))}px ui-monospace, monospace`; ctx.fillText(V[s].toFixed(2), x + cs / 2, y + cs * 0.8);
+        const qs = [0, 1, 2, 3].map((a) => Q(s, a, V)); const qmax = Math.max(...qs), qmin = Math.min(...qs);
+        if (qmax - qmin < 1e-9) continue;
+        ctx.strokeStyle = css('--text'); ctx.fillStyle = css('--text'); ctx.lineWidth = 2.5;
+        qs.forEach((q, a) => {
+          if (qmax - q > 1e-9) return;
+          const cx = x + cs / 2, cy = y + cs * 0.4, L = cs * 0.22, [dy, dx] = MOVES[a];
+          const ex = cx + dx * L, ey = cy + dy * L;
+          ctx.beginPath(); ctx.moveTo(cx - dx * L * 0.6, cy - dy * L * 0.6); ctx.lineTo(ex, ey); ctx.stroke();
+          const ang = Math.atan2(dy, dx); ctx.beginPath(); ctx.moveTo(ex + 3 * Math.cos(ang), ey + 3 * Math.sin(ang)); ctx.lineTo(ex - 8 * Math.cos(ang - 0.5), ey - 8 * Math.sin(ang - 0.5)); ctx.lineTo(ex - 8 * Math.cos(ang + 0.5), ey - 8 * Math.sin(ang + 0.5)); ctx.fill();
+        });
+      }
+      ctx.strokeStyle = css('--line'); ctx.lineWidth = 1; ctx.strokeRect(geo.x0, geo.y0, side, side);
+      const start = (N - 1) * N; // bottom-left
+      root.querySelector('[data-readout]')!.innerHTML = [
+        `sweeps k = ${k}  ·  max change in the last sweep = ${isFinite(resid) ? resid.toExponential(2) : '—'}${isFinite(resid) && resid < 1e-4 ? '  ·  converged ✓' : ''}`,
+        `V(bottom-left) = ${V[start].toFixed(3)}  ·  the intended move happens with prob ${(1 - Number(sIn.value)).toFixed(2)}, each sideways slip with prob ${(Number(sIn.value) / 2).toFixed(3)}  ·  bumping into a wall or the edge means staying put`,
+      ].map((s) => `<div>${s}</div>`).join('');
+    }
+    c.addEventListener('pointerdown', (e) => {
+      const r = c.getBoundingClientRect(); const px = e.clientX - r.left - geo.x0, py = e.clientY - r.top - geo.y0;
+      const col = Math.floor(px / geo.cs), row = Math.floor(py / geo.cs);
+      if (col < 0 || col >= N || row < 0 || row >= N) return;
+      const s = row * N + col; if (terminal(s)) return;
+      if (walls.has(s)) walls.delete(s); else walls.add(s);
+      restart();
+    });
+    root.querySelector('[data-step]')!.addEventListener('click', () => { stop(); sweep(); draw(); });
+    runBtn.addEventListener('click', () => (timer ? stop() : run()));
+    root.querySelector('[data-reset]')!.addEventListener('click', () => { stop(); V = new Array(N * N).fill(0); k = 0; resid = NaN; draw(); });
+    [gIn, sIn, lIn].forEach((el) => el.addEventListener('input', restart));
+    onResize(c, draw);
+  }
+</script>

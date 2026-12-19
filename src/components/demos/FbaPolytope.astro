@@ -1,0 +1,226 @@
+<div class="demo" data-demo="fba-polytope">
+  <div class="demo-title">🧫 Flux balance as a linear program</div>
+  <div class="muted small">The lesson's network: uptake → A (R1), A → B (R2), A → 2C (R3), B → C (R4), C → biomass (R5), B → secreted (R6). Once Sv = 0 holds and secretion v₆ is fixed, only v₃ and v₄ are free, so the feasible fluxes form a polygon. Change the bounds, knock out reactions, or drag on the plot to aim the objective, then press Slide to push the objective line to the optimal vertex.</div>
+  <canvas></canvas>
+  <div class="controls">
+    <label>Uptake limit ub₁ = <span data-o="u"></span><input type="range" min="0" max="15" step="0.5" value="10" data-u /></label>
+    <label>R3 capacity ub₃ = <span data-o="cap"></span><input type="range" min="0" max="10" step="0.5" value="4" data-cap /></label>
+    <label>Forced secretion v₆ = <span data-o="s"></span><input type="range" min="0" max="8" step="0.5" value="0" data-s /></label>
+    <label>Objective<select data-obj>
+      <option value="bio">Maximize biomass v₅ = 2v₃ + v₄</option>
+      <option value="v3">Maximize v₃ (high-yield route)</option>
+      <option value="v4">Maximize v₄ (low-yield route)</option>
+      <option value="minup">Minimize uptake v₁</option>
+      <option value="custom">Custom direction (drag on the plot)</option>
+    </select></label>
+    <label>Knockouts
+      <span class="fba-ko">
+        <span><input type="checkbox" data-ko="2" /> R2</span>
+        <span><input type="checkbox" data-ko="3" /> R3</span>
+        <span><input type="checkbox" data-ko="4" /> R4</span>
+      </span>
+    </label>
+    <label>Objective line<span><button class="btn small" type="button" data-slide>Slide ▶</button></span></label>
+  </div>
+  <div class="readout" data-readout></div>
+</div>
+<style>
+  .fba-ko { display: flex; gap: 0.9rem; color: var(--text); padding-top: 0.2rem; }
+  .fba-ko span { display: inline-flex; align-items: center; gap: 0.25rem; }
+  .fba-ko input { accent-color: var(--bad); }
+</style>
+<script>
+  import { setupCanvas, view, axes, css, onResize } from '../../scripts/canvas';
+  type P = [number, number];
+  type H = { a: number; b: number; c: number; label?: string; draw?: boolean }; // a x + b y <= c
+
+  function clip(poly: P[], h: H): P[] {
+    const out: P[] = [];
+    const inside = (p: P) => h.a * p[0] + h.b * p[1] <= h.c + 1e-9;
+    for (let i = 0; i < poly.length; i++) {
+      const p = poly[i], q = poly[(i + 1) % poly.length];
+      const pi = inside(p), qi = inside(q);
+      if (pi) out.push(p);
+      if (pi !== qi) {
+        const fp = h.a * p[0] + h.b * p[1] - h.c, fq = h.a * q[0] + h.b * q[1] - h.c;
+        const t = fp / (fp - fq);
+        out.push([p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1])]);
+      }
+    }
+    return out;
+  }
+  const fmt = (x: number) => (Math.abs(x) < 5e-10 ? 0 : x).toFixed(1);
+
+  for (const root of document.querySelectorAll<HTMLElement>('[data-demo="fba-polytope"]')) {
+    const c = root.querySelector('canvas')!;
+    const uIn = root.querySelector<HTMLInputElement>('[data-u]')!;
+    const capIn = root.querySelector<HTMLInputElement>('[data-cap]')!;
+    const sIn = root.querySelector<HTMLInputElement>('[data-s]')!;
+    const objSel = root.querySelector<HTMLSelectElement>('[data-obj]')!;
+    const ko = (n: number) => root.querySelector<HTMLInputElement>(`[data-ko="${n}"]`)!.checked;
+    let customDir: P = [Math.cos(0.6), Math.sin(0.6)];
+    let anim: { k: number } | null = null;
+    let raf = 0;
+    let lastView: ReturnType<typeof view> | null = null;
+
+    function objective(): P {
+      switch (objSel.value) {
+        case 'bio': return [2, 1];
+        case 'v3': return [1, 0];
+        case 'v4': return [0, 1];
+        case 'minup': return [-1, -1];
+        default: return customDir;
+      }
+    }
+
+    function model() {
+      const U = Number(uIn.value), cap = ko(3) ? 0 : Number(capIn.value), s = Number(sIn.value);
+      const hs: H[] = [
+        { a: -1, b: 0, c: 0 },
+        { a: 1, b: 0, c: cap, label: ko(3) ? 'R3 knocked out' : 'R3 capacity', draw: true },
+        { a: 0, b: -1, c: 0 },
+        { a: 1, b: 1, c: U - s, label: 'uptake limit', draw: true },
+      ];
+      if (ko(4)) hs.push({ a: 0, b: 1, c: 0, label: 'R4 knocked out' });
+      if (ko(2)) hs.push({ a: 0, b: 1, c: -s, label: 'R2 knocked out' });
+      let poly: P[] = [[-1e3, -1e3], [1e3, -1e3], [1e3, 1e3], [-1e3, 1e3]];
+      for (const h of hs) { poly = clip(poly, h); if (!poly.length) break; }
+      return { U, cap, s, hs, poly };
+    }
+
+    function draw() {
+      const { U, cap, s, hs, poly } = model();
+      root.querySelector('[data-o="u"]')!.textContent = U.toFixed(1);
+      root.querySelector('[data-o="cap"]')!.textContent = ko(3) ? '0 (KO)' : cap.toFixed(1);
+      root.querySelector('[data-o="s"]')!.textContent = s.toFixed(1);
+      const aspect = c.clientWidth < 520 ? 0.85 : 0.6;
+      const { ctx, w, h } = setupCanvas(c, aspect);
+      // equal scaling on both axes so the objective arrow is perpendicular to its level lines
+      const yTop = Math.max(U, 4) + 1.2, y0 = -0.9;
+      const xSpan = ((yTop - y0) * w) / h, x0 = -0.9, x1 = x0 + xSpan;
+      const v = view(w, h, x0, x1, y0, yTop);
+      lastView = v;
+      ctx.clearRect(0, 0, w, h);
+      axes(ctx, v, w, h, x0, x1, y0, yTop, yTop > 12 ? 2 : 1);
+      ctx.font = '12px system-ui, sans-serif';
+      ctx.fillStyle = css('--muted');
+      ctx.textAlign = 'right'; ctx.textBaseline = 'bottom';
+      ctx.fillText('v₃ (A → 2C)', w - 6, v.Y(0) - 4);
+      ctx.save(); ctx.translate(v.X(0) + 14, 6); ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillText('v₄ (B → C)', 0, 0); ctx.restore();
+
+      // constraint lines
+      const lineThrough = (a: number, b: number, k: number) => {
+        ctx.beginPath();
+        if (Math.abs(b) > Math.abs(a)) { ctx.moveTo(v.X(x0), v.Y((k - a * x0) / b)); ctx.lineTo(v.X(x1), v.Y((k - a * x1) / b)); }
+        else { ctx.moveTo(v.X((k - b * y0) / a), v.Y(y0)); ctx.lineTo(v.X((k - b * yTop) / a), v.Y(yTop)); }
+        ctx.stroke();
+      };
+      ctx.setLineDash([4, 4]); ctx.lineWidth = 1.2; ctx.strokeStyle = css('--muted');
+      for (const hh of hs) if (hh.draw) lineThrough(hh.a, hh.b, hh.c);
+      ctx.setLineDash([]);
+      ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillStyle = css('--muted');
+      if (cap <= xSpan) ctx.fillText(ko(3) ? 'R3 KO' : 'v₃ ≤ ub₃', v.X(cap) + 4, 22);
+      const ux = Math.max(0, (U - s) * 0.55);
+      if (U - s >= 0) ctx.fillText('v₁ = v₃ + v₄ + v₆ ≤ ub₁', v.X(ux) + 6, v.Y(U - s - ux) + 2);
+
+      const out = root.querySelector('[data-readout]')!;
+      if (!poly.length) {
+        out.textContent = s > U ? `Infeasible: forcing v₆ = ${s.toFixed(1)} needs more uptake than ub₁ = ${U.toFixed(1)} allows.`
+          : 'Infeasible: with R2 knocked out, B cannot be made, so it cannot be secreted. Set v₆ to 0.';
+        return;
+      }
+      // feasible polygon
+      ctx.globalAlpha = 0.22; ctx.fillStyle = css('--t-bio');
+      ctx.beginPath(); poly.forEach((p, i) => (i ? ctx.lineTo(v.X(p[0]), v.Y(p[1])) : ctx.moveTo(v.X(p[0]), v.Y(p[1])))); ctx.closePath(); ctx.fill();
+      ctx.globalAlpha = 1; ctx.strokeStyle = css('--t-bio'); ctx.lineWidth = 2; ctx.stroke();
+      ctx.fillStyle = css('--t-bio');
+      for (const p of poly) { ctx.beginPath(); ctx.arc(v.X(p[0]), v.Y(p[1]), 3, 0, 7); ctx.fill(); }
+
+      // objective
+      const cv = objective();
+      const vals = poly.map((p) => cv[0] * p[0] + cv[1] * p[1]);
+      const kMax = Math.max(...vals), kMin = Math.min(...vals);
+      const tol = 1e-7 * Math.max(1, Math.abs(kMax));
+      const opt = poly.filter((_, i) => vals[i] >= kMax - tol);
+      const k = anim ? anim.k : kMax;
+      // faint level lines
+      ctx.strokeStyle = css('--accent'); ctx.lineWidth = 1; ctx.globalAlpha = 0.25; ctx.setLineDash([2, 5]);
+      const nrm = Math.hypot(cv[0], cv[1]) || 1;
+      const stepK = nrm * (yTop - y0) / 8;
+      for (let kk = Math.floor(kMin / stepK) * stepK - 4 * stepK; kk <= kMax + 4 * stepK; kk += stepK) lineThrough(cv[0], cv[1], kk);
+      ctx.globalAlpha = 1; ctx.setLineDash([]);
+      ctx.lineWidth = 2.5; lineThrough(cv[0], cv[1], k);
+      // arrow for the objective direction, from the polygon's centroid
+      const cx = poly.reduce((s2, p) => s2 + p[0], 0) / poly.length, cy = poly.reduce((s2, p) => s2 + p[1], 0) / poly.length;
+      const L = (yTop - y0) * 0.14;
+      const ex = cx + (L * cv[0]) / nrm, ey = cy + (L * cv[1]) / nrm;
+      ctx.strokeStyle = css('--accent'); ctx.fillStyle = css('--accent'); ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(v.X(cx), v.Y(cy)); ctx.lineTo(v.X(ex), v.Y(ey)); ctx.stroke();
+      const ang = Math.atan2(v.Y(ey) - v.Y(cy), v.X(ex) - v.X(cx));
+      ctx.beginPath(); ctx.moveTo(v.X(ex), v.Y(ey));
+      ctx.lineTo(v.X(ex) - 9 * Math.cos(ang - 0.4), v.Y(ey) - 9 * Math.sin(ang - 0.4));
+      ctx.lineTo(v.X(ex) - 9 * Math.cos(ang + 0.4), v.Y(ey) - 9 * Math.sin(ang + 0.4)); ctx.closePath(); ctx.fill();
+      ctx.fillText('c', v.X(ex) + 6, v.Y(ey) - 6);
+
+      // optimum
+      if (!anim) {
+        ctx.strokeStyle = css('--good'); ctx.lineWidth = 5; ctx.globalAlpha = 0.7;
+        if (opt.length >= 2) { ctx.beginPath(); ctx.moveTo(v.X(opt[0][0]), v.Y(opt[0][1])); ctx.lineTo(v.X(opt[opt.length - 1][0]), v.Y(opt[opt.length - 1][1])); ctx.stroke(); }
+        ctx.globalAlpha = 1; ctx.fillStyle = css('--good');
+        ctx.beginPath(); ctx.arc(v.X(opt[0][0]), v.Y(opt[0][1]), 6.5, 0, 7); ctx.fill();
+        ctx.strokeStyle = css('--card'); ctx.lineWidth = 2; ctx.stroke();
+      }
+      const [x, y] = opt[0];
+      const fl = [x + y + s, y + s, x, y, 2 * x + y, s];
+      const distinct = opt.length >= 2 && Math.hypot(opt[0][0] - opt[opt.length - 1][0], opt[0][1] - opt[opt.length - 1][1]) > 1e-6;
+      const objTxt = objSel.value === 'bio' ? `biomass v₅ = ${fmt(fl[4])}`
+        : objSel.value === 'minup' ? `uptake v₁ = ${fmt(fl[0])}`
+        : `objective c·(v₃, v₄) = ${fmt(kMax)}, biomass v₅ = ${fmt(fl[4])}`;
+      out.textContent = `Optimal vertex v = (${fl.map(fmt).join(', ')});  ${objTxt}` +
+        (distinct ? '   ⚠ a whole edge is optimal (alternate optima): the solver just picks one end.' : '');
+    }
+
+    function slide() {
+      const { poly } = model();
+      if (!poly.length) return;
+      const cv = objective();
+      const vals = poly.map((p) => cv[0] * p[0] + cv[1] * p[1]);
+      const k0 = Math.min(...vals), k1 = Math.max(...vals);
+      const t0 = performance.now();
+      cancelAnimationFrame(raf);
+      const tick = (t: number) => {
+        const f = Math.min(1, (t - t0) / 900);
+        anim = { k: k0 + (k1 - k0) * (1 - (1 - f) ** 2) };
+        if (f >= 1) anim = null;
+        draw();
+        if (anim) raf = requestAnimationFrame(tick);
+      };
+      raf = requestAnimationFrame(tick);
+    }
+
+    let dragging = false;
+    const aim = (e: PointerEvent) => {
+      if (!lastView) return;
+      const r = c.getBoundingClientRect();
+      const px = lastView.invX(e.clientX - r.left), py = lastView.invY(e.clientY - r.top);
+      const { poly } = model();
+      const cx = poly.length ? poly.reduce((s2, p) => s2 + p[0], 0) / poly.length : 0;
+      const cy = poly.length ? poly.reduce((s2, p) => s2 + p[1], 0) / poly.length : 0;
+      const dx = px - cx, dy = py - cy, n = Math.hypot(dx, dy);
+      if (n < 1e-6) return;
+      customDir = [dx / n, dy / n];
+      objSel.value = 'custom';
+      anim = null;
+      draw();
+    };
+    c.addEventListener('pointerdown', (e) => { dragging = true; c.setPointerCapture(e.pointerId); aim(e); });
+    c.addEventListener('pointermove', (e) => { if (dragging) aim(e); });
+    c.addEventListener('pointerup', () => { dragging = false; });
+    c.addEventListener('pointercancel', () => { dragging = false; });
+    [uIn, capIn, sIn].forEach((el) => el.addEventListener('input', () => { anim = null; draw(); }));
+    root.querySelectorAll('[data-ko]').forEach((el) => el.addEventListener('change', () => { anim = null; draw(); }));
+    objSel.addEventListener('change', slide);
+    root.querySelector('[data-slide]')!.addEventListener('click', slide);
+    onResize(c, draw);
+  }
+</script>

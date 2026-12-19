@@ -1,0 +1,103 @@
+<div class="demo" data-demo="exp-vs-linear">
+  <div class="demo-title">🚀 Exponential vs linear growth</div>
+  <div class="muted small">The line a + bx gets a head start, the exponential c·rˣ grows by the same factor r every step. Switch to a log y-axis and the exponential becomes a straight line.</div>
+  <canvas></canvas>
+  <div class="controls">
+    <label>Linear intercept a = <span data-o="a"></span><input type="range" min="1" max="50" step="1" value="10" data-k="a" /></label>
+    <label>Linear slope b = <span data-o="b"></span><input type="range" min="0" max="20" step="0.5" value="5" data-k="b" /></label>
+    <label>Exponential start c = <span data-o="c"></span><input type="range" min="0.1" max="5" step="0.1" value="1" data-k="c" /></label>
+    <label>Growth factor r = <span data-o="r"></span><input type="range" min="0.8" max="2.5" step="0.01" value="1.4" data-k="r" /></label>
+    <label>x up to <span data-o="xm"></span><input type="range" min="5" max="40" step="1" value="15" data-k="xm" /></label>
+    <label>y-axis<select data-scale>
+      <option value="lin">linear</option>
+      <option value="log">log₁₀</option>
+    </select></label>
+  </div>
+  <div class="readout" data-readout></div>
+</div>
+<script>
+  import { setupCanvas, view, css, onResize } from '../../scripts/canvas';
+  const nice = (span: number) => { const p = 10 ** Math.floor(Math.log10(span / 5)); const m = span / 5 / p; return (m < 1.5 ? 1 : m < 3.5 ? 2 : m < 7.5 ? 5 : 10) * p; };
+  const num = (y: number) => (Math.abs(y) >= 1e5 ? y.toExponential(1) : Math.abs(y) >= 100 ? y.toFixed(0) : y.toPrecision(3).replace(/\.?0+$/, ''));
+  for (const root of document.querySelectorAll<HTMLElement>('[data-demo="exp-vs-linear"]')) {
+    const c = root.querySelector('canvas')!;
+    const inputs = [...root.querySelectorAll<HTMLInputElement>('[data-k]')];
+    const scale = root.querySelector<HTMLSelectElement>('[data-scale]')!;
+    function draw() {
+      const P = Object.fromEntries(inputs.map((i) => [i.dataset.k!, Number(i.value)])) as Record<string, number>;
+      const { a, b, c: c0, r, xm } = P;
+      inputs.forEach((i) => (root.querySelector(`[data-o="${i.dataset.k}"]`)!.textContent = i.dataset.k === 'r' ? Number(i.value).toFixed(2) : i.value));
+      const log = scale.value === 'log';
+      const L = (x: number) => a + b * x, E = (x: number) => c0 * r ** x;
+      const { ctx, w, h } = setupCanvas(c, 0.6);
+      ctx.clearRect(0, 0, w, h);
+      // plot area with margins for tick labels
+      const ml = 46, mb = 22, mt = 10, mr = 10, pw = w - ml - mr, ph = h - mt - mb;
+      const xs = Array.from({ length: 401 }, (_, i) => (xm * i) / 400);
+      const all = xs.flatMap((x) => [L(x), E(x)]);
+      let y0: number, y1: number;
+      if (log) { y0 = Math.floor(Math.log10(Math.min(...all))); y1 = Math.ceil(Math.log10(Math.max(...all))); if (y1 - y0 < 2) y1 = y0 + 2; }
+      else { y0 = 0; y1 = Math.max(...all) * 1.05; }
+      const T = (y: number) => (log ? Math.log10(y) : y);
+      const v0 = view(pw, ph, 0, xm, y0, y1);
+      const X = (x: number) => ml + v0.X(x), Y = (y: number) => mt + v0.Y(T(y));
+      // grid + labels
+      ctx.font = '11px ui-sans-serif, system-ui'; ctx.lineWidth = 1;
+      ctx.strokeStyle = css('--line'); ctx.fillStyle = css('--muted');
+      ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+      const yt: number[] = [];
+      if (log) { const st = Math.max(1, Math.ceil((y1 - y0) / 7)); for (let e = y0; e <= y1; e += st) yt.push(10 ** e); }
+      else { const st = nice(y1); for (let y = 0; y <= y1; y += st) yt.push(y); }
+      for (const y of yt) { ctx.beginPath(); ctx.moveTo(ml, Y(y)); ctx.lineTo(w - mr, Y(y)); ctx.stroke(); ctx.fillText(log ? '10' + String(Math.round(Math.log10(y))).replace(/-|\d/g, (d) => '⁻⁰¹²³⁴⁵⁶⁷⁸⁹'['-0123456789'.indexOf(d)]) : num(y), ml - 5, Y(y)); }
+      ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+      const xst = nice(xm);
+      for (let x = 0; x <= xm + 1e-9; x += xst) { ctx.beginPath(); ctx.moveTo(X(x), mt); ctx.lineTo(X(x), mt + ph); ctx.stroke(); ctx.fillText(String(+x.toFixed(2)), X(x), mt + ph + 4); }
+      ctx.strokeStyle = css('--muted'); ctx.beginPath(); ctx.moveTo(ml, mt); ctx.lineTo(ml, mt + ph); ctx.lineTo(w - mr, mt + ph); ctx.stroke();
+      const plot = (fn: (x: number) => number, color: string) => {
+        ctx.strokeStyle = color; ctx.lineWidth = 3; ctx.beginPath();
+        xs.forEach((x, i) => (i ? ctx.lineTo(X(x), Y(fn(x))) : ctx.moveTo(X(x), Y(fn(x))))); ctx.stroke();
+      };
+      // doubling (or halving) marks on the exponential
+      const lr = Math.log(r);
+      if (Math.abs(lr) > 1e-9) {
+        const Td = Math.LN2 / Math.abs(lr);
+        ctx.fillStyle = css('--bad'); ctx.globalAlpha = 0.55;
+        for (let x = Td, i = 0; x <= xm && i < 60; x += Td, i++) { ctx.beginPath(); ctx.arc(X(x), Y(E(x)), 3.5, 0, 7); ctx.fill(); }
+        ctx.globalAlpha = 1;
+      }
+      plot(L, css('--t-core')); plot(E, css('--bad'));
+      // crossings of g(x) = E(x) - L(x) (convex, so at most two)
+      const g = (x: number) => E(x) - L(x);
+      const roots: number[] = [];
+      for (let i = 0; i < 400; i++) {
+        let lo = xs[i], hi = xs[i + 1];
+        if (g(lo) === 0) { roots.push(lo); continue; }
+        if (g(lo) * g(hi) < 0) { for (let k = 0; k < 60; k++) { const m = (lo + hi) / 2; (g(lo) * g(m) <= 0) ? (hi = m) : (lo = m); } roots.push((lo + hi) / 2); }
+      }
+      for (const x of roots) {
+        ctx.strokeStyle = css('--warn'); ctx.setLineDash([4, 4]); ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(X(x), mt); ctx.lineTo(X(x), mt + ph); ctx.stroke(); ctx.setLineDash([]);
+        ctx.fillStyle = css('--warn'); ctx.beginPath(); ctx.arc(X(x), Y(L(x)), 6, 0, 7); ctx.fill();
+      }
+      // legend
+      ctx.font = 'bold 12px ui-sans-serif, system-ui'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      ctx.fillStyle = css('--t-core'); ctx.fillText(`linear ${a} + ${b}x`, ml + 10, mt + 12);
+      ctx.fillStyle = css('--bad'); ctx.fillText(`exponential ${c0}·${r.toFixed(2)}ˣ`, ml + 10, mt + 30);
+      // readout
+      const parts: string[] = [];
+      if (lr > 1e-9) parts.push(`doubling time ln2 / ln r = ${(Math.LN2 / lr).toFixed(2)} (dots mark each doubling)`);
+      else if (lr < -1e-9) parts.push(`r < 1: decay, half-life ln2 / |ln r| = ${(Math.LN2 / -lr).toFixed(2)}`);
+      else parts.push('r = 1: the exponential is constant');
+      const over = roots.filter((x) => g(x + 1e-6) > 0);
+      if (over.length) parts.push(`exponential overtakes the line at x ≈ ${over[over.length - 1].toFixed(2)}`);
+      else if (g(xm) > 0) parts.push('exponential is ahead over the whole range');
+      else parts.push(`no crossover up to x = ${xm}${lr > 0 ? ': extend the x range, it always overtakes eventually' : ''}`);
+      parts.push(`at x = ${xm}: line ${num(L(xm))}, exponential ${num(E(xm))}`);
+      if (log) parts.push(`log scale: the exponential has constant slope log₁₀ r = ${Math.log10(r).toFixed(3)} per unit x`);
+      root.querySelector('[data-readout]')!.textContent = parts.join(' · ');
+    }
+    inputs.forEach((i) => i.addEventListener('input', draw));
+    scale.addEventListener('change', draw);
+    onResize(c, draw);
+  }
+</script>

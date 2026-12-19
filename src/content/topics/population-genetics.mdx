@@ -1,0 +1,438 @@
+---
+title: 'Population Genetics'
+tier: bio
+area: 'Evolution & Genetics'
+order: 48
+summary: 'How allele frequencies change under random mating, drift, selection and mutation: Hardy–Weinberg, the Wright–Fisher Markov chain, fixation probabilities and the coalescent that looks at the same process backwards in time.'
+minutes: 55
+prerequisites: [common-distributions, markov-chains-and-sampling, probability-and-bayes]
+origins:
+  - term: 'Hardy–Weinberg equilibrium $p^2 + 2pq + q^2 = 1$'
+    era: '1908'
+    name: 'Named after the English mathematician G. H. Hardy (1877–1947) and the German physician Wilhelm Weinberg (1862–1937), who found the result independently in the same year.'
+    story: 'After Mendel''s laws were rediscovered in 1900, some critics, among them the statistician Udny Yule, asked why a dominant trait did not spread until three quarters of a population showed it. The geneticist Reginald Punnett passed the question to Hardy, whose short 1908 letter in *Science* showed that with random mating the allele frequencies, and hence genotype frequencies, stay constant. Weinberg had derived the same law earlier that year in a lecture in Stuttgart, but his work was little known outside Germany for decades.'
+  - term: 'Wright–Fisher model'
+    era: '1922–1931'
+    name: 'Named after the British statistician and geneticist Ronald A. Fisher (1890–1962) and the American geneticist Sewall Wright (1889–1988).'
+    story: 'Fisher (from 1922, and in his 1930 book *The Genetical Theory of Natural Selection*) and Wright (in his 1931 paper "Evolution in Mendelian Populations") both studied a finite population in which each generation''s genes are a random sample from the previous one. Fisher emphasized selection in large populations, Wright the role of chance in small ones, and their long disagreement shaped the field. The binomial-sampling model on this page is the common core of their work.'
+  - term: 'Fixation probability $\approx 2s$'
+    era: '1927'
+    name: 'Usually called Haldane''s result, after the British geneticist J. B. S. Haldane (1892–1964).'
+    story: 'In Part V of his series "A mathematical theory of natural and artificial selection" (1927), Haldane modeled the descendants of a single new mutant as a branching process and showed that one with a small advantage $s$ survives with probability only about $2s$. The surprising conclusion is that most beneficial mutations are lost by chance soon after they arise.'
+  - term: 'Neutral theory of molecular evolution'
+    era: '1968'
+    name: '"Neutral" because the theory holds that most changes fixed in DNA and protein sequences have no effect on fitness, so their fate is decided by drift rather than selection.'
+    story: 'Motoo Kimura (1924–1994) proposed in a 1968 *Nature* paper that the high rates of molecular change then being measured were best explained by the random fixation of neutral mutations; Jack King and Thomas Jukes argued similarly in 1969. Kimura''s diffusion approximations of the Wright–Fisher model gave the mathematics, including the fixation probability formula still used today.'
+  - term: 'Coalescent'
+    era: '1982'
+    name: 'From the Latin *coalescere*, "to grow together": looking backwards in time, the ancestral lineages of a sample merge, or coalesce, until a single common ancestor remains.'
+    story: 'The British mathematician John Kingman (born 1939) published "The coalescent" in 1982, showing that the genealogy of a small sample from a large Wright–Fisher population converges to a simple random tree with exponential waiting times. Richard Hudson and Fumio Tajima developed closely related ideas at about the same time, and the coalescent became the standard way to simulate and analyze genetic variation.'
+realLife:
+  - icon: '🧬'
+    title: 'Carrier screening for cystic fibrosis'
+    text: 'Cystic fibrosis is recessive and affects roughly 1 in 2,500 to 3,500 newborns of Northern European ancestry. Taking $q^2 = 1/2500$ gives $q = 0.02$, so carriers make up $2pq \approx 3.9\%$, about 1 person in 25: a hundred times more people carry the allele than have the disease.'
+  - icon: '🦟'
+    title: 'Sickle cell and malaria'
+    text: 'People with one copy of the sickle-cell allele are partly protected against severe malaria, while two copies cause sickle-cell disease. This heterozygote advantage keeps the allele common in regions where malaria was widespread: at an allele frequency of 10%, Hardy–Weinberg predicts 18% carriers and 1% affected births.'
+  - icon: '🐆'
+    title: 'Rescuing the Florida panther'
+    text: 'By the early 1990s only a few dozen Florida panthers remained, and inbreeding showed up as kinked tails, heart defects and poor sperm quality. In 1995 eight female pumas from Texas were released to restore genetic variation, and the population has since grown several-fold: a deliberate fight against heterozygosity loss in a small population.'
+  - icon: '🔍'
+    title: 'Forensic DNA match probabilities'
+    text: 'A DNA profile records the alleles at a set of short tandem repeat loci (20 core loci in the US system). The chance that a random person matches is estimated from allele frequencies with Hardy–Weinberg genotype frequencies multiplied across loci, with a correction for population structure, and is typically far below one in a billion.'
+flashcards:
+  - front: 'Hardy–Weinberg genotype frequencies'
+    back: 'With allele frequencies $p$ and $q = 1 - p$ and random mating: $AA : Aa : aa = p^2 : 2pq : q^2$, reached after one generation and then stable.'
+  - front: 'Degrees of freedom of the HWE chi-square test (two alleles)'
+    back: '$3$ genotype classes $- 1$ (the total) $- 1$ (estimated $p$) $= 1$.'
+  - front: 'Wright–Fisher transition (diploid, $N$ individuals)'
+    back: '$X_{t+1} \mid X_t \sim \operatorname{Binomial}(2N, X_t / 2N)$, where $X_t$ counts copies of the allele among $2N$.'
+  - front: 'Fixation probability of a neutral allele at frequency $p$'
+    back: '$p$, because the frequency is a martingale. A new neutral mutation, one copy among $2N$, fixes with probability $1/(2N)$.'
+  - front: 'Decay of heterozygosity under drift'
+    back: '$H_t = H_0 \big(1 - \tfrac{1}{2N}\big)^t \approx H_0\, e^{-t/(2N)}$.'
+  - front: 'Change in allele frequency under selection (haploid, fitness $1 + s$)'
+    back: '$\Delta p = \dfrac{s\,p\,q}{1 + sp} \approx s\,p\,q$.'
+  - front: 'Fixation probability of a new beneficial mutation (Haldane)'
+    back: 'About $2s$ when the heterozygote has fitness $1 + s$, for small $s$ in a large population. Most beneficial mutations are lost.'
+  - front: 'Expected waiting time while $k$ lineages remain (Kingman coalescent, diploid)'
+    back: '$\dfrac{2N}{\binom k2}$ generations. For a pair, $2N$; for the whole sample, $E[T_{\text{MRCA}}] = 4N(1 - 1/n)$.'
+  - front: 'Mutation–drift balance (infinite alleles)'
+    back: 'Equilibrium heterozygosity $H \approx \dfrac{\theta}{1 + \theta}$ with $\theta = 4N\mu$.'
+quiz:
+  - q: 'In a randomly mating population, 9% of people show a recessive trait. What fraction are heterozygous carriers? (2 decimals)'
+    numeric: 0.42
+    tol: 0.005
+    explain: '$q^2 = 0.09$ gives $q = 0.3$, $p = 0.7$ and $2pq = 0.42$. The trap is answering $0.91$, the fraction who do not show the trait.'
+  - q: 'What is the fixation probability of a single new neutral mutation in a diploid population of $N$ individuals?'
+    choices: ['$1/N$', '$1/(2N)$', '$2s$', '$1/2$']
+    answer: 1
+    explain: 'The mutation is one of $2N$ gene copies, and a neutral allele fixes with probability equal to its frequency, $1/(2N)$. The diploid factor 2 is the usual trap.'
+  - q: 'A diploid population has $N = 50$. What fraction of its heterozygosity remains after 50 generations of pure drift? (3 decimals)'
+    numeric: 0.605
+    tol: 0.002
+    explain: '$(1 - 1/100)^{50} = 0.99^{50} \approx 0.605$. The approximation $e^{-50/100} = 0.607$ is close.'
+  - q: 'In a diploid population of size $N$, the expected time back to the common ancestor of two gene copies is…'
+    choices: ['$N$ generations', '$4N$ generations', '$2N$ generations', '$N/2$ generations']
+    answer: 2
+    explain: 'Each generation, two copies pick the same parental copy with probability $1/(2N)$, so the waiting time is geometric with mean $2N$. For a haploid population of $N$ it would be $N$.'
+  - q: 'Using Haldane''s approximation, what is the fixation probability of a new mutation with selective advantage $s = 0.03$ in a large population? (3 decimals)'
+    numeric: 0.06
+    tol: 0.002
+    explain: '$2s = 0.06$. So 94% of such mutations are lost, nearly all within the first few generations while they are rare.'
+  - q: 'How many degrees of freedom does the chi-square test of Hardy–Weinberg equilibrium have for a locus with two alleles?'
+    choices: ['$1$', '$2$', '$3$', '$0$']
+    answer: 0
+    explain: 'Three genotype counts, minus one because they sum to $n$, minus one for the estimated allele frequency $\hat p$.'
+  - q: 'For a sample of $n = 4$ gene copies, what is the expected time to the most recent common ancestor in units of $2N$ generations?'
+    numeric: 1.5
+    tol: 0.01
+    explain: '$E[T_{\text{MRCA}}] = \sum_{k=2}^{4} \frac{1}{\binom k2} = \tfrac16 + \tfrac13 + 1 = 1.5$, i.e. $2(1 - 1/n)$. The last two lineages alone take $1$ unit on average, two thirds of the total.'
+exercises:
+  - id: hwe-chi-square
+    title: 'Testing Hardy–Weinberg equilibrium'
+    prompt: 'Write `hwe_chi2(n_AA, n_Aa, n_aa)` returning `(p_hat, chi2)`: the estimated frequency of allele A, $\hat p = (2n_{AA} + n_{Aa})/(2n)$, and the Pearson statistic $\sum (O - E)^2 / E$ with expected counts $n\hat p^2$, $2n\hat p\hat q$ and $n\hat q^2$.'
+    starter: |
+      import numpy as np
+
+      def hwe_chi2(n_AA, n_Aa, n_aa):
+          # TODO: estimate p, build the expected counts, return (p_hat, chi2)
+          pass
+    solution: |
+      import numpy as np
+
+      def hwe_chi2(n_AA, n_Aa, n_aa):
+          obs = np.array([n_AA, n_Aa, n_aa], dtype=float)
+          n = obs.sum()
+          p = (2 * n_AA + n_Aa) / (2 * n)
+          q = 1 - p
+          exp = n * np.array([p * p, 2 * p * q, q * q])
+          return p, float(((obs - exp) ** 2 / exp).sum())
+    test: |
+      import numpy as np
+      p, c = hwe_chi2(380, 440, 180)
+      assert abs(p - 0.6) < 1e-12, f"p_hat should be 0.6, got {p}"
+      assert abs(c - 6.9444444) < 1e-5, f"chi2 should be 6.944, got {c}"
+      p2, c2 = hwe_chi2(360, 480, 160)
+      assert abs(c2) < 1e-9, "counts exactly in HWE proportions should give chi2 = 0"
+      p3, c3 = hwe_chi2(298, 489, 213)
+      assert abs(p3 - 0.5425) < 1e-12 and abs(c3 - 0.22149) < 1e-4, "check the third example"
+  - id: wright-fisher
+    title: 'Simulating genetic drift'
+    prompt: 'Write `wright_fisher(two_N, p0, generations, reps, rng)` that runs `reps` independent Wright–Fisher populations of `two_N` gene copies, starting with `round(p0 * two_N)` copies of the allele, and returns an array of shape `(generations + 1, reps)` of allele frequencies (row 0 is the start). Each generation, draw the new counts with `rng.binomial(two_N, counts / two_N)`.'
+    starter: |
+      import numpy as np
+
+      def wright_fisher(two_N, p0, generations, reps, rng):
+          counts = np.full(reps, int(round(p0 * two_N)))
+          freqs = np.empty((generations + 1, reps))
+          freqs[0] = counts / two_N
+          # TODO: loop over generations with binomial sampling
+          pass
+    solution: |
+      import numpy as np
+
+      def wright_fisher(two_N, p0, generations, reps, rng):
+          counts = np.full(reps, int(round(p0 * two_N)))
+          freqs = np.empty((generations + 1, reps))
+          freqs[0] = counts / two_N
+          for t in range(1, generations + 1):
+              counts = rng.binomial(two_N, counts / two_N)
+              freqs[t] = counts / two_N
+          return freqs
+    test: |
+      import numpy as np
+      rng = np.random.default_rng(0)
+      f = wright_fisher(20, 0.3, 400, 5000, rng)
+      assert f.shape == (401, 5000), f"expected shape (401, 5000), got {f.shape}"
+      assert np.allclose(f[0], 0.3), "row 0 should be the starting frequency"
+      absorbed = np.isin(f[-1], [0.0, 1.0]).mean()
+      assert absorbed > 0.999, "after 400 generations nearly every population should be fixed or lost"
+      fixed = (f[-1] == 1.0).mean()
+      assert abs(fixed - 0.3) < 0.03, f"a neutral allele should fix with probability p0 = 0.3, got {fixed}"
+      H = 2 * f * (1 - f)
+      ratio = H[10].mean() / H[0].mean()
+      assert abs(ratio - (1 - 1 / 20) ** 10) < 0.03, f"mean heterozygosity should decay like (1 - 1/2N)^t, got ratio {ratio}"
+---
+
+## The big picture
+
+Evolution, at its most basic, is a change in how common each version of a gene is. **Population genetics** is the probability theory of that change. Four forces act on an allele frequency: random mating reshuffles alleles into genotypes, **drift** jiggles frequencies by chance because each generation is a finite sample of the last, **selection** pushes advantageous alleles up, and **mutation** adds new variation.
+
+The central model is a Markov chain you can write in one line: next generation's allele count is a binomial draw. From it come strikingly clean results. A neutral allele fixes with probability equal to its current frequency, variation decays at a rate set by population size, and most beneficial mutations are lost anyway. Run the same process backwards in time and you get the **coalescent**, a random tree that is the basis of how genomes are simulated and of how population history is inferred from DNA today.
+
+## Recap
+
+**Conventions on this page.** A diploid population of $N$ individuals carries $2N$ copies of each gene. Generations do not overlap, mating is random, and $p$ is the frequency of allele $A$ with $q = 1 - p$. For haploid organisms replace $2N$ by $N$ throughout.
+
+### Hardy–Weinberg equilibrium
+
+If gametes combine at random, the genotype of an offspring is two independent draws from the allele pool:
+
+<KeyIdea title="Hardy–Weinberg">
+$$
+P(AA) = p^2, \qquad P(Aa) = 2pq, \qquad P(aa) = q^2 .
+$$
+
+These proportions are reached after a single generation of random mating and then stay fixed, as long as there is no selection, mutation, migration or drift (an infinite population).
+</KeyIdea>
+
+**Testing it.** From genotype counts $n_{AA}, n_{Aa}, n_{aa}$ with total $n$, estimate $\hat p = (2n_{AA} + n_{Aa})/(2n)$, form the expected counts $n\hat p^2$, $2n\hat p\hat q$, $n\hat q^2$, and compute Pearson's $X^2 = \sum (O - E)^2/E$. It has $3 - 1 - 1 = 1$ degree of freedom, so the 5% critical value is $3.84$. A deficit of heterozygotes is summarized by the **inbreeding coefficient** $F = 1 - H_{\text{obs}}/H_{\text{exp}}$; inbreeding, population structure and genotyping errors all produce one.
+
+### Drift: the Wright–Fisher model
+
+Each generation, the $2N$ gene copies are drawn with replacement from the previous generation's copies. With $X_t$ the number of $A$ copies,
+
+$$
+X_{t+1} \mid X_t \sim \operatorname{Binomial}\!\Big(2N,\ \frac{X_t}{2N}\Big).
+$$
+
+This is a Markov chain on $\{0, 1, \dots, 2N\}$ whose states $0$ (loss) and $2N$ (fixation) are **absorbing**: once an allele is gone, it stays gone. The frequency $p_t = X_t / 2N$ satisfies
+
+$$
+\mathbb E[p_{t+1} \mid p_t] = p_t, \qquad \operatorname{Var}(p_{t+1} \mid p_t) = \frac{p_t (1 - p_t)}{2N}.
+$$
+
+Drift has no direction, but its steps are larger in small populations and the walk eventually hits an absorbing boundary.
+
+<KeyIdea title="Two consequences of pure drift">
+- **Fixation probability.** A neutral allele at frequency $p$ eventually fixes with probability exactly $p$. A brand-new mutation, a single copy, fixes with probability $1/(2N)$.
+- **Loss of variation.** The expected heterozygosity $H_t = \mathbb E[2p_t(1 - p_t)]$ obeys
+
+$$
+H_t = H_0 \Big(1 - \frac{1}{2N}\Big)^t \approx H_0\, e^{-t/(2N)},
+$$
+
+so variation halves about every $2N \ln 2 \approx 1.39N$ generations.
+</KeyIdea>
+
+Run the model yourself. With $s = 0$ the fraction of populations that fix $A$ hovers around $p_0$; add a little selection and compare with Kimura's formula below.
+
+<Demo name="wright-fisher" />
+
+Real populations fluctuate in size, have unequal sex ratios and unequal family sizes. All of this is absorbed into the **effective population size** $N_e$, the size of an ideal Wright–Fisher population that drifts at the same rate. It is usually much smaller than the census size; for a size that varies over time it is the harmonic mean, so bottlenecks dominate.
+
+### Selection
+
+Give allele $A$ relative fitness $1 + s$ against $1$ for $a$ (haploid selection, or **genic** selection in diploids). After selection,
+
+$$
+p' = \frac{p(1 + s)}{1 + sp}, \qquad \Delta p = \frac{s\,p\,q}{1 + sp} \approx s\,p\,q .
+$$
+
+With general diploid fitnesses $w_{AA}, w_{Aa}, w_{aa}$ and mean fitness $\bar w = p^2 w_{AA} + 2pq\, w_{Aa} + q^2 w_{aa}$, the frequency becomes $p' = p\,(p\, w_{AA} + q\, w_{Aa})/\bar w$. Selection is slowest when the allele is rare or nearly fixed, because $pq$ is small, which gives the logistic S-curve: in the haploid model the log-odds $\ln(p/q)$ grows by exactly $\ln(1 + s)$ per generation, so going from 1% to 99% with $s = 0.01$ takes about $\ln(99^2)/0.01 \approx 920$ generations (924 by exact iteration).
+
+In a finite population, selection and drift compete. A new mutation is one copy and is at first at the mercy of chance.
+
+<KeyIdea title="Fixation of a new beneficial mutation">
+If a heterozygous carrier has fitness $1 + s$ (with $s$ small and $N s \gg 1$),
+
+$$
+P(\text{fixation}) \approx 2s .
+$$
+
+Kimura's diffusion formula for additive selection, $u(p) = \dfrac{1 - e^{-4Nsp}}{1 - e^{-4Ns}}$, gives $u(1/2N) \approx 1 - e^{-2s} \approx 2s$ for large $N$ and reduces to $u = p$ as $s \to 0$. Selection beats drift when $4N_e s$ is much larger than $1$; alleles with $4N_e\lvert s \rvert$ well below $1$ behave as if neutral.
+</KeyIdea>
+
+### Mutation and drift together
+
+Drift removes variation and mutation creates it, so they balance. Under the **infinite-alleles** model, where every mutation creates a new allele, at rate $\mu$ per gene copy per generation, the equilibrium heterozygosity is
+
+$$
+H \approx \frac{\theta}{1 + \theta}, \qquad \theta = 4N\mu .
+$$
+
+Kimura noticed a striking corollary for neutral mutations. New ones arise at rate $2N\mu$ per generation and each fixes with probability $1/(2N)$, so they are substituted at rate $2N\mu \cdot \tfrac{1}{2N} = \mu$, **independent of population size**. That is the population-genetic basis of the molecular clock.
+
+### The coalescent: drift backwards in time
+
+Pick $n$ gene copies today and trace their ancestry back. In a Wright–Fisher population each copy picks a parent copy uniformly among $2N$, so a given pair shares a parent with probability $1/(2N)$, and the time back to their common ancestor is geometric with mean $2N$ generations. With $k$ lineages there are $\binom k2$ pairs, and for large $N$ only one merger happens at a time:
+
+<KeyIdea title="Kingman coalescent (diploid, 2N gene copies)">
+While $k$ lineages remain, the waiting time to the next coalescence is approximately exponential with
+
+$$
+\mathbb E[T_k] = \frac{2N}{\binom k2} = \frac{4N}{k(k-1)} \ \text{generations}.
+$$
+
+Summing, $\mathbb E[T_{\text{MRCA}}] = 4N\big(1 - \tfrac1n\big)$ and the expected total branch length is $\mathbb E[L] = 4N \sum_{i=1}^{n-1} \tfrac1i$. (For haploids, replace $2N$ by $N$. Many papers measure time in "coalescent units" of $2N$ generations.)
+</KeyIdea>
+
+Neutral mutations fall on the branches at rate $\mu$ per generation, so the expected number of segregating sites in a sample is $\mathbb E[S] = \theta\, a_n$ with $\theta = 4N\mu$ and $a_n = \sum_{i=1}^{n-1} 1/i$. Turning this around gives **Watterson's estimator** $\hat\theta_W = S/a_n$. Comparing it with other estimators of $\theta$ is the idea behind Tajima's $D$, a classic test for selection or changes in population size.
+
+**Linkage disequilibrium, briefly.** For two loci, $D = p_{AB} - p_A p_B$ measures how far haplotypes are from independence, and $r^2 = D^2/(p_A p_a p_B p_b)$ is the squared correlation. Recombination at rate $c$ shrinks $D$ by a factor $(1 - c)$ per generation, so nearby variants stay correlated for a long time. That correlation is what lets a genome-wide association study detect a causal variant through a genotyped neighbor, and also why it cannot easily tell which of the correlated variants is causal.
+
+**Facts worth memorizing**
+
+| Fact | Formula |
+|---|---|
+| Hardy–Weinberg | $p^2,\ 2pq,\ q^2$ |
+| Wright–Fisher step | $X_{t+1} \sim \operatorname{Bin}(2N, X_t/2N)$ |
+| Neutral fixation | $P = p$; new mutation $1/(2N)$ |
+| Heterozygosity | $H_t = H_0 (1 - \tfrac{1}{2N})^t$ |
+| Selection (haploid) | $\Delta p \approx spq$ |
+| New beneficial mutation | $P(\text{fix}) \approx 2s$ |
+| Neutral substitution rate | $\mu$ |
+| Mutation–drift | $H \approx \theta/(1 + \theta)$, $\theta = 4N\mu$ |
+| Coalescence with $k$ lineages | $\mathbb E[T_k] = 2N/\binom k2$ |
+| TMRCA | $4N(1 - 1/n)$ |
+
+<Pitfall title="Population genetics traps">
+- **$N$ versus $2N$ versus $4N$.** A diploid population of $N$ individuals has $2N$ gene copies, pairs coalesce in $2N$ generations, and $\theta = 4N\mu$. Haploid formulas use $N$, $N$ and $2N\mu$. Check which one a paper uses before copying a number.
+- **Census size is not $N_e$.** Drift is governed by the effective size, often a small fraction of the head count.
+- **Hardy–Weinberg is not a sensitive test of selection.** Realistic selection usually distorts genotype proportions too little to detect, and a deviation is more often caused by genotyping errors, inbreeding or mixing subpopulations (the Wahlund effect).
+- **"Beneficial" does not mean "will spread".** With $s = 0.01$ a new mutation is lost about 98% of the time.
+</Pitfall>
+
+## Worked examples
+
+<Example title="Testing Hardy–Weinberg">
+A sample of $1{,}000$ people has genotype counts $AA = 380$, $Aa = 440$, $aa = 180$. Then
+
+$$
+\hat p = \frac{2 \cdot 380 + 440}{2000} = 0.6, \qquad \text{expected} = 1000 \times (0.36,\ 0.48,\ 0.16) = (360,\ 480,\ 160).
+$$
+
+$$
+X^2 = \frac{20^2}{360} + \frac{40^2}{480} + \frac{20^2}{160} = 1.111 + 3.333 + 2.5 = 6.944 .
+$$
+
+With 1 degree of freedom the p-value is about $0.008$, so HWE is rejected at the 5% level (the critical value is $3.84$). There are too few heterozygotes: $F = 1 - 0.44/0.48 \approx 0.083$, which could reflect inbreeding, a mixture of two subpopulations, or a genotyping assay that misses heterozygotes.
+</Example>
+
+<Example title="Drift in a small population">
+A captive population is kept at $N = 50$ breeding individuals ($2N = 100$ gene copies).
+
+- **Heterozygosity after 50 generations:** $H_{50}/H_0 = 0.99^{50} \approx 0.605$, so about 40% of the variation is gone. It halves after $\ln 0.5 / \ln 0.99 \approx 69$ generations.
+- **An allele at frequency 0.3** will eventually be fixed in 30% of such populations and lost in 70%, though in any one population you cannot predict which.
+- **A new neutral mutation** fixes with probability $1/100$. If it does, it takes on average about $4N = 200$ generations to get there.
+
+For comparison, $N = 5{,}000$ would keep $0.9999^{50} \approx 99.5\%$ of the heterozygosity over the same time, which is why conservation programs care so much about the number of breeders.
+</Example>
+
+<Example title="A coalescent tree for five sequences">
+Sample $n = 5$ gene copies from a diploid population with $N = 10{,}000$. The expected waiting times while $k$ lineages remain are $2N/\binom k2$:
+
+| $k$ | $\binom k2$ | $\mathbb E[T_k]$ (generations) |
+|---|---|---|
+| 5 | 10 | 2,000 |
+| 4 | 6 | 3,333 |
+| 3 | 3 | 6,667 |
+| 2 | 1 | 20,000 |
+
+The total is $\mathbb E[T_{\text{MRCA}}] = 32{,}000 = 4N(1 - 1/5)$ generations, and the last two lineages account for 62.5% of it: coalescent trees are typically bushy near the tips with two long branches near the root. The expected total branch length is $4N(1 + \tfrac12 + \tfrac13 + \tfrac14) \approx 83{,}333$ generations.
+
+For a 10,000-base region with $\mu = 10^{-8}$ per base per generation, $\theta = 4N\mu \times 10^4 = 4$ for the region, so we expect $\mathbb E[S] = 4 \times 2.083 \approx 8.3$ segregating sites among the five sequences.
+</Example>
+
+## Where it shows up in BioAI
+
+<MLConnection title="Where this shows up in BioAI">
+- **Simulators as data generators.** msprime simulates the coalescent with recombination and records the result as a tree sequence (the tskit format), which makes whole-genome simulation for thousands of samples fast. SLiM runs forward-time Wright–Fisher simulations with selection, and stdpopsim packages published demographic models for many species. These simulators supply the training data and baselines for most machine learning in population genetics.
+- **Simulation-based inference.** Because likelihoods of real genomic data are intractable, neural networks are trained on simulated genotype matrices to estimate demographic parameters or detect selective sweeps; ImaGene, for example, treats a genotype matrix as an image for a convolutional network. Classical methods such as dadi fit demographic models to the site frequency spectrum using Kimura's diffusion approximation.
+- **Genealogy inference.** tsinfer and Relate reconstruct the genealogies along the genome (approximations of the ancestral recombination graph) for very large samples, and Bayesian samplers such as ARGweaver use MCMC. The output is a dataset of trees that downstream models can learn from.
+- **GWAS and genotype QC.** PLINK filters variants that deviate strongly from Hardy–Weinberg, a standard sign of genotyping error, and handles LD pruning. Methods such as LD score regression use the LD structure explained above to separate polygenic signal from confounding. Principal components of genotype matrices, and model-based tools such as ADMIXTURE, capture ancestry so that it can be controlled for.
+- **Diffusions everywhere.** Kimura's diffusion limit of Wright–Fisher is the stochastic differential equation $dp = s\,p(1-p)\,dt + \sqrt{p(1-p)/(2N)}\,dW$, studied with the same Fokker–Planck machinery as the diffusion models of generative AI.
+</MLConnection>
+
+## Going deeper
+
+<DeepDive title="Why a neutral allele fixes with probability p">
+Under pure drift, $\mathbb E[p_{t+1} \mid p_t] = p_t$, so the frequency is a **martingale**: its expected value never changes, $\mathbb E[p_t] = p_0$ for all $t$. The chain is finite with absorbing states $0$ and $1$ reachable from everywhere, so with probability $1$ it is eventually absorbed, and $p_t \to p_\infty \in \{0, 1\}$. Since $p_t$ is bounded, we can pass to the limit (bounded convergence):
+
+$$
+p_0 = \lim_{t \to \infty} \mathbb E[p_t] = \mathbb E[p_\infty] = 1 \cdot P(\text{fix}) + 0 \cdot P(\text{loss}) .
+$$
+
+So $P(\text{fix}) = p_0$. The argument uses nothing but the martingale property, so it holds for any neutral model whose offspring numbers are exchangeable, not just binomial sampling.
+
+**Heterozygosity.** Using $\mathbb E[p_{t+1}^2 \mid p_t] = p_t^2 + p_t(1 - p_t)/(2N)$,
+
+$$
+\mathbb E[p_{t+1}(1 - p_{t+1}) \mid p_t] = p_t - p_t^2 - \frac{p_t(1-p_t)}{2N} = p_t(1 - p_t)\Big(1 - \frac{1}{2N}\Big).
+$$
+
+Taking expectations and iterating gives $H_t = H_0(1 - \tfrac{1}{2N})^t$ exactly, not just approximately.
+</DeepDive>
+
+<DeepDive title="Haldane's 2s from a branching process">
+While a new mutation is rare, its copies hardly ever meet, so each copy reproduces independently. Model the number of offspring copies of one mutant copy as $\operatorname{Poisson}(1 + s)$, the large-population limit of binomial sampling with a fitness advantage. Let $\pi$ be the probability that the lineage of one copy survives forever. It goes extinct if every one of its offspring lineages does, so with $K$ offspring,
+
+$$
+1 - \pi = \mathbb E\big[(1 - \pi)^K\big] = e^{-(1 + s)\pi},
+$$
+
+using the Poisson generating function $\mathbb E[z^K] = e^{(1+s)(z - 1)}$. Take logs and expand $-\ln(1 - \pi) = \pi + \pi^2/2 + \dots$:
+
+$$
+\pi + \frac{\pi^2}{2} + O(\pi^3) = (1 + s)\,\pi \quad\Longrightarrow\quad \frac{\pi}{2} \approx s \quad\Longrightarrow\quad \pi \approx 2s .
+$$
+
+Once the mutant lineage is safely large (of order $1/s$ copies), selection takes over deterministically and drives it to fixation, so survival of the branching process is essentially fixation. The factor 2 reflects the variance of offspring number: for a general offspring distribution with variance $\sigma^2$, $\pi \approx 2s/\sigma^2$.
+</DeepDive>
+
+## Practice problems
+
+<Problem level="warm-up">
+About 1 in 2,500 babies in a population is born with a recessive disease. Assuming Hardy–Weinberg, what fraction of people are carriers?
+
+<Solution>
+$q^2 = 1/2500$ gives $q = 0.02$ and $p = 0.98$, so carriers are $2pq = 2 \cdot 0.98 \cdot 0.02 = 0.0392$, about 1 in 25.5.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+A sample has $MM = 298$, $MN = 489$, $NN = 213$. Test Hardy–Weinberg equilibrium at the 5% level.
+
+<Hint>$n = 1000$. Estimate $\hat p$ for $M$ first.</Hint>
+<Solution>
+$\hat p = (596 + 489)/2000 = 0.5425$. Expected counts: $1000 \times (0.2943, 0.4964, 0.2093) = (294.3,\ 496.4,\ 209.3)$.
+
+$X^2 = \frac{3.69^2}{294.3} + \frac{7.39^2}{496.4} + \frac{3.69^2}{209.3} \approx 0.046 + 0.110 + 0.065 = 0.221$, far below $3.84$ (p-value about $0.64$). The data are consistent with HWE.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+A zoo population is maintained at $N = 25$ diploid individuals. What fraction of its heterozygosity remains after 100 generations, and after how many generations is half of it gone?
+
+<Solution>
+$(1 - 1/50)^{100} = 0.98^{100} \approx 0.133$: only about 13% remains. Half is lost after $\ln 0.5 / \ln 0.98 \approx 34.3$ generations (the shortcut $2N \ln 2$ gives $34.7$).
+</Solution>
+</Problem>
+
+<Problem level="standard">
+A diploid population has fitnesses $w_{AA} = 1.10$, $w_{Aa} = 1.05$, $w_{aa} = 1$ (additive, $s = 0.05$ per copy) and $p = 0.2$. Find $p$ after one generation of selection and compare $\Delta p$ with $s\,p\,q$.
+
+<Solution>
+$\bar w = 0.04 \cdot 1.10 + 0.32 \cdot 1.05 + 0.64 \cdot 1 = 0.044 + 0.336 + 0.64 = 1.02$.
+
+$p' = 0.2\,(0.2 \cdot 1.10 + 0.8 \cdot 1.05)/1.02 = 0.2 \cdot 1.06 / 1.02 \approx 0.2078$, so $\Delta p \approx 0.0078$. The approximation $s\,p\,q = 0.05 \cdot 0.2 \cdot 0.8 = 0.008$ is close; the exact value is $s\,p\,q/\bar w$.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+Ten sequences of a 5,000-base region contain $S = 20$ segregating sites. Estimate $\theta$ per base with Watterson's estimator, and then $N_e$ if $\mu = 1.25 \times 10^{-8}$ per base per generation.
+
+<Solution>
+$a_{10} = \sum_{i=1}^{9} 1/i \approx 2.829$, so $\hat\theta_W = 20/2.829 \approx 7.07$ for the region, or $7.07/5000 \approx 1.41 \times 10^{-3}$ per base. With $\theta = 4N_e\mu$: $N_e \approx 1.41 \times 10^{-3}/(5 \times 10^{-8}) \approx 28{,}000$.
+</Solution>
+</Problem>
+
+<Problem level="challenge">
+Show that the long-run rate at which neutral mutations are fixed (substituted) in a population equals the mutation rate $\mu$ per gene copy per generation, whatever the population size. Why does this support a molecular clock but not a perfect one?
+
+<Solution>
+Each generation $2N\mu$ new neutral mutations enter the population. Each starts as one copy among $2N$ and fixes with probability $1/(2N)$. The expected number of new mutations per generation that will eventually fix is $2N\mu \cdot \tfrac{1}{2N} = \mu$. Large populations produce more mutations but fix each with proportionally lower probability, and the two effects cancel exactly.
+
+So if the neutral mutation rate per generation is constant, substitutions accumulate at a steady rate, which is a clock. It is not perfect: substitution is a random (roughly Poisson) process, mutation rates per year differ with generation time, and changes that are slightly deleterious do depend on $N_e$, so the clock varies between lineages.
+</Solution>
+</Problem>
+
+<Problem level="challenge">
+For $s = 0.05$, solve Haldane's equation $1 - \pi = e^{-(1+s)\pi}$ numerically and compare the result with $2s$ and with Kimura's $1 - e^{-2s}$.
+
+<Hint>Newton's method on $g(\pi) = 1 - \pi - e^{-1.05\pi}$, starting from $\pi = 0.1$, converges in a few steps. Plain fixed-point iteration converges very slowly here.</Hint>
+<Solution>
+Newton gives $\pi \approx 0.0937$. The first-order approximation $2s = 0.1$ overestimates it by about 7%, and Kimura's $1 - e^{-2s} \approx 0.0952$ is in between. The three numbers differ only at order $s^2$, where the approximations behind them part ways, but all agree that $\pi \approx 2s$ for small $s$, and that 90% of these mutations are lost.
+</Solution>
+</Problem>

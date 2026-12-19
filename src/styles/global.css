@@ -16,6 +16,7 @@
   --t-foundations: #1f9d6b;
   --t-core: #2f6fd6;
   --t-next: #9b3fd1;
+  --t-bio: #d4552a;
   --radius: 14px;
   --shadow: 0 1px 2px rgba(30, 25, 60, 0.06), 0 4px 18px rgba(30, 25, 60, 0.06);
   --font: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
@@ -40,6 +41,7 @@
   --t-foundations: #3fcf94;
   --t-core: #6ea2ff;
   --t-next: #c78bff;
+  --t-bio: #ff9068;
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 4px 18px rgba(0, 0, 0, 0.25);
   color-scheme: dark;
 }
@@ -66,6 +68,7 @@ pre { background: var(--bg-soft); border: 1px solid var(--line); padding: 1em; b
 pre code { background: none; padding: 0; }
 hr { border: 0; border-top: 1px solid var(--line); margin: 2.5em 0; }
 table { border-collapse: collapse; width: 100%; margin: 1em 0; font-size: 0.95em; }
+.lesson-body table { display: block; overflow-x: auto; max-width: 100%; }
 th, td { border: 1px solid var(--line); padding: 0.5em 0.75em; text-align: left; }
 th { background: var(--bg-soft); }
 .katex-display { overflow-x: auto; overflow-y: hidden; padding: 0.2em 0; }
@@ -114,6 +117,7 @@ th { background: var(--bg-soft); }
 .pill.foundations { background: color-mix(in srgb, var(--t-foundations) 16%, transparent); color: var(--t-foundations); }
 .pill.core { background: color-mix(in srgb, var(--t-core) 16%, transparent); color: var(--t-core); }
 .pill.next { background: color-mix(in srgb, var(--t-next) 16%, transparent); color: var(--t-next); }
+.pill.bio { background: color-mix(in srgb, var(--t-bio) 16%, transparent); color: var(--t-bio); }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 1.2rem 1.3rem; box-shadow: var(--shadow); }
 .card h3 { margin-top: 0; }
 
@@ -252,6 +256,7 @@ details.deep > summary .tag { font-size: 0.72rem; text-transform: uppercase; let
 .tier-band.foundations { border-top: 5px solid var(--t-foundations); }
 .tier-band.core { border-top: 5px solid var(--t-core); }
 .tier-band.next { border-top: 5px solid var(--t-next); }
+.tier-band.bio { border-top: 5px solid var(--t-bio); }
 .tier-band h2 { margin: 0.2rem 0 0.3rem; }
 .area-title { font-size: 0.8rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 1.4rem 0 0.6rem; }
 

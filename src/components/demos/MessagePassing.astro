@@ -1,0 +1,232 @@
+<div class="demo" data-demo="message-passing">
+  <div class="demo-title">⚛️ Message passing on a molecule</div>
+  <div class="muted small">Atoms start with a one-hot element feature (C, N, O). Each pass applies one GCN layer H ← D̃^(−1/2) Ã D̃^(−1/2) H with the weights set to the identity, so the numbers stay readable: every atom takes a weighted average of itself and its bonded neighbours. Click an atom to read its feature vector, and watch the spread across atoms shrink as you stack passes.</div>
+  <canvas></canvas>
+  <div class="controls">
+    <label><span class="lbl">Molecule</span><select data-mol>
+      <option value="acetic">Acetic acid skeleton (C–C(=O)–O)</option>
+      <option value="ethanol">Ethanol (C–C–O)</option>
+      <option value="pyridine">Pyridine ring (5 C + N)</option>
+      <option value="glycine">Glycine skeleton (N–C–C(=O)–O)</option>
+      <option value="salt">Two fragments (no bond between)</option>
+    </select></label>
+    <label><span class="lbl">Layers</span><span class="row">
+      <button type="button" class="btn small" data-step>Message pass</button>
+      <button type="button" class="btn small" data-ten>+10 passes</button>
+      <button type="button" class="btn small" data-reset>Reset</button>
+    </span></label>
+  </div>
+  <div class="readout" data-readout></div>
+</div>
+<style>
+  .demo[data-demo='message-passing'] .lbl { color: var(--muted); }
+</style>
+<script>
+  import { setupCanvas, css, onResize } from '../../scripts/canvas';
+  type Mol = { el: string[]; pos: [number, number][]; bonds: [number, number][] };
+  const MOLS: Record<string, Mol> = {
+    acetic: {
+      el: ['C', 'C', 'O', 'O'],
+      pos: [[0.22, 0.5], [0.45, 0.5], [0.66, 0.72], [0.66, 0.28]],
+      bonds: [[0, 1], [1, 2], [1, 3]],
+    },
+    ethanol: {
+      el: ['C', 'C', 'O'],
+      pos: [[0.25, 0.42], [0.5, 0.6], [0.75, 0.42]],
+      bonds: [[0, 1], [1, 2]],
+    },
+    pyridine: {
+      el: ['N', 'C', 'C', 'C', 'C', 'C'],
+      pos: Array.from({ length: 6 }, (_, i) => {
+        const a = (Math.PI / 2) + (i * Math.PI) / 3;
+        return [0.5 + 0.2 * Math.cos(a), 0.5 + 0.3 * Math.sin(a)] as [number, number];
+      }),
+      bonds: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 0]],
+    },
+    glycine: {
+      el: ['N', 'C', 'C', 'O', 'O'],
+      pos: [[0.14, 0.62], [0.33, 0.4], [0.55, 0.58], [0.76, 0.4], [0.58, 0.84]],
+      bonds: [[0, 1], [1, 2], [2, 3], [2, 4]],
+    },
+    salt: {
+      el: ['C', 'C', 'O', 'N'],
+      pos: [[0.22, 0.45], [0.42, 0.62], [0.62, 0.45], [0.86, 0.6]],
+      bonds: [[0, 1], [1, 2]],
+    },
+  };
+  const ELS = ['C', 'N', 'O'];
+  const EL_VAR = ['--t-next', '--t-core', '--bad'];
+
+  function hexToRgb(hex: string): [number, number, number] {
+    const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(hex.trim());
+    if (!m) return [128, 128, 128];
+    let s = m[1];
+    if (s.length === 3) s = s.split('').map((ch) => ch + ch).join('');
+    return [parseInt(s.slice(0, 2), 16), parseInt(s.slice(2, 4), 16), parseInt(s.slice(4, 6), 16)];
+  }
+
+  /** Symmetrically normalized adjacency with self-loops. */
+  function propagator(mol: Mol) {
+    const n = mol.el.length;
+    const A = Array.from({ length: n }, () => new Array(n).fill(0));
+    for (const [i, j] of mol.bonds) { A[i][j] = 1; A[j][i] = 1; }
+    for (let i = 0; i < n; i++) A[i][i] = 1;
+    const d = A.map((r) => r.reduce((a, b) => a + b, 0));
+    return A.map((r, i) => r.map((v, j) => (v ? v / Math.sqrt(d[i] * d[j]) : 0)));
+  }
+
+  for (const root of document.querySelectorAll<HTMLElement>('[data-demo="message-passing"]')) {
+    const c = root.querySelector('canvas')!;
+    const q = <T extends Element>(s: string) => root.querySelector<T>(s)!;
+    const molSel = q<HTMLSelectElement>('[data-mol]');
+    let mol = MOLS.acetic;
+    let H: number[][] = [];
+    let layers = 0;
+    let selected = 0;
+    let flow = 0; // 0..1 animation of messages along the bonds
+    let timer = 0;
+    let X = (p: [number, number]) => p[0];
+    let Y = (p: [number, number]) => p[1];
+
+    function reset() {
+      cancelAnimationFrame(timer);
+      mol = MOLS[molSel.value];
+      H = mol.el.map((e) => ELS.map((x) => (x === e ? 1 : 0)));
+      layers = 0; flow = 0; selected = 0;
+      draw();
+    }
+
+    function stepOnce() {
+      const P = propagator(mol);
+      H = H.map((_, i) => ELS.map((_, k) => P[i].reduce((s, w, j) => s + w * H[j][k], 0)));
+      layers++;
+    }
+
+    function animateStep(times = 1) {
+      cancelAnimationFrame(timer);
+      const t0 = performance.now(), dur = 650;
+      const run = (now: number) => {
+        flow = Math.min(1, (now - t0) / dur);
+        draw();
+        if (flow < 1) timer = requestAnimationFrame(run);
+        else {
+          for (let i = 0; i < times; i++) stepOnce();
+          flow = 0;
+          draw();
+        }
+      };
+      timer = requestAnimationFrame(run);
+    }
+
+    function draw() {
+      const narrow = (c.clientWidth || 600) < 520;
+      const { ctx, w, h } = setupCanvas(c, narrow ? 0.9 : 0.6);
+      ctx.clearRect(0, 0, w, h);
+      // fit the molecule into the canvas, leaving room for the labels and bars
+      const padX = 46, padTop = 44, padBot = 64;
+      const bx0 = Math.min(...mol.pos.map((p) => p[0])), bx1 = Math.max(...mol.pos.map((p) => p[0]));
+      const by0 = Math.min(...mol.pos.map((p) => p[1])), by1 = Math.max(...mol.pos.map((p) => p[1]));
+      const sc = Math.min((w - 2 * padX) / Math.max(bx1 - bx0, 0.2), (h - padTop - padBot) / Math.max(by1 - by0, 0.2));
+      const offX = (w - sc * (bx1 - bx0)) / 2 - bx0 * sc;
+      const offY = padTop + ((h - padTop - padBot) - sc * (by1 - by0)) / 2 - by0 * sc;
+      X = (p: [number, number]) => offX + p[0] * sc;
+      Y = (p: [number, number]) => offY + p[1] * sc;
+
+      // bonds
+      ctx.strokeStyle = css('--muted');
+      ctx.lineWidth = 2.5;
+      for (const [i, j] of mol.bonds) {
+        ctx.beginPath();
+        ctx.moveTo(X(mol.pos[i]), Y(mol.pos[i]));
+        ctx.lineTo(X(mol.pos[j]), Y(mol.pos[j]));
+        ctx.stroke();
+      }
+      // travelling messages (both directions)
+      if (flow > 0) {
+        for (const [i, j] of mol.bonds) {
+          for (const [a, b] of [[i, j], [j, i]] as [number, number][]) {
+            const t = flow;
+            const x = X(mol.pos[a]) + (X(mol.pos[b]) - X(mol.pos[a])) * t;
+            const y = Y(mol.pos[a]) + (Y(mol.pos[b]) - Y(mol.pos[a])) * t;
+            ctx.fillStyle = css('--accent');
+            ctx.globalAlpha = 0.85 * (1 - Math.abs(2 * t - 1) * 0.5);
+            ctx.beginPath(); ctx.arc(x, y, 4, 0, 7); ctx.fill();
+            ctx.globalAlpha = 1;
+          }
+        }
+      }
+      // atoms
+      const rgb = EL_VAR.map((v) => hexToRgb(css(v)));
+      mol.el.forEach((e, i) => {
+        const f = H[i];
+        const tot = f.reduce((a, b) => a + b, 0) || 1;
+        const col = [0, 1, 2].map((ch) => Math.round(f.reduce((sacc, fk, k) => sacc + (fk / tot) * rgb[k][ch], 0)));
+        const r = 17;
+        ctx.fillStyle = `rgb(${col[0]}, ${col[1]}, ${col[2]})`;
+        ctx.beginPath(); ctx.arc(X(mol.pos[i]), Y(mol.pos[i]), r, 0, 7); ctx.fill();
+        if (i === selected) {
+          ctx.strokeStyle = css('--text'); ctx.lineWidth = 2.5;
+          ctx.beginPath(); ctx.arc(X(mol.pos[i]), Y(mol.pos[i]), r + 4, 0, 7); ctx.stroke();
+        }
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '700 14px ui-sans-serif, system-ui';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(e, X(mol.pos[i]), Y(mol.pos[i]));
+        ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+        // small feature bars under each atom
+        const bw = 13, bh = 26;
+        f.forEach((fk, k) => {
+          const bx = X(mol.pos[i]) - (1.5 * bw) + k * bw + 1;
+          const by = Y(mol.pos[i]) + r + 7;
+          ctx.fillStyle = css('--line');
+          ctx.fillRect(bx, by, bw - 2, bh);
+          ctx.fillStyle = `rgb(${rgb[k][0]}, ${rgb[k][1]}, ${rgb[k][2]})`;
+          const fh = Math.max(0, Math.min(1, fk)) * bh;
+          ctx.fillRect(bx, by + bh - fh, bw - 2, fh);
+          ctx.strokeStyle = css('--muted');
+          ctx.lineWidth = 0.5;
+          ctx.strokeRect(bx + 0.25, by + 0.25, bw - 2.5, bh - 0.5);
+        });
+      });
+      // legend
+      ctx.font = '600 12px ui-sans-serif, system-ui';
+      ELS.forEach((e, k) => {
+        ctx.fillStyle = `rgb(${rgb[k][0]}, ${rgb[k][1]}, ${rgb[k][2]})`;
+        ctx.fillRect(12 + k * 46, 10, 12, 12);
+        ctx.fillStyle = css('--text');
+        ctx.fillText(e, 28 + k * 46, 21);
+      });
+
+      // readout: mean pool, spread, selected atom
+      const n = mol.el.length;
+      const pool = ELS.map((_, k) => H.reduce((s, row) => s + row[k], 0));
+      const mean = pool.map((x) => x / n);
+      let spread = 0;
+      for (let k = 0; k < 3; k++) {
+        const mk = mean[k];
+        spread += H.reduce((s, row) => s + (row[k] - mk) ** 2, 0) / n;
+      }
+      const fs = H[selected].map((x) => x.toFixed(3)).join(', ');
+      q('[data-readout]').textContent =
+        `layers: ${layers}   ·   atom ${selected} (${mol.el[selected]}) h = [${fs}]   ·   sum readout [${pool.map((x) => x.toFixed(2)).join(', ')}]   ·   mean pool [${mean.map((x) => x.toFixed(3)).join(', ')}]   ·   spread across atoms (total variance) = ${spread.toFixed(4)}${spread < 1e-3 && layers > 0 ? '  ← over-smoothed' : ''}`;
+    }
+
+    c.addEventListener('pointerdown', (e) => {
+      const r = c.getBoundingClientRect();
+      const px = e.clientX - r.left, py = e.clientY - r.top;
+      let best = -1, bd = Infinity;
+      mol.pos.forEach((p, i) => {
+        const dx = X(p) - px, dy = Y(p) - py;
+        const d = dx * dx + dy * dy;
+        if (d < bd) { bd = d; best = i; }
+      });
+      if (best >= 0 && bd < 1600) { selected = best; draw(); }
+    });
+    q<HTMLButtonElement>('[data-step]').addEventListener('click', () => animateStep(1));
+    q<HTMLButtonElement>('[data-ten]').addEventListener('click', () => animateStep(10));
+    q<HTMLButtonElement>('[data-reset]').addEventListener('click', reset);
+    molSel.addEventListener('change', reset);
+    onResize(c, draw);
+    reset();
+  }
+</script>

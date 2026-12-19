@@ -1,0 +1,144 @@
+<div class="demo" data-demo="gradient-field">
+  <div class="demo-title">🧭 Contours and the gradient</div>
+  <div class="muted small">Grey arrows are ∇f on a grid. Click or drag on the plot: the red arrow is ∇f at that point, built from its two partial derivatives, and it always crosses the highlighted contour at a right angle.</div>
+  <canvas></canvas>
+  <div class="controls">
+    <label>Function<select data-f>
+      <option value="bowl">Elliptic bowl: x² + 3y²</option>
+      <option value="saddle">Saddle: x² − y²</option>
+      <option value="bump">Hill and valley: x·e^(−x² − y²)</option>
+      <option value="waves">Egg crate: sin x + cos y</option>
+    </select></label>
+    <label>Grid arrows<select data-arrows>
+      <option value="1">Show</option>
+      <option value="0">Hide</option>
+    </select></label>
+  </div>
+  <div class="readout" data-readout></div>
+</div>
+<script>
+  import { setupCanvas, view, css, onResize } from '../../scripts/canvas';
+  // one <div> per line; short items (separated by three spaces) never break inside
+  const keep = (t: string) => t.split('   ').map((s) => (s.length < 40 ? s.replace(/ /g, '\u00a0') : s)).join('   ');
+  const out = (root: HTMLElement, lines: string[]) => root.querySelector('[data-readout]')!.replaceChildren(...lines.filter(Boolean).map((t) => { const d = document.createElement('div'); d.style.whiteSpace = 'pre-wrap'; d.textContent = keep(t); return d; }));
+  type F = { f: (x: number, y: number) => number; g: (x: number, y: number) => [number, number]; dx: string; dy: string; R: number; start: [number, number] };
+  const FUNCS: Record<string, F> = {
+    bowl: { f: (x, y) => x * x + 3 * y * y, g: (x, y) => [2 * x, 6 * y], dx: '2x', dy: '6y', R: 3, start: [1.4, 0.8] },
+    saddle: { f: (x, y) => x * x - y * y, g: (x, y) => [2 * x, -2 * y], dx: '2x', dy: '−2y', R: 3, start: [1.2, 0.6] },
+    bump: { f: (x, y) => x * Math.exp(-x * x - y * y), g: (x, y) => { const e = Math.exp(-x * x - y * y); return [(1 - 2 * x * x) * e, -2 * x * y * e]; }, dx: '(1 − 2x²)e^(−x²−y²)', dy: '−2xy·e^(−x²−y²)', R: 2.4, start: [0.3, 0.6] },
+    waves: { f: (x, y) => Math.sin(x) + Math.cos(y), g: (x, y) => [Math.cos(x), -Math.sin(y)], dx: 'cos x', dy: '−sin y', R: 5, start: [0.6, 1.0] },
+  };
+  type Seg = [number, number, number, number];
+  // Marching squares on a grid of node values; returns segments in world coordinates.
+  function contour(vals: Float64Array, nx: number, ny: number, X: (i: number) => number, Y: (j: number) => number, L: number, out: Seg[]) {
+    for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
+      const v0 = vals[j * nx + i], v1 = vals[j * nx + i + 1], v2 = vals[(j + 1) * nx + i + 1], v3 = vals[(j + 1) * nx + i];
+      const pts: number[] = [];
+      const edge = (va: number, vb: number, xa: number, ya: number, xb: number, yb: number) => {
+        if ((va - L) * (vb - L) < 0) { const t = (L - va) / (vb - va); pts.push(xa + t * (xb - xa), ya + t * (yb - ya)); }
+      };
+      const x0 = X(i), x1 = X(i + 1), y0 = Y(j), y1 = Y(j + 1);
+      edge(v0, v1, x0, y0, x1, y0); edge(v1, v2, x1, y0, x1, y1); edge(v2, v3, x1, y1, x0, y1); edge(v3, v0, x0, y1, x0, y0);
+      if (pts.length >= 4) out.push([pts[0], pts[1], pts[2], pts[3]]);
+      if (pts.length === 8) out.push([pts[4], pts[5], pts[6], pts[7]]);
+    }
+  }
+  for (const root of document.querySelectorAll<HTMLElement>('[data-demo="gradient-field"]')) {
+    const c = root.querySelector('canvas')!;
+    const fSel = root.querySelector<HTMLSelectElement>('[data-f]')!;
+    const arSel = root.querySelector<HTMLSelectElement>('[data-arrows]')!;
+    let q: [number, number] = FUNCS.bowl.start;
+    let v: ReturnType<typeof view> | null = null;
+    let cache: { key: string; vals: Float64Array; nx: number; ny: number; segs: Seg[]; X: (i: number) => number; Y: (j: number) => number } | null = null;
+    let dragging = false;
+    function arrow(ctx: CanvasRenderingContext2D, x0: number, y0: number, x1: number, y1: number, head = 8) {
+      ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+      const len = Math.hypot(x1 - x0, y1 - y0); if (len < 2) return;
+      const a = Math.atan2(y1 - y0, x1 - x0), L = Math.min(head, len * 0.45);
+      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x1 - L * Math.cos(a - 0.45), y1 - L * Math.sin(a - 0.45)); ctx.lineTo(x1 - L * Math.cos(a + 0.45), y1 - L * Math.sin(a + 0.45)); ctx.closePath(); ctx.fill();
+    }
+    function draw() {
+      const F = FUNCS[fSel.value];
+      const { ctx, w, h } = setupCanvas(c, (c.clientWidth || 600) < 500 ? 0.85 : 0.6);
+      const R = F.R, Ry = (R * h) / w;
+      v = view(w, h, -R, R, -Ry, Ry);
+      ctx.clearRect(0, 0, w, h);
+      const key = `${fSel.value}|${w}|${h}`;
+      if (!cache || cache.key !== key) {
+        const nx = 120, ny = Math.max(20, Math.round((nx * h) / w));
+        const X = (i: number) => -R + (2 * R * i) / (nx - 1), Y = (j: number) => -Ry + (2 * Ry * j) / (ny - 1);
+        const vals = new Float64Array(nx * ny); let lo = Infinity, hi = -Infinity;
+        for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const z = F.f(X(i), Y(j)); vals[j * nx + i] = z; lo = Math.min(lo, z); hi = Math.max(hi, z); }
+        const segs: Seg[] = []; const N = 16;
+        for (let k = 0; k < N; k++) contour(vals, nx, ny, X, Y, lo + ((k + 0.5) * (hi - lo)) / N, segs);
+        cache = { key, vals, nx, ny, segs, X, Y };
+      }
+      // axes
+      ctx.strokeStyle = css('--line'); ctx.lineWidth = 1; ctx.beginPath();
+      ctx.moveTo(0, v.Y(0)); ctx.lineTo(w, v.Y(0)); ctx.moveTo(v.X(0), 0); ctx.lineTo(v.X(0), h); ctx.stroke();
+      // contours
+      ctx.strokeStyle = css('--t-core'); ctx.globalAlpha = 0.5; ctx.lineWidth = 1.2; ctx.beginPath();
+      for (const s of cache.segs) { ctx.moveTo(v.X(s[0]), v.Y(s[1])); ctx.lineTo(v.X(s[2]), v.Y(s[3])); }
+      ctx.stroke(); ctx.globalAlpha = 1;
+      // gradient arrows on a grid, all on one scale
+      const cols = w < 500 ? 11 : 16, cs = w / cols, rows = Math.floor(h / cs);
+      const grid: [number, number, number, number][] = []; let gmax = 0;
+      for (let jj = 0; jj < rows; jj++) for (let ii = 0; ii < cols; ii++) {
+        const px = (ii + 0.5) * cs, py = (h - rows * cs) / 2 + (jj + 0.5) * cs;
+        const [gx, gy] = F.g(v.invX(px), v.invY(py)); grid.push([px, py, gx, gy]); gmax = Math.max(gmax, Math.hypot(gx, gy));
+      }
+      if (arSel.value === '1' && gmax > 0) {
+        const sc = (0.8 * cs) / gmax; ctx.strokeStyle = css('--muted'); ctx.fillStyle = css('--muted'); ctx.lineWidth = 1.3;
+        for (const [px, py, gx, gy] of grid) arrow(ctx, px - (gx * sc) / 2, py + (gy * sc) / 2, px + (gx * sc) / 2, py - (gy * sc) / 2, 6);
+      }
+      // the contour through q
+      const fq = F.f(q[0], q[1]); const [gx, gy] = F.g(q[0], q[1]); const gn = Math.hypot(gx, gy);
+      const hi: Seg[] = []; contour(cache.vals, cache.nx, cache.ny, cache.X, cache.Y, fq, hi);
+      const acc = css('--accent');
+      ctx.strokeStyle = acc; ctx.lineWidth = 2.5; ctx.beginPath();
+      for (const s of hi) { ctx.moveTo(v.X(s[0]), v.Y(s[1])); ctx.lineTo(v.X(s[2]), v.Y(s[3])); }
+      ctx.stroke();
+      const Px = v.X(q[0]), Py = v.Y(q[1]);
+      if (gn > 1e-9) {
+        const ux = gx / gn, uy = -gy / gn, Lg = 70; // pixel-space unit gradient (y flipped)
+        // tangent to the contour
+        ctx.strokeStyle = acc; ctx.setLineDash([5, 4]); ctx.lineWidth = 1.5; ctx.beginPath();
+        ctx.moveTo(Px - 55 * uy, Py + 55 * ux); ctx.lineTo(Px + 55 * uy, Py - 55 * ux); ctx.stroke(); ctx.setLineDash([]);
+        // right-angle marker
+        const s = 10; ctx.strokeStyle = css('--text'); ctx.lineWidth = 1.2; ctx.beginPath();
+        ctx.moveTo(Px + s * ux, Py + s * uy); ctx.lineTo(Px + s * ux - s * uy, Py + s * uy + s * ux); ctx.lineTo(Px - s * uy, Py + s * ux); ctx.stroke();
+        // partials as components, same scale as the gradient arrow
+        const k = Lg / gn; const cx = Px + gx * k, cy = Py - gy * k;
+        ctx.setLineDash([3, 3]); ctx.lineWidth = 1.5; ctx.strokeStyle = css('--t-foundations'); ctx.fillStyle = css('--t-foundations');
+        arrow(ctx, Px, Py, cx, Py, 7); arrow(ctx, cx, Py, cx, cy, 7); ctx.setLineDash([]);
+        ctx.font = '12px ui-sans-serif, system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText('∂f/∂x', (Px + cx) / 2, Py + (gy >= 0 ? 12 : -12));
+        ctx.textAlign = gx >= 0 ? 'left' : 'right'; ctx.fillText('∂f/∂y', cx + (gx >= 0 ? 5 : -5), (Py + cy) / 2);
+        ctx.strokeStyle = css('--bad'); ctx.fillStyle = css('--bad'); ctx.lineWidth = 3.5;
+        arrow(ctx, Px, Py, Px + Lg * ux, Py + Lg * uy, 12);
+        ctx.font = 'bold 14px ui-sans-serif, system-ui'; ctx.textAlign = 'left';
+        ctx.fillText('∇f', Px + Lg * ux + (ux >= 0 ? 6 : -24), Py + Lg * uy + (uy >= 0 ? 12 : -10));
+      }
+      ctx.fillStyle = css('--text'); ctx.beginPath(); ctx.arc(Px, Py, 5, 0, 7); ctx.fill();
+      ctx.strokeStyle = css('--card'); ctx.lineWidth = 1.5; ctx.stroke();
+      const r3 = (x: number) => (Math.abs(x) < 5e-4 ? 0 : x).toFixed(3);
+      out(root, [
+        `(x, y) = (${q[0].toFixed(2)}, ${q[1].toFixed(2)})   f(x, y) = ${r3(fq)}`,
+        `∂f/∂x = ${F.dx} = ${r3(gx)}   ∂f/∂y = ${F.dy} = ${r3(gy)}`,
+        `∇f = (${r3(gx)}, ${r3(gy)})   ‖∇f‖ = ${r3(gn)}` + (gn > 1e-9 ? '   (the red arrow shows the direction; its drawn length is fixed)' : ''),
+        gn > 1e-9 ? 'Slope along the contour = ∇f · tangent = 0, so ∇f is perpendicular to the level set.' : '∇f = 0: a critical point, with no direction of steepest ascent.',
+      ]);
+    }
+    function move(e: PointerEvent) {
+      if (!v) return; const r = c.getBoundingClientRect();
+      q = [Math.round(v.invX(e.clientX - r.left) * 100) / 100, Math.round(v.invY(e.clientY - r.top) * 100) / 100]; draw();
+    }
+    c.addEventListener('pointerdown', (e) => { dragging = true; c.setPointerCapture(e.pointerId); move(e); });
+    c.addEventListener('pointermove', (e) => { if (dragging) move(e); });
+    c.addEventListener('pointerup', () => (dragging = false));
+    c.addEventListener('pointercancel', () => (dragging = false));
+    fSel.addEventListener('change', () => { q = FUNCS[fSel.value].start; draw(); });
+    arSel.addEventListener('change', draw);
+    onResize(c, () => { cache = null; draw(); });
+  }
+</script>

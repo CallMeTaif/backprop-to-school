@@ -1,0 +1,223 @@
+<div class="demo" data-demo="pwm-logo">
+  <div class="demo-title">🧷 Sequence logo and motif scan</div>
+  <div class="muted small">Edit the aligned binding sites (one per line, A/C/G/T, all the same length) and the pseudocount. The logo stacks letters by information content × probability, using the pseudocounted probabilities (set the pseudocount to 0 for the raw-frequency logo). Below, the PWM (log2 odds against a uniform background) is slid along a DNA string on both strands; windows above the threshold are hits.</div>
+  <div class="controls pl-top">
+    <label>Aligned sites<textarea class="pl-text" rows="8" spellcheck="false" data-sites>TATAAT
+TATAAT
+TACAAT
+TAAGAT
+GATAAT
+TACGAT
+TAAAAA
+TATAAT</textarea></label>
+    <label><span>Pseudocount α per letter = <span data-o="pc"></span></span><input type="range" min="0" max="2" step="0.05" value="0.5" data-pc />
+      <span class="pl-sub">Show matrix<select data-mat>
+        <option value="pwm">PWM: log2(p / 0.25)</option>
+        <option value="ppm">PPM: probabilities</option>
+        <option value="pfm">PFM: counts</option>
+      </select></span>
+    </label>
+  </div>
+  <canvas data-logo></canvas>
+  <div class="pl-wrap"><table class="pl-table" data-table></table></div>
+  <div class="controls">
+    <label>DNA to scan (up to 200 bases)<input type="text" class="pl-seq" value="GGTATAATCCTAAAATGC" spellcheck="false" autocomplete="off" data-seq /></label>
+    <label><span>Threshold = <span data-o="th"></span> bits</span><input type="range" min="-5" max="15" step="0.1" value="6" data-th /></label>
+  </div>
+  <canvas data-scan></canvas>
+  <div class="readout" data-readout></div>
+  <div class="readout muted" data-inspect></div>
+</div>
+<style>
+  .pl-text, .pl-seq { font-family: var(--mono); font-size: 0.9rem; padding: 0.35rem 0.5rem; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--text); text-transform: uppercase; width: 100%; box-sizing: border-box; }
+  .pl-text { resize: vertical; min-height: 6.5em; letter-spacing: 0.08em; }
+  .pl-top { margin: 0.4rem 0 0.8rem; }
+  .pl-sub { display: flex; flex-direction: column; gap: 0.15rem; margin-top: 0.6rem; }
+  .pl-wrap { overflow-x: auto; margin: 0.5rem 0 0.2rem; }
+  .pl-table { border-collapse: collapse; font-family: var(--mono); font-size: 0.78rem; margin: 0; }
+  .pl-table :global(th), .pl-table :global(td) { border: 1px solid var(--line); padding: 0.15rem 0.45rem; text-align: right; color: var(--text); }
+  .pl-table :global(th) { color: var(--muted); background: var(--bg-soft); text-align: center; }
+  .pl-table :global(td.pl-max) { font-weight: 700; color: var(--accent); }
+</style>
+<script>
+  import { setupCanvas, css, onResize } from '../../scripts/canvas';
+  const B = 'ACGT';
+  const COLOR: Record<string, string> = { A: '--good', C: '--t-core', G: '--warn', T: '--bad' };
+  const rc = (s: string) => s.split('').reverse().map((ch) => 'TGCA'['ACGT'.indexOf(ch)]).join('');
+  for (const root of document.querySelectorAll<HTMLElement>('[data-demo="pwm-logo"]')) {
+    const q = <E extends Element>(s: string) => root.querySelector<E>(s)!;
+    const logoC = q<HTMLCanvasElement>('[data-logo]'), scanC = q<HTMLCanvasElement>('[data-scan]');
+    const sitesIn = q<HTMLTextAreaElement>('[data-sites]'), pcIn = q<HTMLInputElement>('[data-pc]'), matSel = q<HTMLSelectElement>('[data-mat]');
+    const seqIn = q<HTMLInputElement>('[data-seq]'), thIn = q<HTMLInputElement>('[data-th]');
+    const out = q<HTMLElement>('[data-readout]'), insp = q<HTMLElement>('[data-inspect]');
+    let model: { L: number; N: number; C: number[][]; P: number[][]; W: number[][]; IC: number[] } | null = null;
+    let err = '';
+    let scan: { seq: string; fwd: number[]; rev: number[] } = { seq: '', fwd: [], rev: [] };
+    let hover = -1;
+    let scanGeom = { left: 0, pw: 1, n: 0 };
+
+    function build() {
+      const pc = Number(pcIn.value);
+      q('[data-o="pc"]').textContent = pc.toFixed(2);
+      const sites = sitesIn.value.toUpperCase().split(/\s+/).filter(Boolean);
+      err = '';
+      if (!sites.length) err = 'Enter at least one site.';
+      else if (sites.some((s) => /[^ACGT]/.test(s))) err = 'Sites may only contain A, C, G and T.';
+      else if (sites.some((s) => s.length !== sites[0].length)) err = 'All sites must have the same length.';
+      else if (sites[0].length > 30) err = 'Keep sites to at most 30 bases.';
+      if (err) { model = null; return; }
+      const L = sites[0].length, N = sites.length;
+      const C = B.split('').map((b) => Array.from({ length: L }, (_, j) => sites.filter((s) => s[j] === b).length));
+      const P = C.map((row) => row.map((n) => (n + pc) / (N + 4 * pc)));
+      const W = P.map((row) => row.map((p) => Math.log2(p / 0.25)));
+      const IC = Array.from({ length: L }, (_, j) => 2 + P.reduce((s, row) => s + (row[j] > 0 ? row[j] * Math.log2(row[j]) : 0), 0));
+      model = { L, N, C, P, W, IC };
+    }
+    function score(win: string) { return model!.W.length ? win.split('').reduce((s, ch, j) => s + model!.W[B.indexOf(ch)][j], 0) : 0; }
+    function doScan() {
+      const raw = seqIn.value.toUpperCase().replace(/[^ACGT]/g, '').slice(0, 200);
+      if (seqIn.value !== raw && document.activeElement !== seqIn) seqIn.value = raw;
+      scan = { seq: raw, fwd: [], rev: [] };
+      if (!model) return;
+      for (let i = 0; i + model.L <= raw.length; i++) { const w = raw.slice(i, i + model.L); scan.fwd.push(score(w)); scan.rev.push(score(rc(w))); }
+    }
+    function table() {
+      const t = q<HTMLTableElement>('[data-table]');
+      if (!model) { t.innerHTML = ''; return; }
+      const M = matSel.value === 'pfm' ? model.C : matSel.value === 'ppm' ? model.P : model.W;
+      const fmt = (v: number) => (matSel.value === 'pfm' ? String(v) : matSel.value === 'ppm' ? v.toFixed(3) : (v === -Infinity ? '−∞' : v.toFixed(2).replace('-', '−')));
+      let html = '<tr><th></th>' + Array.from({ length: model.L }, (_, j) => `<th>${j + 1}</th>`).join('') + '</tr>';
+      B.split('').forEach((b, r) => {
+        html += `<tr><th style="color:var(${COLOR[b]})">${b}</th>` + M[r].map((v, j) => {
+          const isMax = M.every((row) => row[j] <= v);
+          return `<td${isMax ? ' class="pl-max"' : ''}>${fmt(v)}</td>`;
+        }).join('') + '</tr>';
+      });
+      html += '<tr><th>IC</th>' + model.IC.map((v) => `<td>${v.toFixed(2)}</td>`).join('') + '</tr>';
+      t.innerHTML = html;
+    }
+    function drawLetter(ctx: CanvasRenderingContext2D, ch: string, x: number, yBottom: number, wd: number, ht: number) {
+      if (ht < 0.5) return;
+      ctx.save();
+      ctx.font = '800 100px ui-sans-serif, system-ui, Arial, sans-serif';
+      ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
+      const m = ctx.measureText(ch);
+      const gw = (m.actualBoundingBoxLeft + m.actualBoundingBoxRight) || 60;
+      const gh = (m.actualBoundingBoxAscent + m.actualBoundingBoxDescent) || 72;
+      ctx.translate(x, yBottom);
+      ctx.scale(wd / gw, ht / gh);
+      ctx.fillStyle = css(COLOR[ch]);
+      ctx.fillText(ch, m.actualBoundingBoxLeft, -m.actualBoundingBoxDescent);
+      ctx.restore();
+    }
+    function drawLogo() {
+      const { ctx, w, h } = setupCanvas(logoC, w0(logoC) < 520 ? 0.5 : 0.32);
+      ctx.clearRect(0, 0, w, h);
+      if (!model) { ctx.fillStyle = css('--bad'); ctx.font = '14px system-ui'; ctx.fillText(err, 12, 24); return; }
+      const left = 34, bottom = 22, top = 8;
+      const ph = h - top - bottom, cw = (w - left - 6) / model.L;
+      const Y = (bits: number) => top + ph * (1 - bits / 2);
+      ctx.strokeStyle = css('--line'); ctx.lineWidth = 1;
+      ctx.fillStyle = css('--muted'); ctx.font = '11px system-ui'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+      for (const b of [0, 1, 2]) { ctx.beginPath(); ctx.moveTo(left, Y(b)); ctx.lineTo(w - 6, Y(b)); ctx.stroke(); ctx.fillText(String(b), left - 6, Y(b)); }
+      ctx.save(); ctx.translate(10, top + ph / 2); ctx.rotate(-Math.PI / 2); ctx.textAlign = 'center'; ctx.fillText('bits', 0, 0); ctx.restore();
+      ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+      for (let j = 0; j < model.L; j++) {
+        const order = [0, 1, 2, 3].sort((a, b) => model!.P[a][j] - model!.P[b][j]);
+        let yb = Y(0);
+        for (const r of order) {
+          const ht = model.P[r][j] * model.IC[j] * (ph / 2);
+          drawLetter(ctx, B[r], left + j * cw + cw * 0.06, yb, cw * 0.88, ht);
+          yb -= ht;
+        }
+        ctx.fillStyle = css('--muted'); ctx.fillText(String(j + 1), left + (j + 0.5) * cw, h - bottom + 5);
+      }
+    }
+    function drawScan() {
+      const { ctx, w, h } = setupCanvas(scanC, w0(scanC) < 520 ? 0.62 : 0.36);
+      ctx.clearRect(0, 0, w, h);
+      const th = Number(thIn.value);
+      q('[data-o="th"]').textContent = th.toFixed(1);
+      if (!model) { out.textContent = err; insp.textContent = ''; return; }
+      const nW = scan.fwd.length;
+      if (!nW) { out.textContent = `The DNA string must be at least ${model.L} bases long.`; insp.textContent = ''; return; }
+      const all = scan.fwd.concat(scan.rev, [th]).filter(Number.isFinite);
+      let lo = Math.min(...all), hi = Math.max(...all);
+      lo = Math.floor(Math.min(lo, 0) - 1); hi = Math.ceil(Math.max(hi, 0) + 1);
+      const left = 34, right = 8, top = 8, seqH = 18, bottom = 18 + seqH;
+      const pw = (w - left - right) / scan.seq.length;
+      scanGeom = { left, pw, n: nW };
+      const ph = h - top - bottom;
+      const Y = (s: number) => top + ph * (hi - s) / (hi - lo);
+      const Xw = (i: number) => left + (i + model.L / 2) * pw; // window centre
+      ctx.strokeStyle = css('--line'); ctx.lineWidth = 1; ctx.strokeRect(left + 0.5, top + 0.5, w - left - right, ph);
+      ctx.fillStyle = css('--muted'); ctx.font = '11px system-ui'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+      const step = hi - lo > 30 ? 10 : 5;
+      for (let s = Math.ceil(lo / step) * step; s <= hi; s += step) { ctx.fillText(String(s), left - 5, Y(s)); ctx.beginPath(); ctx.moveTo(left, Y(s)); ctx.lineTo(w - right, Y(s)); ctx.stroke(); }
+      // hits shading on the sequence
+      const hits: string[] = [];
+      for (let i = 0; i < nW; i++) {
+        const f = scan.fwd[i] >= th, r = scan.rev[i] >= th;
+        if (f || r) {
+          ctx.globalAlpha = 0.16; ctx.fillStyle = css('--good'); ctx.fillRect(left + i * pw, top, model.L * pw, ph + 4 + seqH); ctx.globalAlpha = 1;
+          hits.push(`${i + 1}${f ? '+' : ''}${r ? '−' : ''}`);
+        }
+      }
+      // threshold
+      ctx.strokeStyle = css('--warn'); ctx.setLineDash([6, 4]); ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(left, Y(th)); ctx.lineTo(w - right, Y(th)); ctx.stroke(); ctx.setLineDash([]);
+      // curves
+      const curve = (arr: number[], col: string, dash: number[]) => {
+        ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.setLineDash(dash); ctx.beginPath();
+        const Yc = (s: number) => Y(Number.isFinite(s) ? s : lo);
+        arr.forEach((s, i) => (i ? ctx.lineTo(Xw(i), Yc(s)) : ctx.moveTo(Xw(i), Yc(s)))); ctx.stroke(); ctx.setLineDash([]);
+        arr.forEach((s, i) => { ctx.fillStyle = s >= th ? css('--good') : col; ctx.beginPath(); ctx.arc(Xw(i), Yc(s), s >= th ? 4 : 2.2, 0, 7); ctx.fill(); });
+      };
+      curve(scan.rev, css('--t-next'), [5, 4]);
+      curve(scan.fwd, css('--accent'), []);
+      // sequence letters
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      const fs = Math.min(13, Math.max(6, pw * 1.1));
+      ctx.font = `700 ${fs}px ui-monospace, monospace`;
+      if (pw >= 5) for (let k = 0; k < scan.seq.length; k++) { ctx.fillStyle = css(COLOR[scan.seq[k]]); ctx.fillText(scan.seq[k], left + (k + 0.5) * pw, h - seqH / 2 - 2); }
+      else { ctx.fillStyle = css('--muted'); ctx.font = '11px system-ui'; ctx.fillText(`${scan.seq.length} bases`, left + (w - left - right) / 2, h - seqH / 2 - 2); }
+      if (hover >= 0 && hover < nW) {
+        ctx.strokeStyle = css('--text'); ctx.lineWidth = 1; ctx.strokeRect(left + hover * pw + 0.5, top + 0.5, model.L * pw, ph + seqH);
+      }
+      // legend
+      ctx.textAlign = 'left'; ctx.font = '11px system-ui';
+      ctx.fillStyle = css('--accent'); ctx.fillRect(left + 8, top + 8, 14, 3); ctx.fillStyle = css('--muted'); ctx.fillText('forward strand', left + 26, top + 10);
+      ctx.fillStyle = css('--t-next'); ctx.fillRect(left + 120, top + 8, 14, 3); ctx.fillStyle = css('--muted'); ctx.fillText('reverse strand', left + 138, top + 10);
+      const W = model.W, L = model.L;
+      const cons = Array.from({ length: L }, (_, j) => B[[0, 1, 2, 3].reduce((a, b) => (W[b][j] > W[a][j] ? b : a), 0)]).join('');
+      const maxS = score(cons), totIC = model.IC.reduce((a, b) => a + b, 0);
+      const negInf = scan.fwd.concat(scan.rev).some((v) => !Number.isFinite(v));
+      out.textContent = `${model.N} sites of length ${L} · total IC = ${totIC.toFixed(2)} bits · consensus ${cons} scores ${maxS.toFixed(2)} (the maximum) · ${hits.length ? `hits at window ${hits.join(', ')} (+ forward, − reverse)` : 'no window reaches the threshold'}${negInf ? ' · points on the bottom edge score −∞ (a letter never seen at that position)' : ''}`;
+      if (hover >= 0 && hover < nW) {
+        const win = scan.seq.slice(hover, hover + L);
+        const f2 = (v: number) => (Number.isFinite(v) ? v.toFixed(2) : '−∞ (a letter never seen at that position; add a pseudocount)');
+        insp.textContent = `window ${hover + 1}: ${win} scores ${f2(scan.fwd[hover])}; reverse complement ${rc(win)} scores ${f2(scan.rev[hover])}`;
+      } else insp.textContent = 'Tap or hover the plot to inspect a window. Each point is plotted at the centre of its window.';
+    }
+    const w0 = (el: HTMLElement) => el.clientWidth || 600;
+    function all() { build(); table(); doScan(); drawLogo(); drawScan(); }
+    function pick(e: PointerEvent) {
+      const r = scanC.getBoundingClientRect();
+      if (!model) return;
+      const i = Math.round((e.clientX - r.left - scanGeom.left) / scanGeom.pw - model.L / 2);
+      hover = i >= 0 && i < scanGeom.n ? i : -1; drawScan();
+    }
+    scanC.addEventListener('pointermove', pick);
+    scanC.addEventListener('pointerdown', pick);
+    scanC.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') { hover = -1; drawScan(); } });
+    sitesIn.addEventListener('input', all);
+    pcIn.addEventListener('input', all);
+    matSel.addEventListener('input', table);
+    seqIn.addEventListener('input', () => { hover = -1; doScan(); drawScan(); });
+    seqIn.addEventListener('change', () => { doScan(); drawScan(); });
+    thIn.addEventListener('input', drawScan);
+    all();
+    onResize(logoC, drawLogo);
+    onResize(scanC, drawScan);
+  }
+</script>

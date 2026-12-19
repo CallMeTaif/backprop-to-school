@@ -1,0 +1,427 @@
+---
+title: 'Evaluating BioAI Models'
+tier: bio
+area: 'BioAI'
+order: 58
+summary: 'Metrics that survive class imbalance, probabilities you can trust, and data splits that do not leak: how to tell whether a biological model will work on the next protein, molecule or patient.'
+minutes: 55
+prerequisites: [hypothesis-testing-and-confidence, bias-variance-and-regularization, probability-and-bayes]
+origins:
+  - term: 'Sensitivity and specificity'
+    era: '1947'
+    name: '*Sensitivity*: how sensitive a test is to the disease, the share of sick people it flags. *Specificity*: how specific it is to that disease, the share of healthy people it correctly clears.'
+    story: 'The biostatistician Jacob Yerushalmy introduced the two terms in a 1947 paper on how consistently radiologists read chest X-rays for tuberculosis. Separating the two error rates made it possible to compare diagnostic methods without mixing up how good a test is with how common the disease is in the population tested.'
+  - term: 'ROC curve and its area'
+    era: '1950s–1982'
+    name: 'ROC stands for "receiver operating characteristic": it described how a radar receiver''s operator traded detections of real targets against false alarms as the detection threshold changed.'
+    story: 'The curve comes from signal detection theory, developed for radar in the late 1940s and 1950s, and was carried into psychology by David Green and John Swets''s 1966 book on psychophysics. Medical imaging adopted it in the following decades. James Hanley and Barbara McNeil''s 1982 paper in *Radiology* popularized the area under the curve and its interpretation as the probability that a randomly chosen diseased case scores higher than a randomly chosen healthy one, which equals the Wilcoxon–Mann–Whitney statistic.'
+  - term: 'Brier score'
+    era: '1950'
+    name: 'Named after Glenn W. Brier (1913–1998), a statistician at the US Weather Bureau.'
+    story: 'Brier proposed in 1950, in *Monthly Weather Review*, to grade probability forecasts of rain by the mean squared difference between the forecast probability and the outcome. Unlike simply counting hits, it rewards honest probabilities: a forecaster minimizes their expected Brier score by stating exactly what they believe. Weather services have verified forecasts this way ever since.'
+  - term: 'Matthews correlation coefficient'
+    era: '1975'
+    name: 'Named after the biophysicist Brian W. Matthews. Mathematically it is Karl Pearson''s phi coefficient, the correlation between two binary variables, applied to predictions and truth.'
+    story: 'Matthews introduced it in a 1975 paper comparing predicted and experimentally observed secondary structure of the T4 phage lysozyme, so the metric was born in protein bioinformatics. Because it uses all four cells of the confusion matrix and is symmetric in the two classes, it stays informative under heavy class imbalance, which is why it is often recommended for binary classification benchmarks.'
+  - term: 'CASP blind assessment'
+    era: '1994'
+    name: 'CASP is the Critical Assessment of protein Structure Prediction (originally Critical Assessment of Techniques for Protein Structure Prediction).'
+    story: 'John Moult and colleagues organized the first CASP in 1994. Every two years, groups predict the structures of proteins whose experimental structures are about to be released but are not yet public, and independent assessors score the predictions once the structures appear. Because nobody can tune to the answers, CASP became the reference benchmark of the field, and it was at CASP14 in 2020 that AlphaFold 2 reached accuracy competitive with experiment for many targets.'
+realLife:
+  - icon: '🦠'
+    title: 'Mass testing at low prevalence'
+    text: 'A test with 99% specificity, used on 10,000 people when 0.5% are infected, gives about 100 false positives, while at most 50 true positives are even possible. So most positive results are false, which is why positive screening results are usually confirmed with a second test.'
+  - icon: '🩻'
+    title: 'Mammography call-backs'
+    text: 'Breast cancer is rare among the women screened in any one round, so even a good screening test produces many more false alarms than cancers. Most women called back for further imaging after a screening mammogram do not have cancer: a direct consequence of Bayes'' rule with low prevalence.'
+  - icon: '🌦️'
+    title: 'A "70% chance of rain"'
+    text: 'A forecast is calibrated if it rains on about 70% of the days it says 70%. Weather services check this with reliability diagrams and Brier scores, the same tools used to check whether a clinical risk model''s probabilities can be taken at face value.'
+  - icon: '👶'
+    title: 'Newborn screening'
+    text: 'Heel-prick screening for rare inherited disorders is tuned for very high sensitivity, because missing a case can mean permanent harm. The price is a low positive predictive value, accepted because every positive screen is followed by a confirmatory diagnostic test.'
+flashcards:
+  - front: 'Sensitivity, specificity, precision'
+    back: 'Sensitivity (recall, TPR) $= \mathrm{TP}/(\mathrm{TP} + \mathrm{FN})$. Specificity $= \mathrm{TN}/(\mathrm{TN} + \mathrm{FP})$. Precision (PPV) $= \mathrm{TP}/(\mathrm{TP} + \mathrm{FP})$.'
+  - front: 'PPV from sensitivity, specificity and prevalence $\pi$'
+    back: '$\mathrm{PPV} = \dfrac{\mathrm{se}\,\pi}{\mathrm{se}\,\pi + (1 - \mathrm{sp})(1 - \pi)}$. Bayes'' rule: at low prevalence, false positives from the large negative class dominate.'
+  - front: 'ROC-AUC as a probability'
+    back: '$\mathrm{AUC} = P(s_+ > s_-)$ for a random positive and a random negative (ties count half). It does not depend on prevalence.'
+  - front: 'PR-AUC (average precision) baseline'
+    back: 'A random classifier has precision equal to the prevalence at every recall, so its PR-AUC is about $\pi$. Judge PR-AUC against $\pi$, not against $0.5$.'
+  - front: 'F1 and MCC'
+    back: 'F1 $= 2\,\mathrm{TP}/(2\,\mathrm{TP} + \mathrm{FP} + \mathrm{FN})$ ignores TN. MCC $= \dfrac{\mathrm{TP}\cdot\mathrm{TN} - \mathrm{FP}\cdot\mathrm{FN}}{\sqrt{(\mathrm{TP}+\mathrm{FP})(\mathrm{TP}+\mathrm{FN})(\mathrm{TN}+\mathrm{FP})(\mathrm{TN}+\mathrm{FN})}}$, in $[-1, 1]$, symmetric in the classes.'
+  - front: 'Brier score and ECE'
+    back: 'Brier $= \frac1n \sum_i (p_i - y_i)^2$. ECE $= \sum_b \frac{n_b}{n} \lvert \mathrm{conf}_b - \mathrm{acc}_b \rvert$ over confidence bins: the weighted gap in a reliability diagram.'
+  - front: 'Homology-aware split for proteins'
+    back: 'Cluster sequences (e.g. MMseqs2 at 30% identity) and put whole clusters in train or test, so no test protein has a close relative in training.'
+  - front: 'Scaffold split for molecules'
+    back: 'Group molecules by their Bemis–Murcko scaffold (ring systems plus linkers) and assign whole scaffolds to train or test, so the test set contains new chemotypes.'
+  - front: 'Why Spearman for variant-effect benchmarks'
+    back: 'Deep mutational scanning assays measure fitness on arbitrary, assay-specific scales. Spearman''s rank correlation only asks whether the model orders variants correctly, so scores are comparable across assays.'
+quiz:
+  - q: 'A test has sensitivity $0.80$ and specificity $0.95$. In a population with prevalence $1\%$, what is the probability that a positive result is a true positive? (Give a decimal.)'
+    numeric: 0.1391
+    tol: 0.002
+    explain: '$\mathrm{PPV} = \frac{0.8 \times 0.01}{0.8 \times 0.01 + 0.05 \times 0.99} = \frac{0.008}{0.0575} \approx 0.139$. About six in seven positives are false, despite the respectable sensitivity and specificity.'
+  - q: 'A dataset has $2\%$ positives. A model that assigns random scores will have a PR-AUC (average precision) of about…'
+    choices: ['$0.5$', '$0.98$', '$0.02$', '$0$']
+    answer: 2
+    explain: 'With random scores, precision at any threshold is the prevalence, $0.02$. The ROC-AUC of the same random model is $0.5$, which is why PR-AUC is more informative about how useful a model is for finding the rare positives.'
+  - q: 'Positives score $0.8$ and $0.3$; negatives score $0.6$, $0.4$ and $0.1$. What is the ROC-AUC?'
+    numeric: 0.6667
+    tol: 0.002
+    explain: 'Count positive–negative pairs where the positive is higher: $0.8$ beats all three, $0.3$ beats only $0.1$. That is $4$ of $6$ pairs, so $\mathrm{AUC} = 2/3$.'
+  - q: 'A protein function predictor gets 95% accuracy on a random 80/20 split of UniProt sequences but 60% when test proteins share at most 30% identity with any training protein. The most likely explanation is…'
+    choices: ['The model is underfitting', 'Random splits put close homologues in both train and test, so the first number mostly measures memorization of near-duplicates', 'The 30% split has label noise', 'Accuracy is the wrong metric for proteins']
+    answer: 1
+    explain: 'Homologous proteins usually share function, so a random split lets the model succeed by recognizing a near-copy of a training sequence. The identity-filtered split measures generalization to genuinely new families, which is what the model will face in practice.'
+  - q: 'A forecaster says $0.7$ on two days; it rains on one of them. What is the Brier score over these two forecasts?'
+    numeric: 0.29
+    explain: '$\frac12\big((0.7 - 1)^2 + (0.7 - 0)^2\big) = \frac12(0.09 + 0.49) = 0.29$. A constant forecast of $0.5$ would score $0.25$ on these two days.'
+  - q: 'You have 3,000 pathology slides from 500 patients (several slides per patient). How should you split them for training and testing a survival or diagnosis model?'
+    choices: ['Randomly by tile', 'Randomly by slide', 'By patient, so all slides of a patient are on the same side', 'By staining batch only']
+    answer: 2
+    explain: 'Slides and tiles of one patient share the patient''s biology and often scanner and staining artefacts, so a tile- or slide-level split leaks. Split by patient, and for a stronger test also by hospital or scanning site.'
+  - q: 'ProteinGym ranks variant-effect predictors mainly by Spearman correlation with deep mutational scanning measurements. Why rank correlation rather than mean squared error?'
+    choices: ['Zero-shot models output scores (such as log-likelihood ratios) on a different scale from each assay''s measurements, so only the ordering is comparable', 'Spearman is always larger than Pearson', 'Mean squared error cannot be computed for proteins', 'Spearman ignores the wild-type sequence']
+    answer: 0
+    explain: 'A protein language model''s score for a mutation is a log-likelihood ratio, while assays measure growth, binding or fluorescence on their own scales. Spearman needs no calibration between them: it rewards putting damaging variants below tolerated ones.'
+exercises:
+  - id: roc-auc-ranks
+    title: 'ROC-AUC from ranks'
+    prompt: 'Implement `roc_auc(scores, labels)` using the Mann–Whitney identity $\mathrm{AUC} = \big(R_+ - n_+(n_+ + 1)/2\big)/(n_+ n_-)$, where $R_+$ is the sum of the ranks (1 = lowest score) of the positives. Tied scores must get the **average** of the ranks they span, so that ties count as half a win. Use `np.argsort` and handle ties with `np.unique(..., return_inverse=True)`.'
+    starter: |
+      import numpy as np
+
+      def roc_auc(scores, labels):
+          scores = np.asarray(scores, dtype=float)
+          labels = np.asarray(labels, dtype=bool)
+          # TODO: average ranks (handle ties), then the Mann-Whitney formula
+          pass
+
+      print(roc_auc([0.9, 0.8, 0.7, 0.5, 0.4, 0.3, 0.2], [1, 0, 1, 0, 1, 0, 0]))
+    solution: |
+      import numpy as np
+
+      def roc_auc(scores, labels):
+          scores = np.asarray(scores, dtype=float)
+          labels = np.asarray(labels, dtype=bool)
+          order = np.argsort(scores, kind="mergesort")
+          ranks = np.empty(len(scores))
+          ranks[order] = np.arange(1, len(scores) + 1)
+          uniq, inv = np.unique(scores, return_inverse=True)
+          sums = np.bincount(inv, weights=ranks)
+          counts = np.bincount(inv)
+          avg = (sums / counts)[inv]
+          n_pos, n_neg = labels.sum(), (~labels).sum()
+          return (avg[labels].sum() - n_pos * (n_pos + 1) / 2) / (n_pos * n_neg)
+
+      print(roc_auc([0.9, 0.8, 0.7, 0.5, 0.4, 0.3, 0.2], [1, 0, 1, 0, 1, 0, 0]))
+    test: |
+      import numpy as np
+      a = roc_auc([0.9, 0.8, 0.7, 0.5, 0.4, 0.3, 0.2], [1, 0, 1, 0, 1, 0, 0])
+      assert a is not None, "roc_auc returned None"
+      assert abs(a - 0.75) < 1e-12, f"expected 9/12 = 0.75, got {a}"
+      assert abs(roc_auc([1, 1, 1, 1], [1, 0, 1, 0]) - 0.5) < 1e-12, "all-tied scores should give 0.5"
+      assert abs(roc_auc([0.3, 0.6, 0.6, 0.9], [0, 1, 0, 1]) - 0.875) < 1e-12, "one tied pair should count as half"
+      rng = np.random.default_rng(0)
+      s = np.round(rng.normal(size=300), 1)
+      y = rng.uniform(size=300) < 0.2
+      pairs = (s[y][:, None] > s[~y][None, :]).mean() + 0.5 * (s[y][:, None] == s[~y][None, :]).mean()
+      assert abs(roc_auc(s, y) - pairs) < 1e-10, "should match brute-force pair counting, including ties"
+  - id: expected-calibration-error
+    title: 'Expected calibration error'
+    prompt: 'Implement `ece(probs, labels, n_bins=10)`: put each probability in one of `n_bins` equal-width bins with `np.minimum((probs * n_bins).astype(int), n_bins - 1)`, and return $\sum_b \frac{n_b}{n}\, \lvert \bar p_b - \bar y_b \rvert$ over non-empty bins, where $\bar p_b$ is the mean predicted probability and $\bar y_b$ the fraction of positives in bin $b$.'
+    starter: |
+      import numpy as np
+
+      def ece(probs, labels, n_bins=10):
+          probs = np.asarray(probs, dtype=float)
+          labels = np.asarray(labels, dtype=float)
+          # TODO: bin, then the weighted average gap between confidence and frequency
+          pass
+    solution: |
+      import numpy as np
+
+      def ece(probs, labels, n_bins=10):
+          probs = np.asarray(probs, dtype=float)
+          labels = np.asarray(labels, dtype=float)
+          idx = np.minimum((probs * n_bins).astype(int), n_bins - 1)
+          total = 0.0
+          for b in range(n_bins):
+              m = idx == b
+              if m.any():
+                  total += m.mean() * abs(probs[m].mean() - labels[m].mean())
+          return total
+    test: |
+      import numpy as np
+      p = np.array([0.05, 0.15, 0.25, 0.35, 0.55, 0.65, 0.75, 0.85, 0.9, 0.95])
+      y = np.array([0, 0, 1, 0, 0, 1, 1, 1, 1, 1])
+      e = ece(p, y, n_bins=5)
+      assert e is not None, "ece returned None"
+      assert abs(e - 0.205) < 1e-9, f"expected 0.205, got {e}"
+      assert abs(ece([1.0, 1.0, 0.0], [1, 1, 0], n_bins=10)) < 1e-12, "confident and correct predictions have ECE 0 (p = 1.0 goes in the last bin)"
+      rng = np.random.default_rng(0)
+      q = rng.uniform(size=20000)
+      yy = (rng.uniform(size=20000) < q).astype(int)
+      assert ece(q, yy) < 0.02, "labels drawn with probability q should be (nearly) perfectly calibrated"
+      over = np.clip(0.5 + 2.0 * (q - 0.5), 0, 1)
+      assert ece(over, yy) > 0.1, "stretched (overconfident) probabilities should have a large ECE"
+---
+
+## The big picture
+
+A model that predicts protein function, toxicity or patient survival is only as good as the evidence that it works on *new* proteins, molecules and patients. Two things routinely inflate that evidence in biology. The first is **the metric**: positives are rare (active compounds, pathogenic variants, disease cases), and metrics such as accuracy or even ROC-AUC can look excellent while the model is useless in practice. The second, and usually bigger, is **the split**: biological data are full of near-duplicates (homologous proteins, analogue molecules, many samples from one patient), and a random train/test split lets the model pass the test by recognizing relatives of its training data.
+
+This lesson recaps the classification and calibration metrics with an eye on class imbalance, then covers the splitting strategies and uncertainty estimates that make a BioAI benchmark number mean something. It builds on the hypothesis-testing recap for confidence intervals and the bootstrap.
+
+## Recap
+
+### The confusion matrix and its rates
+
+| | Predicted positive | Predicted negative |
+|---|---|---|
+| **Actually positive** | TP | FN |
+| **Actually negative** | FP | TN |
+
+- **Sensitivity** (recall, true positive rate) $= \mathrm{TP}/(\mathrm{TP}+\mathrm{FN})$.
+- **Specificity** $= \mathrm{TN}/(\mathrm{TN}+\mathrm{FP})$; the false positive rate is $1 - $ specificity.
+- **Precision** (positive predictive value, PPV) $= \mathrm{TP}/(\mathrm{TP}+\mathrm{FP})$.
+- **F1** $= 2 \cdot \frac{\text{precision} \cdot \text{recall}}{\text{precision} + \text{recall}} = \frac{2\mathrm{TP}}{2\mathrm{TP}+\mathrm{FP}+\mathrm{FN}}$, the harmonic mean, which ignores TN.
+- **MCC** (Matthews correlation coefficient) is the correlation between the binary prediction and the truth, using all four cells; $0$ means no better than chance, $1$ perfect, $-1$ perfectly inverted.
+
+Sensitivity and specificity are properties of the classifier at a threshold. **Precision depends on the prevalence $\pi$** as well:
+
+<KeyIdea title="Precision is Bayes' rule">
+$$
+\mathrm{PPV} = P(\text{positive} \mid \text{flagged}) = \frac{\mathrm{se}\cdot\pi}{\mathrm{se}\cdot\pi + (1 - \mathrm{sp})(1 - \pi)} .
+$$
+
+When $\pi$ is small, the false positives from the huge negative class swamp the true positives, even for an excellent test. A benchmark with 50% positives can report a precision that will collapse at the real-world prevalence.
+</KeyIdea>
+
+### Threshold-free metrics
+
+**ROC curve and AUC.** Sweep the threshold and plot TPR against FPR. The area under it has a clean meaning:
+
+$$
+\mathrm{AUC} = P(s_+ > s_-) + \tfrac12 P(s_+ = s_-),
+$$
+
+the probability that a random positive outscores a random negative. It is prevalence-free and depends only on the **ranking** of scores. That is its strength and its weakness: with 1 positive per 1000, a model can have AUC $0.95$ and still put hundreds of negatives above most positives.
+
+**Precision–recall curve and average precision (PR-AUC).** Plot precision against recall. A random classifier's precision is $\pi$ at every recall, so the **baseline PR-AUC is the prevalence**, not $0.5$. Under heavy imbalance the PR curve exposes the false-positive burden that the ROC curve hides, which is why virtual screening and variant-pathogenicity benchmarks often report it (along with enrichment at the top of the ranking).
+
+<Demo name="roc-pr" />
+
+### Calibration
+
+A model is **calibrated** if, among cases where it says $p$, the event happens a fraction $p$ of the time. Ranking metrics cannot detect miscalibration (squashing every score towards $0.5$ leaves AUC unchanged).
+
+- **Reliability diagram**: bin predictions by confidence, plot the observed frequency in each bin against the mean prediction. Calibrated models lie on the diagonal; modern deep networks are often overconfident (points below the diagonal at high confidence).
+- **Expected calibration error**: $\mathrm{ECE} = \sum_b \frac{n_b}{n} \lvert \bar p_b - \bar y_b \rvert$, the weighted gap in the diagram. It depends on the binning, so report the scheme.
+- **Brier score**: $\frac1n\sum_i (p_i - y_i)^2$, a proper scoring rule that rewards both calibration and discrimination.
+- **Fixes**: temperature scaling, Platt scaling or isotonic regression fitted on a held-out calibration set.
+
+### Splits that do not leak
+
+<KeyIdea title="Split the way the model will be used">
+The test set should differ from the training set in the same way that future inputs will. In biology, near-duplicate data make random splits measure **memorization**, so group related examples and split by group.
+</KeyIdea>
+
+| Data | Leak in a random split | Better split |
+|---|---|---|
+| Protein sequences | homologues share structure and function | cluster by sequence identity (e.g. 30%) and split clusters; for structure, by fold or family |
+| Small molecules | close analogues share activity | Bemis–Murcko scaffold split, or cluster by fingerprint similarity |
+| Patients | many slides, tiles, visits or cells per patient | patient-level split, ideally also by hospital or site |
+| Any data collected over time | future knowledge leaks into the past | temporal split: train before a date, test after |
+| Protein–protein or drug–target pairs | test pairs share a partner with training pairs | hold out proteins (or both partners), not just pairs |
+
+Also watch for leakage through preprocessing (normalizing or selecting features on the full dataset), through pretraining corpora that contain the test proteins, and through hyperparameter tuning on the test set.
+
+### Uncertainty and benchmarks
+
+- **Bootstrap confidence intervals** for any metric: resample the test set with replacement and recompute. When examples are clustered (variants within a protein, slides within a patient), **resample the clusters**, otherwise the interval is too narrow.
+- **Spearman correlation** $\rho$ is the Pearson correlation of the ranks; with no ties $\rho = 1 - \frac{6 \sum_i d_i^2}{n(n^2 - 1)}$, where $d_i$ is the rank difference. It is the standard metric for deep mutational scanning benchmarks.
+- **Blind, prospective evaluation** is the gold standard: predictions are submitted before the answers exist, as in CASP and CAMEO for structures.
+
+## Worked examples
+
+<Example title="One confusion matrix, many numbers">
+A classifier is tested on 1,000 samples, 100 of them positive: $\mathrm{TP} = 80$, $\mathrm{FN} = 20$, $\mathrm{FP} = 45$, $\mathrm{TN} = 855$.
+
+- Accuracy $= 935/1000 = 0.935$.
+- Sensitivity $= 80/100 = 0.80$, specificity $= 855/900 = 0.95$.
+- Precision $= 80/125 = 0.64$, F1 $= 160/225 \approx 0.711$.
+- MCC $= \frac{80 \cdot 855 - 45 \cdot 20}{\sqrt{125 \cdot 100 \cdot 900 \cdot 875}} = \frac{67500}{\sqrt{9.84 \times 10^9}} \approx 0.680$.
+
+Now deploy the same classifier (same sensitivity and specificity) where the prevalence is $1\%$:
+
+$$
+\mathrm{PPV} = \frac{0.8 \times 0.01}{0.8 \times 0.01 + 0.05 \times 0.99} = \frac{0.008}{0.0575} \approx 0.139 .
+$$
+
+Precision falls from $0.64$ to $0.14$ although nothing about the model changed. Always state the prevalence a precision was measured at.
+</Example>
+
+<Example title="AUC by counting pairs, and what imbalance hides">
+Three positives score $0.9, 0.7, 0.4$; four negatives score $0.8, 0.5, 0.3, 0.2$. Of the $3 \times 4 = 12$ pairs, the positive wins in $4 + 3 + 2 = 9$ ($0.9$ beats all four, $0.7$ beats three, $0.4$ beats two), so $\mathrm{AUC} = 0.75$. Ranking all seven by score, the positives sit at positions $1, 3, 5$, with precisions $1, 2/3, 3/5$ there; their mean is the average precision, $\approx 0.756$, against a baseline of $3/7 \approx 0.43$.
+
+Now scale up: $1{,}000$ positives among $100{,}000$ compounds. At a threshold with TPR $0.90$ and FPR $0.05$ the ROC point looks excellent, yet the model flags $900$ actives and $0.05 \times 99{,}000 = 4{,}950$ inactives, a precision of $900/5850 \approx 0.15$. Chemists would have to test about six and a half compounds to find one active. The PR curve shows that; the ROC curve does not.
+</Example>
+
+<Example title="Reading a reliability table">
+A risk model makes 1,000 predictions, binned by predicted probability:
+
+| Bin | $n_b$ | Mean prediction | Observed rate | Gap |
+|---|---|---|---|---|
+| 0.0–0.2 | 400 | 0.10 | 0.08 | 0.02 |
+| 0.2–0.4 | 250 | 0.30 | 0.25 | 0.05 |
+| 0.4–0.6 | 150 | 0.50 | 0.45 | 0.05 |
+| 0.6–0.8 | 120 | 0.70 | 0.55 | 0.15 |
+| 0.8–1.0 | 80 | 0.90 | 0.70 | 0.20 |
+
+$$
+\mathrm{ECE} = \frac{400(0.02) + 250(0.05) + 150(0.05) + 120(0.15) + 80(0.20)}{1000} = \frac{62}{1000} = 0.062 .
+$$
+
+Every bin's observed rate is below its prediction, and the gap grows with confidence: the model is overconfident. Its high-risk predictions, the ones that drive clinical decisions, are the least trustworthy. Temperature scaling on a held-out set would likely shrink these gaps without changing the ranking (and hence the AUC).
+</Example>
+
+<Pitfall title="Leaderboard numbers from leaky splits">
+Many published BioAI results drop sharply under a stricter split: protein models on random splits versus 30% identity clusters, molecular property models on random versus scaffold splits, pair-input predictors when test pairs share no protein with training. Before comparing with a reported number, check which split it used. When building a benchmark, release the split along with the data.
+</Pitfall>
+
+<Pitfall title="Accuracy under imbalance">
+With $1\%$ positives, a model that always says "negative" has $99\%$ accuracy, sensitivity $0$ and an undefined MCC (conventionally $0$). Accuracy and, to a lesser degree, ROC-AUC flatter models on imbalanced data. Report PR-AUC (with the prevalence as reference), MCC or the precision at a clinically relevant sensitivity.
+</Pitfall>
+
+## Where it shows up in BioAI
+
+<MLConnection title="Where this shows up in BioAI">
+- **Sequence-identity splits.** **CD-HIT** clusters proteins down to about 40% identity, and **MMseqs2** clusters large datasets quickly at lower thresholds such as 30%. Benchmarks such as TAPE's remote homology task hold out whole superfamilies or folds, and structure predictors are assessed on targets with no close template.
+- **Temporal splits.** Structure models are trained on PDB entries released before a cutoff date and evaluated on later ones; AlphaFold 2 was trained on structures released up to 2018 and tested blind at CASP14.
+- **Blind assessment.** **CASP** (every two years since 1994) and **CAMEO** (a continuous weekly evaluation using sequences of soon-to-be-released PDB entries) score structure predictions with metrics such as GDT_TS and lDDT before anyone can tune to the answers. CAGI applies the same idea to predicting the effects of genetic variants.
+- **Molecules.** **MoleculeNet** popularized scaffold splits for molecular property prediction, and the Therapeutics Data Commons provides scaffold and other grouped splits for many tasks. Scaffold splits are still optimistic for truly novel chemistry, so time splits and cluster splits are increasingly used.
+- **Variant effects.** **ProteinGym** collects more than 200 deep mutational scanning assays and ranks zero-shot and supervised models (protein language models such as ESM-1v, alignment-based models such as EVE) mainly by Spearman correlation per assay, with additional metrics such as AUC and MCC on binarized labels.
+- **Pairs and interactions.** For protein–protein and drug–target interaction prediction, performance depends heavily on whether test pairs involve proteins seen in training; Park and Marcotte showed in 2012 how much random pair-level splits inflate results.
+- **Clinical models.** Pathology and genomics models are split by patient and validated on external cohorts from other hospitals, and reporting guidelines for clinical prediction models (such as TRIPOD) ask for calibration as well as discrimination.
+</MLConnection>
+
+## Going deeper
+
+<DeepDive title="Why the ROC-AUC equals P(positive outscores negative)">
+Let the threshold $\tau$ sweep from high to low. The ROC curve is $\big(\mathrm{FPR}(\tau), \mathrm{TPR}(\tau)\big)$ with $\mathrm{TPR}(\tau) = P(s_+ > \tau)$ and $\mathrm{FPR}(\tau) = P(s_- > \tau)$. The area is
+
+$$
+\mathrm{AUC} = \int_0^1 \mathrm{TPR}\, d\,\mathrm{FPR} = \int P(s_+ > \tau)\, f_-(\tau)\, d\tau = P(s_+ > s_-),
+$$
+
+because $d\,\mathrm{FPR} = f_-(\tau)\,d\tau$ in absolute value, where $f_-$ is the density of negative scores: you average, over a random negative's score, the probability that a random positive beats it.
+
+On a finite sample this is the Mann–Whitney $U$ statistic divided by $n_+ n_-$. Rank all scores from $1$ (lowest) to $n$. The positive with the $k$-th lowest rank among positives, at overall rank $r$, beats $r - k$ negatives, so the total number of wins is $\sum_{\text{pos}} r - \sum_{k=1}^{n_+} k = R_+ - n_+(n_+ + 1)/2$. Ties, given average ranks, contribute exactly one half each. That is the formula in the first exercise, and it computes the AUC in $O(n \log n)$ instead of checking all pairs.
+</DeepDive>
+
+<DeepDive title="Why the precision–recall baseline is the prevalence">
+At a fixed threshold, write recall as $\mathrm{se}$ and the false positive rate as $1 - \mathrm{sp}$. Among $n$ examples, the flagged positives number $\mathrm{se}\, \pi n$ and the flagged negatives $(1 - \mathrm{sp})(1 - \pi) n$. A random scorer flags each example with the same probability $t$ whatever its class, so $\mathrm{se} = 1 - \mathrm{sp} = t$ and
+
+$$
+\text{precision} = \frac{t \pi}{t \pi + t(1 - \pi)} = \pi .
+$$
+
+Precision is flat at $\pi$ for every recall, so the area under the PR curve is $\pi$. The ROC curve of the same scorer is the diagonal, with area $0.5$, regardless of $\pi$. More generally, the ROC curve is the same at every prevalence, while the PR curve slides down as $\pi$ falls. That is why a PR-AUC should always be quoted with its prevalence, and why it cannot be compared across datasets with different class balance.
+</DeepDive>
+
+<DeepDive title="What the Brier score measures">
+Group predictions into $K$ bins with mean forecast $\bar p_k$, observed frequency $\bar y_k$ and size $n_k$, and let $\bar y$ be the overall event rate. Murphy's decomposition (exact when all forecasts in a bin are equal) is
+
+$$
+\text{Brier} = \underbrace{\sum_k \frac{n_k}{n} (\bar p_k - \bar y_k)^2}_{\text{reliability}} - \underbrace{\sum_k \frac{n_k}{n} (\bar y_k - \bar y)^2}_{\text{resolution}} + \underbrace{\bar y (1 - \bar y)}_{\text{uncertainty}} .
+$$
+
+Reliability is a squared calibration gap (ECE uses the absolute gap); resolution rewards forecasts that separate high-risk from low-risk cases; uncertainty depends only on the data. A model that always predicts the base rate has perfect reliability but zero resolution. Because it is a proper scoring rule, the expected Brier score is minimized only by reporting the true probability, so it cannot be gamed by over- or under-confidence.
+</DeepDive>
+
+<DeepDive title="Why random splits flatter models on related data">
+Think of a model that partly works by retrieving similar training examples. Under a random split, almost every test protein has a close homologue in training, so test error measures how well the model interpolates between near-copies. Under a 30%-identity cluster split, the nearest training sequence is distant, and test error measures extrapolation to new families. The two can differ enormously, and only the second matches the use case "annotate a protein from a newly sequenced organism".
+
+The same logic applies to uncertainty: test examples within a cluster are not independent. If a benchmark has 50 proteins with 1,000 variants each, the effective sample size for "how well does this model work on a new protein?" is closer to 50 than to 50,000. Bootstrapping proteins (or assays), not individual variants, gives honest intervals.
+</DeepDive>
+
+## Practice problems
+
+<Problem level="warm-up">
+A classifier gives $\mathrm{TP} = 45$, $\mathrm{FN} = 5$, $\mathrm{FP} = 30$, $\mathrm{TN} = 920$. Compute accuracy, sensitivity, specificity, precision and F1.
+
+<Solution>
+Accuracy $= 965/1000 = 0.965$. Sensitivity $= 45/50 = 0.90$. Specificity $= 920/950 \approx 0.968$. Precision $= 45/75 = 0.60$. F1 $= 90/(90 + 30 + 5) = 0.72$. (MCC $\approx 0.719$.) The high accuracy mostly reflects the $95\%$ negatives.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+A screening test for a rare disease has sensitivity $0.90$ and specificity $0.99$, and the prevalence is $0.1\%$. What fraction of positive results are true? Out of $100{,}000$ people screened, how many false positives are there per true positive?
+
+<Solution>
+$\mathrm{PPV} = \frac{0.9 \times 0.001}{0.9 \times 0.001 + 0.01 \times 0.999} = \frac{0.0009}{0.01089} \approx 0.083$. Among $100{,}000$ people: $100$ have the disease, $90$ are detected; $99{,}900 \times 0.01 = 999$ false positives. That is about $11$ false positives per true positive.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+In the setting of the first worked example (sensitivity $0.8$, specificity $0.95$), at what prevalence does the PPV reach exactly $0.5$?
+
+<Hint>Set $\mathrm{se}\,\pi = (1 - \mathrm{sp})(1 - \pi)$.</Hint>
+<Solution>
+$0.8\,\pi = 0.05(1 - \pi)$ gives $\pi = 0.05/0.85 \approx 0.0588$. Below about $5.9\%$ prevalence, most positives are false.
+</Solution>
+</Problem>
+
+<Problem level="standard">
+A variant-effect model scores five mutations $0.2, -1.3, 0.5, -0.4, 1.1$; the assay measures $0.1, -2.0, 0.9, 0.3, 0.6$. Compute Spearman's $\rho$.
+
+<Hint>Rank each list from lowest (rank 1) to highest.</Hint>
+<Solution>
+Model ranks: $3, 1, 4, 2, 5$. Assay ranks: $2, 1, 5, 3, 4$. Differences $d = 1, 0, -1, -1, 1$, so $\sum d^2 = 4$ and
+
+$$
+\rho = 1 - \frac{6 \times 4}{5(25 - 1)} = 1 - \frac{24}{120} = 0.8 .
+$$
+
+(The Pearson correlation of the raw values is about $0.86$; with only five variants, either has a very wide confidence interval.)
+</Solution>
+</Problem>
+
+<Problem level="standard">
+You are building a benchmark to predict whether small molecules inhibit an enzyme, from 20,000 compounds that came from a few dozen chemical series, measured between 2015 and 2023. Propose a split and explain what each choice protects against.
+
+<Solution>
+Group compounds by Bemis–Murcko scaffold (or cluster by fingerprint similarity) and assign whole groups to train, validation and test, so the test set contains chemotypes the model has not seen; random splits would put close analogues on both sides. If the use case is prospective ("which of next year's compounds will be active?"), a temporal split (train on 2015–2021, test on 2022–2023) is more realistic still, since medicinal chemistry series evolve over time. Tune on the validation set only, report PR-AUC with the test prevalence as well as ROC-AUC, and bootstrap over scaffolds for the confidence interval.
+</Solution>
+</Problem>
+
+<Problem level="challenge">
+Prove the rank formula $\mathrm{AUC} = \big(R_+ - n_+(n_+ + 1)/2\big)/(n_+ n_-)$ for scores with no ties, and check it on the second worked example.
+
+<Hint>Rank all $n$ scores from lowest to highest. How many negatives lie below the positive with the $k$-th lowest score among positives?</Hint>
+<Solution>
+Let the positives have overall ranks $r_1 \lt r_2 \lt \dots \lt r_{n_+}$. Below rank $r_k$ there are $r_k - 1$ scores, of which $k - 1$ are positives, so $r_k - k$ are negatives: the positive with rank $r_k$ wins exactly $r_k - k$ pairs. Summing, the number of winning pairs is
+
+$$
+\sum_k (r_k - k) = R_+ - \frac{n_+(n_+ + 1)}{2},
+$$
+
+and dividing by the $n_+ n_-$ pairs gives the AUC.
+
+Check: the seven scores from lowest to highest are $0.2, 0.3, 0.4, 0.5, 0.7, 0.8, 0.9$; the positives ($0.4, 0.7, 0.9$) have ranks $3, 5, 7$, so $R_+ = 15$ and $\mathrm{AUC} = (15 - 6)/12 = 0.75$ ✓.
+</Solution>
+</Problem>
+
+<Problem level="challenge">
+A variant-effect benchmark has 40 proteins with about 2,000 measured variants each. A colleague bootstraps the 80,000 variants to get a 95% interval for the difference in mean per-protein Spearman correlation between two models, and finds it very narrow. Explain what is wrong and how to fix it.
+
+<Solution>
+The quantity of interest is a mean over proteins, and the uncertainty that matters is "how would the comparison come out on a different set of proteins?". Variants within a protein share the protein's structure, assay and alignment depth, so they are strongly dependent; resampling them individually treats the 40 proteins as fixed and pretends there are 80,000 independent observations, giving an interval that is far too narrow.
+
+Fix: compute each model's Spearman per protein, take the per-protein differences, and bootstrap the **40 proteins** (resample protein indices with replacement, average the differences). This is a cluster bootstrap. Because both models are scored on the same proteins, keeping the differences paired also removes the shared protein-difficulty noise, the same reason paired tests beat unpaired ones.
+</Solution>
+</Problem>

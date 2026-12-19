@@ -1,0 +1,105 @@
+<div class="demo" data-demo="linear-systems">
+  <div class="demo-title">📐 A 2×2 system as two lines</div>
+  <div class="muted small">Each equation a·x + b·y = c is a line. Move the coefficients: the solution is where the lines cross. When det(A) = 0 the lines are parallel, giving no solution or (if they coincide) infinitely many.</div>
+  <canvas></canvas>
+  <div class="controls ls-controls">
+    <label><span>a₁ = <span data-o="a1"></span></span><input type="range" min="-3" max="3" step="0.1" value="1" data-k="a1" /></label>
+    <label><span>b₁ = <span data-o="b1"></span></span><input type="range" min="-3" max="3" step="0.1" value="1" data-k="b1" /></label>
+    <label><span>c₁ = <span data-o="c1"></span></span><input type="range" min="-5" max="5" step="0.1" value="3" data-k="c1" /></label>
+    <label><span>a₂ = <span data-o="a2"></span></span><input type="range" min="-3" max="3" step="0.1" value="1" data-k="a2" /></label>
+    <label><span>b₂ = <span data-o="b2"></span></span><input type="range" min="-3" max="3" step="0.1" value="-1" data-k="b2" /></label>
+    <label><span>c₂ = <span data-o="c2"></span></span><input type="range" min="-5" max="5" step="0.1" value="1" data-k="c2" /></label>
+    <label>Preset<select data-preset>
+      <option value="">— choose —</option>
+      <option value="1,1,3,1,-1,1">One solution</option>
+      <option value="1,1,1,1,1,3">Parallel: no solution</option>
+      <option value="1,1,2,2,2,4">Same line: infinitely many</option>
+      <option value="1,1,1,1,1.1,1.2">Nearly parallel (ill-conditioned)</option>
+      <option value="2,0,2,0,1,-1">Axis-aligned (diagonal A)</option>
+    </select></label>
+  </div>
+  <div class="readout" data-readout></div>
+</div>
+<script>
+  import { setupCanvas, view, axes, css, onResize } from '../../scripts/canvas';
+  // one <div> per line; short items (separated by three spaces) never break inside
+  const keep = (t: string) => t.split('   ').map((s) => (s.length < 40 ? s.replace(/ /g, '\u00a0') : s)).join('   ');
+  const out = (root: HTMLElement, lines: string[]) => root.querySelector('[data-readout]')!.replaceChildren(...lines.filter(Boolean).map((t) => { const d = document.createElement('div'); d.style.whiteSpace = 'pre-wrap'; d.textContent = keep(t); return d; }));
+  const EPS = 1e-9;
+  const f1 = (x: number) => (Math.abs(x) < 0.005 ? '0' : x.toFixed(2).replace(/\.?0+$/, ''));
+  for (const root of document.querySelectorAll<HTMLElement>('[data-demo="linear-systems"]')) {
+    const c = root.querySelector('canvas')!;
+    const inputs = [...root.querySelectorAll<HTMLInputElement>('[data-k]')];
+    const get = () => Object.fromEntries(inputs.map((i) => [i.dataset.k!, Number(i.value)])) as Record<'a1' | 'b1' | 'c1' | 'a2' | 'b2' | 'c2', number>;
+    const term = (k: number, name: string) => (Math.abs(Math.abs(k) - 1) < 1e-9 ? '' : f1(Math.abs(k))) + name;
+    const eq = (a: number, b: number, cc: number) => `${a < 0 ? '−' : ''}${term(a, 'x')} ${b < 0 ? '−' : '+'} ${term(b, 'y')} = ${f1(cc)}`;
+    function draw() {
+      const { a1, b1, c1, a2, b2, c2 } = get();
+      inputs.forEach((i) => (root.querySelector(`[data-o="${i.dataset.k}"]`)!.textContent = Number(i.value).toFixed(1)));
+      const { ctx, w, h } = setupCanvas(c, (c.clientWidth || 600) < 500 ? 0.85 : 0.6);
+      const R = 5, Ry = (R * h) / w;
+      const v = view(w, h, -R, R, -Ry, Ry);
+      ctx.clearRect(0, 0, w, h);
+      axes(ctx, v, w, h, -R, R, -Ry, Ry, 1);
+      const det = a1 * b2 - a2 * b1;
+      const zero1 = Math.abs(a1) < EPS && Math.abs(b1) < EPS, zero2 = Math.abs(a2) < EPS && Math.abs(b2) < EPS;
+      // rank of A and of [A | c] (2x2 and 2x3), using 2x2 minors
+      const rankOf = (rows: number[][]) => {
+        const cols = rows[0].length; let any = false, two = false;
+        for (const r of rows) if (r.some((x) => Math.abs(x) > EPS)) any = true;
+        for (let i = 0; i < cols; i++) for (let j = i + 1; j < cols; j++) if (Math.abs(rows[0][i] * rows[1][j] - rows[0][j] * rows[1][i]) > EPS) two = true;
+        return two ? 2 : any ? 1 : 0;
+      };
+      const rA = rankOf([[a1, b1], [a2, b2]]), rAug = rankOf([[a1, b1, c1], [a2, b2, c2]]);
+      const colors = [css('--accent'), css('--bad')];
+      const lines: [number, number, number][] = [[a1, b1, c1], [a2, b2, c2]];
+      const same = rA === 1 && rAug === 1 && !zero1 && !zero2;
+      lines.forEach(([a, b, cc], k) => {
+        if (Math.abs(a) < EPS && Math.abs(b) < EPS) return;
+        const n2 = a * a + b * b, px = (cc * a) / n2, py = (cc * b) / n2, dx = -b / Math.sqrt(n2), dy = a / Math.sqrt(n2);
+        ctx.strokeStyle = colors[k]; ctx.lineWidth = same && k === 1 ? 3 : same ? 7 : 3; ctx.globalAlpha = same && k === 0 ? 0.45 : 1;
+        ctx.setLineDash(same && k === 1 ? [10, 8] : []);
+        ctx.beginPath(); ctx.moveTo(v.X(px - 50 * dx), v.Y(py - 50 * dy)); ctx.lineTo(v.X(px + 50 * dx), v.Y(py + 50 * dy)); ctx.stroke();
+        ctx.setLineDash([]); ctx.globalAlpha = 1;
+      });
+      // legend
+      ctx.font = 'bold 13px ui-sans-serif, system-ui'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+      const lw = Math.max(...lines.map(([a, b, cc], k) => ctx.measureText(`(${k + 1})  ${eq(a, b, cc)}`).width));
+      ctx.fillStyle = css('--card'); ctx.globalAlpha = 0.85; ctx.fillRect(4, 4, lw + 10, 40); ctx.globalAlpha = 1;
+      lines.forEach(([a, b, cc], k) => { ctx.fillStyle = colors[k]; ctx.fillText(`(${k + 1})  ${eq(a, b, cc)}`, 8, 8 + 18 * k); });
+      let status = ''; const sol: string[] = [];
+      if (rA === 2) {
+        const x = (c1 * b2 - c2 * b1) / det, y = (a1 * c2 - a2 * c1) / det;
+        ctx.fillStyle = css('--text'); ctx.beginPath(); ctx.arc(v.X(x), v.Y(y), 6, 0, 7); ctx.fill();
+        ctx.strokeStyle = css('--card'); ctx.lineWidth = 2; ctx.stroke();
+        const lx = Math.min(Math.max(v.X(x) + 10, 4), w - 120), ly = Math.min(Math.max(v.Y(y) - 22, 46), h - 18);
+        ctx.fillStyle = css('--text'); ctx.fillText(`(${x.toFixed(2)}, ${y.toFixed(2)})`, lx, ly);
+        status = `✓ one solution: x = ${x.toFixed(3)}, y = ${y.toFixed(3)}`;
+        const inv = [b2 / det, -b1 / det, -a2 / det, a1 / det];
+        // 2-norm condition number from the singular values of A
+        const s1 = a1 * a1 + b1 * b1 + a2 * a2 + b2 * b2, disc = Math.sqrt(Math.max(0, s1 * s1 - 4 * det * det));
+        const smax = Math.sqrt((s1 + disc) / 2), smin = Math.sqrt(Math.max(0, (s1 - disc) / 2));
+        sol.push(`A⁻¹ = (1/det A)·[[b₂, −b₁], [−a₂, a₁]] = [[${inv[0].toFixed(2)}, ${inv[1].toFixed(2)}], [${inv[2].toFixed(2)}, ${inv[3].toFixed(2)}]]`, `condition number κ(A) = σmax/σmin = ${(smax / smin).toFixed(1)}${smax / smin > 20 ? ' (large: small changes in c move the solution a lot)' : ''}`);
+      } else if (rAug > rA) {
+        status = '✗ no solution (inconsistent: rank A < rank [A | c])';
+        if (zero1 || zero2) status += zero1 && Math.abs(c1) > EPS || zero2 && Math.abs(c2) > EPS ? ', an equation reads 0 = c ≠ 0' : '';
+      } else {
+        status = rA === 0 ? '∞ every point solves it (A = 0, c = 0)' : `∞ infinitely many solutions (rank A = rank [A | c] = 1: ${zero1 || zero2 ? 'one equation is 0 = 0' : 'same line'})`;
+      }
+      ctx.fillStyle = rA === 2 ? css('--good') : rAug > rA ? css('--bad') : css('--warn');
+      ctx.textBaseline = 'bottom'; ctx.fillText(status.split(' (')[0].split(':')[0], 8, h - 8);
+      out(root, [`A = [[${f1(a1)}, ${f1(b1)}], [${f1(a2)}, ${f1(b2)}]]   det A = ${det.toFixed(3)}   rank A = ${rA}   rank [A | c] = ${rAug}`, status, ...sol]);
+    }
+    inputs.forEach((i) => i.addEventListener('input', draw));
+    root.querySelector<HTMLSelectElement>('[data-preset]')!.addEventListener('change', (e) => {
+      const val = (e.target as HTMLSelectElement).value; if (!val) return;
+      val.split(',').forEach((x, i) => (inputs[i].value = x)); draw();
+    });
+    onResize(c, draw);
+  }
+</script>
+<style>
+  .demo .controls.ls-controls { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .demo .controls.ls-controls > label:last-child { grid-column: 1 / -1; }
+  .demo .controls.ls-controls select { max-width: 340px; }
+</style>
